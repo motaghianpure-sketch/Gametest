@@ -1,0 +1,6 @@
+{
+  "name": "چوگان یخی — Chogan-e Yakhi",
+  "description": "بازی استراتژیک و طنز سه‌بعدی تیمی ۲ به ۲ روی زمین یخی با چوب چوگان، گرافیک فانتزی پیکسلی، سیستم لول‌آپ با سودو و قابلیت بازی آنلاین با دوستان و آفلاین.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

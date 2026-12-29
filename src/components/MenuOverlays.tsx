@@ -1,0 +1,733 @@
+import { useState } from 'react';
+import {
+  ArrowRight,
+  Check,
+  Copy,
+  Crown,
+  Disc3,
+  Map as MapIcon,
+  Music,
+  Play,
+  RotateCcw,
+  Swords,
+  Trophy,
+  Users,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import {
+  Difficulty,
+  HERO_PRESETS,
+  HeroStyle,
+  MatchSnapshot,
+  REALM_PRESETS,
+  ROCK_TRACK_NAMES,
+  RealmId,
+  RoomState,
+  TEAM_META,
+  TeamId,
+  formatPersianNumber,
+} from '../shared/types.ts';
+import { TitleEmblem } from './TitleEmblem.tsx';
+
+export type ScreenMode = 'title' | 'online_lobby' | 'playing' | 'paused' | 'gameover';
+
+interface MenuOverlaysProps {
+  screen: ScreenMode;
+  playerName: string;
+  heroStyle: HeroStyle;
+  realm: RealmId;
+  difficulty: Difficulty;
+  musicMuted: boolean;
+  sfxMuted: boolean;
+  rockTrackIndex: number;
+  roomState: RoomState | null;
+  onlinePlayerId: string | null;
+  onlineError: string | null;
+  onlineBusy: boolean;
+  finalSnapshot: MatchSnapshot | null;
+  localPlayerId: string;
+  onChangeName: (name: string) => void;
+  onChangeStyle: (style: HeroStyle) => void;
+  onChangeRealm: (realm: RealmId) => void;
+  onChangeDifficulty: (diff: Difficulty) => void;
+  onStartOffline: () => void;
+  onOpenOnline: () => void;
+  onCreateRoom: () => void;
+  onJoinRoom: (code: string) => void;
+  onSwitchTeam: (team: TeamId) => void;
+  onStartOnlineMatch: () => void;
+  onLeaveOnline: () => void;
+  onResume: () => void;
+  onRestart: () => void;
+  onBackToTitle: () => void;
+  onToggleMusic: () => void;
+  onCycleTrack: () => void;
+  onToggleSfx: () => void;
+}
+
+export function MenuOverlays({
+  screen,
+  playerName,
+  heroStyle,
+  realm,
+  difficulty,
+  musicMuted,
+  sfxMuted,
+  rockTrackIndex,
+  roomState,
+  onlinePlayerId,
+  onlineError,
+  onlineBusy,
+  finalSnapshot,
+  localPlayerId,
+  onChangeName,
+  onChangeStyle,
+  onChangeRealm,
+  onChangeDifficulty,
+  onStartOffline,
+  onOpenOnline,
+  onCreateRoom,
+  onJoinRoom,
+  onSwitchTeam,
+  onStartOnlineMatch,
+  onLeaveOnline,
+  onResume,
+  onRestart,
+  onBackToTitle,
+  onToggleMusic,
+  onCycleTrack,
+  onToggleSfx,
+}: MenuOverlaysProps) {
+  const [joinCode, setJoinCode] = useState('');
+  const [copied, setCopied] = useState(false);
+
+  if (screen === 'playing') return null;
+
+  const handleCopyCode = (code: string) => {
+    navigator.clipboard?.writeText(code).catch(() => {});
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1800);
+  };
+
+  return (
+    <div
+      style={{ touchAction: 'pan-y' }}
+      className="fixed inset-0 z-30 flex flex-col items-center justify-start sm:justify-center p-4 pt-16 sm:pt-4 bg-gradient-to-b from-slate-950/25 via-slate-950/15 to-slate-950/55 overflow-y-auto"
+    >
+      {/* Top Audio Quick Controls on Menus (3 Heavy Rock Tracks + Mute Toggles) */}
+      <div className="fixed top-4 left-4 flex flex-wrap items-center gap-2 z-40">
+        <button
+          type="button"
+          onClick={onToggleMusic}
+          className="frost-glass-soft flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-sky-100 hover:bg-sky-900/60 transition cursor-pointer whitespace-nowrap"
+        >
+          <Music className={`w-4 h-4 ${musicMuted ? 'text-slate-400' : 'text-amber-300'}`} />
+          <span>{musicMuted ? 'موسیقی خاموش' : 'هارد متال'}</span>
+        </button>
+        <button
+          type="button"
+          onClick={onCycleTrack}
+          className="frost-glass-soft flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold text-amber-200 hover:bg-amber-900/50 transition cursor-pointer whitespace-nowrap tabular-nums-fa"
+        >
+          <Disc3 className="w-4 h-4 text-amber-300" />
+          <span>
+            آهنگ {formatPersianNumber(rockTrackIndex + 1)}/{formatPersianNumber(ROCK_TRACK_NAMES.length)} ·{' '}
+            {ROCK_TRACK_NAMES[rockTrackIndex]}
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={onToggleSfx}
+          className="frost-glass-soft flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-sky-100 hover:bg-sky-900/60 transition cursor-pointer whitespace-nowrap"
+        >
+          {sfxMuted ? <VolumeX className="w-4 h-4 text-slate-400" /> : <Volume2 className="w-4 h-4 text-sky-300" />}
+          <span>{sfxMuted ? 'صدا خاموش' : 'افکت صوتی'}</span>
+        </button>
+      </div>
+
+      {/* TITLE SCREEN */}
+      {screen === 'title' && (
+        <div className="w-full max-w-2xl flex flex-col items-center gap-4 my-auto">
+          <TitleEmblem />
+
+          <div className="frost-glass w-full rounded-2xl p-5 flex flex-col gap-3.5">
+            {/* Player Name + Difficulty */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-sky-200/85 mb-1">
+                  نام پهلوان شما
+                </label>
+                <input
+                  type="text"
+                  maxLength={18}
+                  value={playerName}
+                  onChange={(e) => onChangeName(e.target.value)}
+                  placeholder="پهلوان یخی"
+                  className="w-full rounded-xl bg-slate-950/60 border border-sky-200/20 px-3.5 py-2 text-sm font-bold text-white placeholder:text-slate-400 focus:outline-none focus:border-sky-400"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-sky-200/85 mb-1">
+                  درجه سختی آفلاین
+                </label>
+                <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-slate-950/55 p-1 border border-sky-200/15">
+                  {([
+                    { id: 'easy', label: 'آسان' },
+                    { id: 'normal', label: 'معمولی' },
+                    { id: 'epic', label: 'حماسی' },
+                  ] as const).map((d) => (
+                    <button
+                      key={d.id}
+                      type="button"
+                      onClick={() => onChangeDifficulty(d.id)}
+                      className={`rounded-lg py-1.5 text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                        difficulty === d.id
+                          ? 'bg-sky-400 text-slate-950'
+                          : 'text-sky-100/80 hover:bg-white/5'
+                      }`}
+                    >
+                      {d.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* 4 Playable Realms Selector (Live 3D Preview behind glass!) */}
+            <div>
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-sky-200/85 mb-1.5">
+                <MapIcon className="w-3.5 h-3.5 text-sky-300" />
+                <span>انتخاب سرزمین نبرد</span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {REALM_PRESETS.map((r) => {
+                  const selected = realm === r.id;
+                  return (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => onChangeRealm(r.id)}
+                      className={`rounded-xl px-2.5 py-2 text-right transition cursor-pointer border ${
+                        selected
+                          ? 'bg-white/15 border-sky-300 text-white'
+                          : 'bg-slate-950/45 border-white/10 text-sky-100/80 hover:border-sky-300/40'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className="h-2.5 w-2.5 rounded-sm shrink-0"
+                          style={{ backgroundColor: r.badgeColor }}
+                        />
+                        <span className="text-xs font-bold truncate">{r.titleFa}</span>
+                      </div>
+                      <div className="text-[10px] text-sky-200/70 truncate mt-0.5">
+                        {r.subtitleFa}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 7 Playable Hero Characters with Crisp Face Portraits, Weapons & Magic Specials */}
+            <div>
+              <div className="flex items-center justify-between gap-2 text-xs font-semibold text-sky-200/85 mb-1.5">
+                <span>انتخاب کاراکتر ({formatPersianNumber(HERO_PRESETS.length)} قهرمان)</span>
+                <span className="text-[11px] text-amber-300/95 truncate">
+                  {HERO_PRESETS.find((h) => h.style === heroStyle)?.subtitleFa}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {HERO_PRESETS.map((preset) => {
+                  const selected = heroStyle === preset.style;
+                  return (
+                    <button
+                      key={preset.style}
+                      type="button"
+                      onClick={() => onChangeStyle(preset.style)}
+                      className={`group flex flex-col items-stretch overflow-hidden rounded-xl text-right transition cursor-pointer border-2 ${
+                        selected
+                          ? 'bg-sky-500/25 border-amber-300 text-white shadow-[0_0_20px_rgba(251,191,36,0.38)] scale-[1.02]'
+                          : 'bg-slate-950/55 border-white/10 text-sky-100/85 hover:border-sky-300/50'
+                      }`}
+                    >
+                      <div className="relative aspect-[5/4] w-full overflow-hidden bg-gradient-to-br from-slate-800 via-sky-950 to-slate-950">
+                        <img
+                          src={preset.portraitUrl}
+                          alt={preset.titleFa}
+                          referrerPolicy="no-referrer"
+                          className="h-full w-full object-cover object-top transition-transform duration-200 group-hover:scale-105"
+                        />
+                        <div className="absolute inset-x-0 bottom-0 h-9 bg-gradient-to-t from-slate-950/90 to-transparent" />
+                        <span
+                          className="absolute top-1.5 right-1.5 rounded-md bg-slate-950/85 border border-white/15 px-1.5 py-0.5 text-[10px] font-black"
+                          style={{ color: preset.accentHex }}
+                        >
+                          {preset.weaponNameFa}
+                        </span>
+                        {selected && (
+                          <span className="absolute top-1.5 left-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-amber-400 text-slate-950 shadow">
+                            <Check className="h-3.5 w-3.5 stroke-[3]" />
+                          </span>
+                        )}
+                      </div>
+                      <div className="px-2 py-1.5 flex flex-col gap-0.5">
+                        <div className="text-xs font-black text-white truncate">
+                          {preset.titleFa}
+                        </div>
+                        <div className="text-[10px] font-bold text-amber-200/90 truncate">
+                          جادو: {preset.specialNameFa}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Primary & Online Mode Buttons */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <button
+                type="button"
+                onClick={onStartOffline}
+                className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-l from-sky-400 to-teal-400 hover:from-sky-300 hover:to-teal-300 active:scale-[0.98] px-5 py-3 text-base font-black text-slate-950 shadow-lg shadow-sky-500/25 transition cursor-pointer whitespace-nowrap"
+              >
+                <Play className="w-5 h-5 fill-current" />
+                <span>شروع بازی آفلاین</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenOnline}
+                className="flex items-center justify-center gap-2 rounded-xl bg-amber-400/95 hover:bg-amber-300 active:scale-[0.98] px-5 py-3 text-base font-black text-slate-950 shadow-lg shadow-amber-500/20 transition cursor-pointer whitespace-nowrap"
+              >
+                <Users className="w-5 h-5" />
+                <span>بازی آنلاین با دوستان</span>
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-sky-100/75 border-t border-sky-200/15 pt-2.5">
+              <span>جان آغازین: ۲۰۰</span>
+              <span>·</span>
+              <span>ان‌پی‌سی: ۵۰٪ سودو خودت و ۵۰٪ هم‌تیمی</span>
+              <span>·</span>
+              <span>هر ۱۰۰ سودو: ارتقای سطح (+۱۰ جان، استامینا، قدرت)</span>
+            </div>
+          </div>
+
+          <div className="text-xs text-sky-100/85 text-center px-3">
+            حرکت: WASD · حمله: کلیک چپ یا Space · ضربه جادویی: E یا کلیک راست · قلاب: Q · دَش: Shift · ایول/خنده: ۱ تا ۳
+          </div>
+        </div>
+      )}
+
+      {/* ONLINE MULTIPLAYER LOBBY */}
+      {screen === 'online_lobby' && (
+        <div className="frost-glass w-full max-w-lg rounded-2xl p-6 flex flex-col gap-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-black text-white flex items-center gap-2">
+              <Users className="w-5 h-5 text-amber-300" />
+              <span>اتاق بازی آنلاین با دوستان</span>
+            </h2>
+            <button
+              type="button"
+              onClick={onLeaveOnline}
+              className="flex items-center gap-1 rounded-lg bg-white/10 hover:bg-white/15 px-3 py-1.5 text-xs font-bold text-sky-100 transition cursor-pointer"
+            >
+              <ArrowRight className="w-4 h-4" />
+              <span>بازگشت</span>
+            </button>
+          </div>
+
+          {onlineError && (
+            <div className="rounded-xl bg-rose-950/80 border border-rose-400/40 px-3.5 py-2 text-xs font-bold text-rose-100">
+              {onlineError}
+            </div>
+          )}
+
+          {/* Compact 7-Hero Picker inside Online Lobby so players can switch anytime! */}
+          <div>
+            <div className="text-xs font-semibold text-sky-200/80 mb-1.5">
+              کاراکتر شما:{' '}
+              <span className="text-amber-300 font-black">
+                {HERO_PRESETS.find((h) => h.style === heroStyle)?.titleFa}
+              </span>
+            </div>
+            <div className="grid grid-cols-4 sm:grid-cols-7 gap-1.5">
+              {HERO_PRESETS.map((preset) => {
+                const selected = heroStyle === preset.style;
+                return (
+                  <button
+                    key={preset.style}
+                    type="button"
+                    onClick={() => onChangeStyle(preset.style)}
+                    title={`${preset.titleFa} (${preset.weaponNameFa})`}
+                    className={`flex flex-col items-center overflow-hidden rounded-lg border-2 p-0.5 transition cursor-pointer ${
+                      selected
+                        ? 'bg-sky-500/25 border-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.35)]'
+                        : 'bg-slate-950/55 border-white/10 hover:border-sky-300/50'
+                    }`}
+                  >
+                    <img
+                      src={preset.portraitUrl}
+                      alt={preset.titleFa}
+                      referrerPolicy="no-referrer"
+                      className="h-10 w-full rounded object-cover object-top"
+                    />
+                    <span className="text-[9px] font-black text-white truncate w-full text-center mt-0.5">
+                      {preset.titleFa.split(' ')[0]}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {!roomState ? (
+            <div className="flex flex-col gap-4">
+              <p className="text-sm text-sky-100/85 leading-relaxed">
+                اتاق بسازید و کد ۴ رقمی آن را برای دوستانتان بفرستید، یا کد اتاق دوستتان را وارد کنید. جایگاه‌های خالی ۲ به ۲ با هوش مصنوعی پر می‌شوند.
+              </p>
+
+              <button
+                type="button"
+                disabled={onlineBusy}
+                onClick={onCreateRoom}
+                className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-l from-sky-400 to-teal-400 hover:from-sky-300 hover:to-teal-300 py-3.5 text-base font-black text-slate-950 transition cursor-pointer disabled:opacity-60"
+              >
+                <Swords className="w-5 h-5" />
+                <span>{onlineBusy ? 'در حال اتصال...' : 'ساخت اتاق جدید'}</span>
+              </button>
+
+              <div className="flex items-center gap-3 text-xs text-sky-200/60">
+                <div className="h-px flex-1 bg-sky-200/15" />
+                <span>یا ورود با کد اتاق</span>
+                <div className="h-px flex-1 bg-sky-200/15" />
+              </div>
+
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  maxLength={6}
+                  dir="ltr"
+                  value={joinCode}
+                  onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                  placeholder="کد اتاق (مثلاً A7K9)"
+                  className="flex-1 rounded-xl bg-slate-950/65 border border-sky-200/20 px-4 py-2.5 text-center text-base font-black tracking-widest text-white placeholder:text-slate-400 placeholder:tracking-normal focus:outline-none focus:border-amber-400"
+                />
+                <button
+                  type="button"
+                  disabled={onlineBusy || joinCode.trim().length < 3}
+                  onClick={() => onJoinRoom(joinCode)}
+                  className="rounded-xl bg-amber-400 hover:bg-amber-300 px-5 py-2.5 text-sm font-black text-slate-950 transition cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                >
+                  ورود به اتاق
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-4">
+              <div className="flex items-center justify-between rounded-xl bg-slate-950/60 border border-amber-300/30 px-4 py-3">
+                <div>
+                  <div className="text-xs text-sky-200/75">کد اتاق برای ارسال به دوستان</div>
+                  <div dir="ltr" className="text-2xl font-black tracking-[0.22em] text-amber-300 mt-0.5">
+                    {roomState.code}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleCopyCode(roomState.code)}
+                  className="flex items-center gap-1.5 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/40 px-3 py-2 text-xs font-bold text-amber-200 transition cursor-pointer"
+                >
+                  {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                  <span>{copied ? 'کپی شد!' : 'کپی کد'}</span>
+                </button>
+              </div>
+
+              {/* Realm Picker inside Online Lobby (Host can switch live!) */}
+              <div>
+                <div className="text-xs font-semibold text-sky-200/80 mb-1.5">
+                  سرزمین مسابقه {roomState.hostId === onlinePlayerId ? '(قابل تغییر توسط میزبان)' : ''}
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                  {REALM_PRESETS.map((r) => {
+                    const selected = roomState.realm === r.id;
+                    const canPick = roomState.hostId === onlinePlayerId;
+                    return (
+                      <button
+                        key={r.id}
+                        type="button"
+                        disabled={!canPick}
+                        onClick={() => canPick && onChangeRealm(r.id)}
+                        className={`rounded-lg px-2 py-1.5 text-xs font-bold border transition ${
+                          selected
+                            ? 'bg-sky-500/30 border-sky-300 text-white'
+                            : 'bg-slate-950/45 border-white/10 text-sky-200/70'
+                        } ${canPick ? 'cursor-pointer hover:border-sky-300/50' : 'cursor-default'}`}
+                      >
+                        {r.titleFa}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 2v2 Team Rosters */}
+              <div className="grid grid-cols-2 gap-3">
+                {(['blue', 'red'] as TeamId[]).map((team) => {
+                  const members = roomState.players.filter((p) => p.team === team);
+                  const isMyTeam = members.some((m) => m.id === onlinePlayerId);
+                  return (
+                    <div
+                      key={team}
+                      className={`rounded-xl p-3 border ${
+                        team === 'blue'
+                          ? 'bg-teal-950/55 border-teal-400/35'
+                          : 'bg-rose-950/55 border-rose-400/35'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-2">
+                        <span
+                          className={`text-sm font-black ${
+                            team === 'blue' ? 'text-teal-300' : 'text-rose-300'
+                          }`}
+                        >
+                          {TEAM_META[team].nameFa}
+                        </span>
+                        {!isMyTeam && members.length < 2 && (
+                          <button
+                            type="button"
+                            onClick={() => onSwitchTeam(team)}
+                            className="rounded-md bg-white/10 hover:bg-white/20 px-2 py-0.5 text-[11px] font-bold text-white cursor-pointer"
+                          >
+                            عضویت
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="flex flex-col gap-1.5">
+                        {[0, 1].map((slot) => {
+                          const p = members[slot];
+                          return (
+                            <div
+                              key={slot}
+                              className="flex items-center justify-between rounded-lg bg-slate-950/55 px-2.5 py-2 text-xs"
+                            >
+                              {p ? (
+                                <>
+                                  <span className="font-bold text-white truncate">
+                                    {p.name}
+                                    {p.id === onlinePlayerId ? ' (شما)' : ''}
+                                  </span>
+                                  {p.isHost && <Crown className="w-3.5 h-3.5 text-amber-300 shrink-0" />}
+                                </>
+                              ) : (
+                                <span className="text-slate-400">هوش مصنوعی (جایگاه خالی)</span>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {roomState.hostId === onlinePlayerId ? (
+                <button
+                  type="button"
+                  onClick={onStartOnlineMatch}
+                  className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-l from-emerald-400 to-teal-500 hover:from-emerald-300 hover:to-teal-400 py-3.5 text-base font-black text-slate-950 transition cursor-pointer"
+                >
+                  <Play className="w-5 h-5 fill-current" />
+                  <span>شروع مسابقه آنلاین ({formatPersianNumber(roomState.players.length)} بازیکن)</span>
+                </button>
+              ) : (
+                <div className="rounded-xl bg-slate-950/50 py-3 text-center text-xs font-bold text-sky-200">
+                  منتظر شروع مسابقه توسط میزبان اتاق...
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* PAUSE MODAL (with Live Mid-Match Hero Switcher!) */}
+      {screen === 'paused' && (
+        <div className="frost-glass w-full max-w-md rounded-2xl p-6 flex flex-col gap-4 text-center my-auto">
+          <h2 className="text-2xl font-black text-white">بازی متوقف شد</h2>
+          <p className="text-xs text-sky-100/80">
+            می‌توانید همین الان کاراکترتان را عوض کنید و به نبرد برگردید!
+          </p>
+
+          <div className="text-right">
+            <div className="text-xs font-bold text-sky-200/90 mb-1.5">
+              تغییر کاراکتر:{' '}
+              <span className="text-amber-300 font-black">
+                {HERO_PRESETS.find((h) => h.style === heroStyle)?.titleFa}
+              </span>
+            </div>
+            <div className="grid grid-cols-4 gap-1.5">
+              {HERO_PRESETS.map((preset) => {
+                const selected = heroStyle === preset.style;
+                return (
+                  <button
+                    key={preset.style}
+                    type="button"
+                    onClick={() => onChangeStyle(preset.style)}
+                    className={`flex flex-col items-center overflow-hidden rounded-lg border-2 p-1 transition cursor-pointer ${
+                      selected
+                        ? 'bg-sky-500/30 border-amber-300 shadow-[0_0_14px_rgba(251,191,36,0.4)]'
+                        : 'bg-slate-950/55 border-white/10 hover:border-sky-300/50'
+                    }`}
+                  >
+                    <img
+                      src={preset.portraitUrl}
+                      alt={preset.titleFa}
+                      referrerPolicy="no-referrer"
+                      className="h-12 w-full rounded object-cover object-top"
+                    />
+                    <span className="text-[10px] font-black text-white truncate w-full text-center mt-0.5">
+                      {preset.titleFa}
+                    </span>
+                    <span className="text-[9px] text-amber-200/85 truncate w-full text-center">
+                      {preset.weaponNameFa}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={onResume}
+              className="flex items-center justify-center gap-2 rounded-xl bg-sky-400 hover:bg-sky-300 py-3 text-sm font-black text-slate-950 transition cursor-pointer"
+            >
+              <Play className="w-4 h-4 fill-current" />
+              <span>ادامه نبرد</span>
+            </button>
+            <button
+              type="button"
+              onClick={onRestart}
+              className="flex items-center justify-center gap-2 rounded-xl bg-white/10 hover:bg-white/15 py-3 text-sm font-bold text-white transition cursor-pointer"
+            >
+              <RotateCcw className="w-4 h-4" />
+              <span>شروع مجدد</span>
+            </button>
+            <button
+              type="button"
+              onClick={onBackToTitle}
+              className="rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/30 py-3 text-sm font-bold text-rose-100 transition cursor-pointer"
+            >
+              خروج به منوی اصلی
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* VICTORY / GAME OVER MODAL */}
+      {screen === 'gameover' && finalSnapshot && (
+        <div className="frost-glass w-full max-w-lg rounded-2xl p-6 flex flex-col gap-4">
+          {(() => {
+            const me = finalSnapshot.fighters.find((f) => f.id === localPlayerId);
+            const won = me && finalSnapshot.winner === me.team;
+            const draw = finalSnapshot.winner === 'draw';
+            return (
+              <>
+                <div className="flex flex-col items-center text-center">
+                  <div
+                    className={`flex h-14 w-14 items-center justify-center rounded-2xl mb-2 ${
+                      won
+                        ? 'bg-amber-400/20 text-amber-300 border border-amber-300/40'
+                        : draw
+                          ? 'bg-sky-400/20 text-sky-200 border border-sky-300/40'
+                          : 'bg-rose-500/20 text-rose-300 border border-rose-400/40'
+                    }`}
+                  >
+                    <Trophy className="w-8 h-8" />
+                  </div>
+                  <h2 className="text-2xl sm:text-3xl font-black text-white">
+                    {draw
+                      ? 'مسابقه مساوی شد!'
+                      : won
+                        ? 'پیروزی افتخارآمیز تیم شما!'
+                        : `تیم ${TEAM_META[finalSnapshot.winner as TeamId].nameFa} پیروز شد!`}
+                  </h2>
+                  <div className="mt-2 flex items-center gap-4 text-sm font-bold tabular-nums-fa">
+                    <span className="text-teal-300">
+                      {TEAM_META.blue.nameFa}: {formatPersianNumber(finalSnapshot.teamSudo.blue)} سودو
+                    </span>
+                    <span className="text-slate-400">در برابر</span>
+                    <span className="text-rose-300">
+                      {TEAM_META.red.nameFa}: {formatPersianNumber(finalSnapshot.teamSudo.red)} سودو
+                    </span>
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-slate-950/60 border border-sky-200/15 overflow-hidden">
+                  <div className="grid grid-cols-12 px-3 py-2 text-[11px] font-bold text-sky-200/70 border-b border-white/10">
+                    <span className="col-span-5">پهلوان</span>
+                    <span className="col-span-2 text-center">سطح</span>
+                    <span className="col-span-3 text-center">سودو</span>
+                    <span className="col-span-2 text-center">ناک‌اوت</span>
+                  </div>
+                  {finalSnapshot.fighters
+                    .slice()
+                    .sort((a, b) => b.totalSudoEarned - a.totalSudoEarned)
+                    .map((f) => (
+                      <div
+                        key={f.id}
+                        className={`grid grid-cols-12 items-center px-3 py-2 text-xs tabular-nums-fa border-b border-white/5 last:border-b-0 ${
+                          f.id === localPlayerId ? 'bg-sky-500/15 font-bold' : ''
+                        }`}
+                      >
+                        <span className="col-span-5 flex items-center gap-1.5 truncate text-white">
+                          <span
+                            className={`h-2.5 w-2.5 rounded-sm shrink-0 ${
+                              f.team === 'blue' ? 'bg-teal-400' : 'bg-rose-400'
+                            }`}
+                          />
+                          <span className="truncate">{f.name}</span>
+                        </span>
+                        <span className="col-span-2 text-center text-amber-300 font-bold">
+                          {formatPersianNumber(f.level)}
+                        </span>
+                        <span className="col-span-3 text-center text-sky-100">
+                          {formatPersianNumber(f.totalSudoEarned)}
+                        </span>
+                        <span className="col-span-2 text-center text-emerald-300">
+                          {formatPersianNumber(f.kills)}
+                        </span>
+                      </div>
+                    ))}
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={onRestart}
+                    className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-l from-sky-400 to-teal-400 hover:from-sky-300 hover:to-teal-300 py-3 text-sm font-black text-slate-950 transition cursor-pointer"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                    <span>مسابقه دوباره</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onBackToTitle}
+                    className="rounded-xl bg-white/10 hover:bg-white/15 py-3 text-sm font-bold text-white transition cursor-pointer"
+                  >
+                    منوی اصلی
+                  </button>
+                </div>
+              </>
+            );
+          })()}
+        </div>
+      )}
+    </div>
+  );
+}
