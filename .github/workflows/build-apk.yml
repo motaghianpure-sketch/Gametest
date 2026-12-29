@@ -20,7 +20,8 @@ jobs:
       - name: Setup Capacitor
         run: |
           npm install @capacitor/core @capacitor/cli @capacitor/android --legacy-peer-deps
-          npx cap init "Chogan e Yakhi" "com.chogan.yakhi" --web-dir dist
+          rm -f capacitor.config.ts
+          printf '{"appId":"com.chogan.yakhi","appName":"Chogan e Yakhi","webDir":"dist"}\n' > capacitor.config.json
           npx cap add android
           npx cap sync android
       - name: Build Debug APK
@@ -32,4 +33,3 @@ jobs:
         with:
           name: chogan-e-yakhi-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
-
