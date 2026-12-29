@@ -1,4 +1,4 @@
-name: Build Chogan-e-Yakhi APK
+name: Build Chogan-e-Yakhi Release APK
 on: [push, workflow_dispatch]
 
 jobs:
@@ -24,12 +24,19 @@ jobs:
           printf '{"appId":"com.chogan.yakhi","appName":"Chogan e Yakhi","webDir":"dist"}\n' > capacitor.config.json
           npx cap add android
           npx cap sync android
-      - name: Build Debug APK
+      - name: Build and Sign Release APK
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleRelease
+          cd ..
+          keytool -genkeypair -v -keystore release.keystore -alias chogan -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=Chogan, OU=Game, O=Chogan, L=Tehran, S=Tehran, C=IR"
+          BUILD_TOOLS=$(ls -d "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"/build-tools/* | sort -V | tail -n 1)
+          APK_IN=$(ls android/app/build/outputs/apk/release/*.apk | head -n 1)
+          "$BUILD_TOOLS/zipalign" -v -p 4 "$APK_IN" app-aligned.apk
+          "$BUILD_TOOLS/apksigner" sign --ks release.keystore --ks-key-alias chogan --ks-pass pass:123456 --key-pass pass:123456 --out app-release-signed.apk app-aligned.apk
+          "$BUILD_TOOLS/apksigner" verify app-release-signed.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: chogan-e-yakhi-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: chogan-e-yakhi-release-apk
+          path: app-release-signed.apk
