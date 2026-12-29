@@ -3141,17 +3141,17 @@ export class IceArenaEngine {
       let desiredLeadZ = 0;
 
       if (onTurret) {
-        // Pull back to exact 32 meters and pan actively along the turret line of fire!
+        // Pull back to exact 32 meters and pan gently along the turret line of fire!
         targetDist = TURRET_CAMERA_DIST;
-        targetFov = 50;
-        desiredLeadX = Math.sin(me.facing) * 4.6;
-        desiredLeadZ = Math.cos(me.facing) * 4.6;
+        targetFov = 48;
+        desiredLeadX = Math.sin(me.facing) * 2.3;
+        desiredLeadZ = Math.cos(me.facing) * 2.3;
       } else {
-        const aimWeight = isAiming ? 2.6 : 1.35;
-        desiredLeadX = meState.vx * 0.24 + Math.sin(me.facing) * aimWeight;
-        desiredLeadZ = meState.vz * 0.24 + Math.cos(me.facing) * aimWeight;
+        const aimWeight = isAiming ? 1.3 : 0.68;
+        desiredLeadX = meState.vx * 0.12 + Math.sin(me.facing) * aimWeight;
+        desiredLeadZ = meState.vz * 0.12 + Math.cos(me.facing) * aimWeight;
 
-        // 2. Dynamic duel/combat opponent framing bias (gently frames nearby enemies in melee!)
+        // 2. Dynamic duel/combat opponent framing bias (50% softened for steady readability)
         if (this.currentSnapshot) {
           let nearestEnemy: { x: number; z: number } | null = null;
           let nearestD2 = 13.5 * 13.5;
@@ -3173,32 +3173,32 @@ export class IceArenaEngine {
             }
           }
           if (nearestEnemy) {
-            const bx = (nearestEnemy.x - me.x) * 0.16;
-            const bz = (nearestEnemy.z - me.z) * 0.16;
+            const bx = (nearestEnemy.x - me.x) * 0.08;
+            const bz = (nearestEnemy.z - me.z) * 0.08;
             const bLen = Math.hypot(bx, bz);
-            const clampScale = bLen > 2.4 ? 2.4 / bLen : 1;
+            const clampScale = bLen > 1.2 ? 1.2 / bLen : 1;
             desiredLeadX += bx * clampScale;
             desiredLeadZ += bz * clampScale;
           }
         }
 
-        // 3. Action-responsive zoom & FOV breathing (dash/flight widens, heavy swing tightens)
+        // 3. Action-responsive zoom & FOV breathing (50% softer dynamic range)
         if (meState.flyTimer > 0) {
-          targetDist += 3.6;
-          targetFov = 50;
+          targetDist += 1.8;
+          targetFov = 48.0;
         } else if (meState.dashTimer > 0) {
-          targetDist += 2.3;
-          targetFov = 49.5;
+          targetDist += 1.15;
+          targetFov = 47.75;
         } else if (meState.smashTimer > 0 || meState.swingTimer > 0) {
-          targetDist -= 1.15;
-          targetFov = 44.5;
+          targetDist -= 0.58;
+          targetFov = 45.25;
         } else if (speed > 7.5) {
-          targetDist += Math.min(2.0, (speed - 7.5) * 0.22);
-          targetFov = 47.8;
+          targetDist += Math.min(1.0, (speed - 7.5) * 0.11);
+          targetFov = 46.9;
         }
 
-        // 4. Subtle kinetic banking tilt on sharp horizontal ice turns
-        targetBank = THREE.MathUtils.clamp(-meState.vx * 0.0014, -0.022, 0.022);
+        // 4. Subtle kinetic banking tilt on sharp turns (50% reduced)
+        targetBank = THREE.MathUtils.clamp(-meState.vx * 0.0007, -0.011, 0.011);
       }
 
       const leadLambda = onTurret ? 5.2 : 6.2;

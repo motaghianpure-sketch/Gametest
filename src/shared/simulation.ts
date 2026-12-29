@@ -897,6 +897,80 @@ export class GameSimulation {
     return this.getSnapshot(true);
   }
 
+  private findSafeRespawnPoint(team: TeamId): { x: number; z: number } {
+    const base = TEAM_META[team];
+    const maxR = ARENA_RADIUS - 8;
+    const candidates: Array<{ x: number; z: number; isHome: boolean }> = [
+      { x: base.baseX, z: base.baseZ, isHome: true },
+      { x: base.baseX + (team === 'blue' ? 4 : -4), z: base.baseZ + 7, isHome: true },
+      { x: base.baseX + (team === 'blue' ? 4 : -4), z: base.baseZ - 7, isHome: true },
+      { x: base.baseX + (team === 'blue' ? 8 : -8), z: base.baseZ + 14, isHome: true },
+      { x: base.baseX + (team === 'blue' ? 8 : -8), z: base.baseZ - 14, isHome: true },
+    ];
+
+    // 16 perimeter/flank fallback points so even if enemies camp the team base,
+    // a revived fighter NEVER spawns near any enemy!
+    for (let i = 0; i < 16; i++) {
+      const ang = (i / 16) * Math.PI * 2;
+      const r = i % 2 === 0 ? maxR : maxR * 0.76;
+      candidates.push({
+        x: Math.cos(ang) * r,
+        z: Math.sin(ang) * r,
+        isHome: false,
+      });
+    }
+
+    const aliveEnemies = this.fighters.filter((e) => e.alive && e.team !== team);
+    let best = { x: base.baseX, z: base.baseZ };
+    let bestScore = -1e9;
+
+    for (const c of candidates) {
+      const r = Math.hypot(c.x, c.z);
+      const cx = r > maxR ? (c.x / r) * maxR : c.x;
+      const cz = r > maxR ? (c.z / r) * maxR : c.z;
+
+      let minEnemyDist = 999;
+      for (const e of aliveEnemies) {
+        const d = Math.hypot(e.x - cx, e.z - cz);
+        if (d < minEnemyDist) minEnemyDist = d;
+      }
+
+      let minNpcDist = 999;
+      for (const npc of this.npcs) {
+        if (!npc.alive) continue;
+        const d = Math.hypot(npc.x - cx, npc.z - cz);
+        if (d < minNpcDist) minNpcDist = d;
+      }
+
+      let hazardPenalty = 0;
+      for (const trap of this.traps) {
+        if (Math.hypot(trap.x - cx, trap.z - cz) < trap.radius + 3.5) {
+          hazardPenalty += 60;
+        }
+      }
+      for (const res of this.resources) {
+        if (res.alive && Math.hypot(res.x - cx, res.z - cz) < res.radius + 2.2) {
+          hazardPenalty += 40;
+        }
+      }
+
+      // Strongly prioritize staying far away from enemy fighters;
+      // once safely >= 28m away from all enemies, gently favor home-side positions.
+      const enemySafety = Math.min(minEnemyDist, 32) * 3.0 + (minEnemyDist < 18 ? -120 : 0);
+      const npcSafety = Math.min(minNpcDist, 14) * 1.1;
+      const homeBias = c.isHome && minEnemyDist >= 24 ? 14 : 0;
+      const jitter = (this.rand() - 0.5) * 1.5;
+      const score = enemySafety + npcSafety + homeBias - hazardPenalty + jitter;
+
+      if (score > bestScore) {
+        bestScore = score;
+        best = { x: cx, z: cz };
+      }
+    }
+
+    return best;
+  }
+
   private updateFighter(f: FighterState, input: FighterInput, dt: number): void {
     f.swingTimer = Math.max(0, f.swingTimer - dt);
     f.swingCooldown = Math.max(0, f.swingCooldown - dt);
@@ -931,15 +1005,17 @@ export class GameSimulation {
       f.flyTimer = 0;
       f.respawnTimer -= dt;
       if (f.respawnTimer <= 0) {
-        const base = TEAM_META[f.team];
+        const spawn = this.findSafeRespawnPoint(f.team);
         f.alive = true;
         f.hp = f.maxHp;
         f.stamina = f.maxStamina;
-        f.x = base.baseX + (this.rand() - 0.5) * 4;
-        f.z = base.baseZ + (this.rand() - 0.5) * 6;
+        f.x = spawn.x;
+        f.z = spawn.z;
         f.vx = 0;
         f.vz = 0;
-        f.invulnTimer = 1.6;
+        f.facing = Math.atan2(-spawn.x, -spawn.z);
+        f.invisTimer = 2.0;
+        f.invulnTimer = 2.0;
       }
       return;
     }
