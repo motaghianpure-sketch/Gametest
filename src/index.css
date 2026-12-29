@@ -94,25 +94,44 @@
   animation: floatComic 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-@keyframes levelUpPop {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, 18px) scale(0.82);
+.font-pixel-fa {
+  font-family: "Handjet", "Yekan", "Vazirmatn", monospace;
+  letter-spacing: 0.02em;
+  image-rendering: pixelated;
+}
+
+.speech-cloud-tracked {
+  position: fixed;
+  top: 0;
+  left: 0;
+  will-change: transform, opacity;
+  pointer-events: none;
+}
+
+/* Landscape / Horizontal mobile play optimization */
+@media (orientation: landscape) and (max-height: 540px) {
+  .hud-top-bar {
+    padding: 0.35rem 0.6rem !important;
   }
-  15% {
-    opacity: 1;
-    transform: translate(-50%, 0px) scale(1.04);
+  .hud-minimap-box {
+    width: 74px !important;
+    height: 74px !important;
   }
-  85% {
-    opacity: 1;
-    transform: translate(-50%, -4px) scale(1);
+  .hud-joystick-outer {
+    width: 82px !important;
+    height: 82px !important;
   }
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -22px) scale(0.96);
+  .hud-joystick-knob {
+    width: 38px !important;
+    height: 38px !important;
+  }
+  .hud-bottom-dock {
+    bottom: 0.45rem !important;
+    gap: 0.35rem !important;
+  }
+  .hud-skill-btn {
+    width: 44px !important;
+    height: 44px !important;
   }
 }
 
-.animate-level-pop {
-  animation: levelUpPop 2.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}

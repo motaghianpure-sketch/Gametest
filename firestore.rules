@@ -1,0 +1,209 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() > 0
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isValidUpgrades(u) {
+      return u is map
+        && u.keys().hasAll(['hp', 'stamina', 'attack', 'speed', 'cooldown'])
+        && u.keys().hasOnly(['hp', 'stamina', 'attack', 'speed', 'cooldown'])
+        && u.hp is int && u.hp >= 0 && u.hp <= 10
+        && u.stamina is int && u.stamina >= 0 && u.stamina <= 10
+        && u.attack is int && u.attack >= 0 && u.attack <= 10
+        && u.speed is int && u.speed >= 0 && u.speed <= 10
+        && u.cooldown is int && u.cooldown >= 0 && u.cooldown <= 10;
+    }
+
+    function isValidStats(s) {
+      return s is map
+        && s.keys().hasAll(['matches', 'wins', 'kills'])
+        && s.keys().hasOnly(['matches', 'wins', 'kills'])
+        && s.matches is int && s.matches >= 0 && s.matches <= 1000000
+        && s.wins is int && s.wins >= 0 && s.wins <= 1000000
+        && s.kills is int && s.kills >= 0 && s.kills <= 10000000;
+    }
+
+    function isValidCustomHero(c) {
+      return c is map
+        && c.keys().hasAll([
+          'name',
+          'skinHex',
+          'primaryHex',
+          'accentHex',
+          'headgear',
+          'facialHair',
+          'capeHex',
+          'weapon',
+          'specialStyle'
+        ])
+        && c.keys().hasOnly([
+          'name',
+          'skinHex',
+          'primaryHex',
+          'accentHex',
+          'headgear',
+          'facialHair',
+          'capeHex',
+          'weapon',
+          'specialStyle',
+          'mysticPower',
+          'hookUpgrade'
+        ])
+        && c.name is string && c.name.size() >= 1 && c.name.size() <= 24
+        && c.skinHex is string && c.skinHex.size() >= 4 && c.skinHex.size() <= 12
+        && c.primaryHex is string && c.primaryHex.size() >= 4 && c.primaryHex.size() <= 12
+        && c.accentHex is string && c.accentHex.size() >= 4 && c.accentHex.size() <= 12
+        && c.headgear is string && c.headgear.size() >= 1 && c.headgear.size() <= 24
+        && c.facialHair is string && c.facialHair.size() >= 1 && c.facialHair.size() <= 24
+        && c.capeHex is string && c.capeHex.size() >= 4 && c.capeHex.size() <= 12
+        && c.weapon is string && c.weapon.size() >= 1 && c.weapon.size() <= 24
+        && c.specialStyle is string && c.specialStyle.size() >= 1 && c.specialStyle.size() <= 24
+        && (!('mysticPower' in c) || (c.mysticPower is string && c.mysticPower.size() >= 1 && c.mysticPower.size() <= 32))
+        && (!('hookUpgrade' in c) || (c.hookUpgrade is string && c.hookUpgrade.size() >= 1 && c.hookUpgrade.size() <= 24));
+    }
+
+    function isValidSettings(st) {
+      return st is map
+        && st.keys().hasAll([
+          'quality',
+          'bloom',
+          'cameraZoom',
+          'musicVolume',
+          'sfxVolume',
+          'trackIndex',
+          'vibration',
+          'showMinimap',
+          'showIndicators'
+        ])
+        && st.keys().hasOnly([
+          'quality',
+          'bloom',
+          'cameraZoom',
+          'musicVolume',
+          'sfxVolume',
+          'trackIndex',
+          'vibration',
+          'showMinimap',
+          'showIndicators'
+        ])
+        && st.quality is string && st.quality in ['high', 'medium', 'fast']
+        && st.bloom is bool
+        && st.cameraZoom is number && st.cameraZoom >= 20 && st.cameraZoom <= 34
+        && st.musicVolume is number && st.musicVolume >= 0 && st.musicVolume <= 1
+        && st.sfxVolume is number && st.sfxVolume >= 0 && st.sfxVolume <= 1
+        && st.trackIndex is int && st.trackIndex >= 0 && st.trackIndex <= 10
+        && st.vibration is bool
+        && st.showMinimap is bool
+        && st.showIndicators is bool;
+    }
+
+    function isValidPlayerAccount(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'username',
+          'bankSudo',
+          'unlockedSkins',
+          'equippedSkin',
+          'unlockedWeapons',
+          'equippedWeapon',
+          'upgrades',
+          'customHero',
+          'settings',
+          'tutorialDismissed',
+          'stats',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'username',
+          'bankSudo',
+          'unlockedSkins',
+          'equippedSkin',
+          'unlockedWeapons',
+          'equippedWeapon',
+          'unlockedHooks',
+          'equippedHook',
+          'upgrades',
+          'customHero',
+          'settings',
+          'tutorialDismissed',
+          'stats',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.username is string && data.username.size() >= 1 && data.username.size() <= 24
+        && data.bankSudo is int && data.bankSudo >= 0 && data.bankSudo <= 10000000
+        && data.unlockedSkins is list && data.unlockedSkins.size() <= 16
+        && data.equippedSkin is string && data.equippedSkin.size() >= 1 && data.equippedSkin.size() <= 32
+        && data.unlockedWeapons is list && data.unlockedWeapons.size() <= 12
+        && data.equippedWeapon is string && data.equippedWeapon.size() >= 1 && data.equippedWeapon.size() <= 32
+        && (!('unlockedHooks' in data) || (data.unlockedHooks is list && data.unlockedHooks.size() <= 10))
+        && (!('equippedHook' in data) || (data.equippedHook is string && data.equippedHook.size() >= 1 && data.equippedHook.size() <= 24))
+        && isValidUpgrades(data.upgrades)
+        && isValidCustomHero(data.customHero)
+        && isValidSettings(data.settings)
+        && data.tutorialDismissed is bool
+        && isValidStats(data.stats)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /players/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && isValidPlayerAccount(request.resource.data);
+
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'username',
+          'bankSudo',
+          'unlockedSkins',
+          'equippedSkin',
+          'unlockedWeapons',
+          'equippedWeapon',
+          'unlockedHooks',
+          'equippedHook',
+          'upgrades',
+          'customHero',
+          'settings',
+          'tutorialDismissed',
+          'stats',
+          'updatedAt'
+        ])
+        && isValidPlayerAccount(request.resource.data);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

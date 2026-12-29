@@ -7,23 +7,30 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GameSimulation } from '../shared/simulation.ts';
 import {
   ARENA_RADIUS,
+  DEFAULT_GAME_SETTINGS,
   Difficulty,
   FighterInput,
   GameEvent,
   GameMode,
+  GameSettings,
   HeroStyle,
   MatchSnapshot,
+  OffscreenIndicator,
+  PlayerLoadout,
   REALM_PRESETS,
   RealmId,
   TEAM_META,
   TeamId,
   VoiceEmote,
   getHeroPreset,
+  getHookUpgradePreset,
+  getSpecialWeaponPreset,
 } from '../shared/types.ts';
 import { soundEngine } from './audio.ts';
 import {
   HeroRig,
   NpcRig,
+  TurretRig,
   VoxelTexturePack,
   createAnimalVoxelModel,
   createBrickModel,
@@ -39,26 +46,40 @@ import {
   createResourceVoxelModel,
   createScissorWaveModel,
   createSkyDomeTexture,
+  createSpecialProjectileModel,
   createTeamCampHearth,
+  createTurretModel,
   createVolcanoTrapModel,
   createVoxelTexturePack,
+  getHeroVisualKey,
 } from './voxelModels.ts';
 
-export interface FloatingCallout {
+export interface TrackedSpeechCloud {
   id: number;
-  x: number;
-  y: number;
   text: string;
   color: string;
-  big?: boolean;
+  anchorId?: string;
+  wx: number;
+  wy: number;
+  wz: number;
+  sx: number;
+  sy: number;
+  opacity: number;
+  scale: number;
+  visible: boolean;
+}
+
+interface ActiveSpeechCloud extends TrackedSpeechCloud {
+  life: number;
+  maxLife: number;
+  halfW: number;
 }
 
 export interface HudUpdatePayload {
   snapshot: MatchSnapshot;
   localPlayerId: string;
   heartPulse: number;
-  toast: string | null;
-  levelUpBanner: { level: number; id: number } | null;
+  indicators: OffscreenIndicator[];
 }
 
 interface Particle {
@@ -123,6 +144,7 @@ export class IceArenaEngine {
   private camera: THREE.PerspectiveCamera;
   private textures: VoxelTexturePack;
   private isSoftwareGl: boolean;
+  private isMobile: boolean;
 
   private frameId = 0;
   private disposed = false;
@@ -135,22 +157,26 @@ export class IceArenaEngine {
   private paused = false;
   private currentRealm: RealmId = 'glacier';
   private previewStyle: HeroStyle = 'beanie';
+  private previewLoadout: PlayerLoadout = {};
+  private bloomEnabled = true;
   private localPlayerId = 'local_player';
   private offlineSim: GameSimulation | null = null;
   private currentSnapshot: MatchSnapshot | null = null;
   private onlineSendAccum = 0;
   private onSendOnlineInput: ((input: FighterInput) => void) | null = null;
 
-  // Callbacks to React HUD
+  // Callbacks to React HUD & zero-re-render head-tracked pixel speech clouds
   private onHudUpdate: (payload: HudUpdatePayload) => void;
-  private onCallout: (callout: FloatingCallout) => void;
+  private onCloudsChange: (clouds: TrackedSpeechCloud[]) => void;
+  private onCloudsFrame: (clouds: TrackedSpeechCloud[]) => void;
   private hudThrottleAccum = 0;
   private nextCalloutId = 1;
+  private activeClouds: ActiveSpeechCloud[] = [];
   private processedEventIds = new Set<number>();
 
   // Camera follow & juice
   private camTarget = new THREE.Vector3(0, 0, 0);
-  private camZoomHeight = 22;
+  private camZoomHeight = DEFAULT_GAME_SETTINGS.cameraZoom;
   private shakeIntensity = 0;
   private hitstopTimer = 0;
 
@@ -163,13 +189,21 @@ export class IceArenaEngine {
   private cliffSideMat!: THREE.MeshStandardMaterial;
   private rimCliffMat!: THREE.MeshStandardMaterial;
   private spireMat!: THREE.MeshStandardMaterial;
+  private mountainMat!: THREE.MeshStandardMaterial;
   private causewayMat!: THREE.MeshStandardMaterial;
   private landmarkGroup = new THREE.Group();
   private scatterGroup = new THREE.Group();
   private landmarkLanterns: THREE.Object3D[] = [];
+  private campBanners: THREE.Mesh[] = [];
   private hemiLight!: THREE.HemisphereLight;
   private keyLight!: THREE.DirectionalLight;
   private centerLight!: THREE.PointLight;
+
+  // Shared GPU geometries & materials (prevents mobile lag & GC stutters!)
+  private sharedCoinGeo!: THREE.BufferGeometry;
+  private sharedCoinMat!: THREE.MeshStandardMaterial;
+  private sharedHookChainGeo!: THREE.BufferGeometry;
+  private sharedHookChainMats = new Map<string, THREE.MeshStandardMaterial>();
 
   // Scene dynamic visual rigs
   private heroRigs = new Map<string, HeroRig>();
@@ -185,32 +219,33 @@ export class IceArenaEngine {
   private trapMeshes = new Map<string, THREE.Group>();
   private projectileMeshes = new Map<string, THREE.Group>();
   private hookVisuals = new Map<string, { head: THREE.Group; chain: THREE.Mesh }>();
+  private turretRig: TurretRig | null = null;
   private aimArrow!: THREE.Group;
   private voxelClouds: THREE.Group[] = [];
   private centerRingMat!: THREE.MeshBasicMaterial;
   private hearthFlames: THREE.Object3D[] = [];
 
-  // Pooled particles + shockwaves + pixelated skate trails + BLOOD SPLATTERS & TRAILS + snow/embers
+  // Pooled particles + shockwaves + skate trails + fluid blood pools + snow/embers (mobile-scaled!)
   private particleMesh!: THREE.InstancedMesh;
   private particles: Particle[] = [];
-  private readonly MAX_PARTICLES = 380;
+  private maxParticles = 240;
 
   private shockwaves: Shockwave[] = [];
 
   private skateTrailMesh!: THREE.InstancedMesh;
   private skateTrails: Array<{ active: boolean; x: number; z: number; angle: number; life: number; maxLife: number }> = [];
-  private readonly MAX_SKATE_TRAILS = 150;
+  private maxSkateTrails = 100;
   private skateTrailAccum = 0;
 
   private bloodDecalMesh!: THREE.InstancedMesh;
   private bloodDecals: Array<{ active: boolean; x: number; z: number; angle: number; size: number; life: number; maxLife: number }> = [];
-  private readonly MAX_BLOOD_DECALS = 220;
+  private maxBloodDecals = 140;
   private bloodTrailAccum = 0;
 
   private snowMesh!: THREE.InstancedMesh;
   private snowMat!: THREE.MeshBasicMaterial;
   private snowflakes: AmbientMote[] = [];
-  private readonly SNOW_COUNT = 220;
+  private snowCount = 120;
 
   // Input state
   private heldKeys = new Set<string>();
@@ -218,41 +253,56 @@ export class IceArenaEngine {
   private edgeSmash = false;
   private edgeDash = false;
   private edgeHook = false;
+  private edgeMystic = false;
   private edgeRally = false;
   private edgeEmote: VoiceEmote | undefined;
   private pointerNdc = { x: 0, y: 0, active: false };
   private touchMove = { x: 0, z: 0 };
   private aimStick = { x: 0, z: 0, active: false, autoSwingAccum: 0 };
+  private autoAttackAccum = 0;
 
-  // HUD notifications
-  private activeToast: string | null = null;
-  private toastTimer = 0;
-  private levelBanner: { level: number; id: number } | null = null;
-  private levelBannerTimer = 0;
   private victorySoundPlayed = false;
 
   constructor(
     container: HTMLElement,
     onHudUpdate: (payload: HudUpdatePayload) => void,
-    onCallout: (callout: FloatingCallout) => void
+    onCloudsChange: (clouds: TrackedSpeechCloud[]) => void,
+    onCloudsFrame: (clouds: TrackedSpeechCloud[]) => void
   ) {
     this.container = container;
     this.onHudUpdate = onHudUpdate;
-    this.onCallout = onCallout;
+    this.onCloudsChange = onCloudsChange;
+    this.onCloudsFrame = onCloudsFrame;
     this.isSoftwareGl = detectSoftwareGl();
+    this.isMobile =
+      (typeof window !== 'undefined' &&
+        (window.matchMedia?.('(pointer: coarse)').matches ||
+          Math.min(window.innerWidth, window.innerHeight) < 768)) ||
+      false;
+
+    // Mobile resource optimization: smart pool budgets to eliminate lag while keeping combat rich!
+    if (this.isMobile) {
+      this.maxParticles = 140;
+      this.maxSkateTrails = 56;
+      this.maxBloodDecals = 72;
+      this.snowCount = 68;
+    }
 
     this.renderer = new THREE.WebGLRenderer({
-      antialias: !this.isSoftwareGl,
+      antialias: !this.isSoftwareGl && !this.isMobile,
       powerPreference: 'high-performance',
+      stencil: false,
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.14;
+    this.renderer.toneMappingExposure = 1.08;
     this.renderer.setPixelRatio(
-      this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2)
+      this.isSoftwareGl
+        ? 1
+        : Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.15 : 1.55)
     );
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = this.isMobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
     const initW = container.clientWidth || window.innerWidth;
     const initH = Math.max(1, container.clientHeight || window.innerHeight);
     this.renderer.setSize(initW, initH);
@@ -263,31 +313,44 @@ export class IceArenaEngine {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x0c213c);
-    this.scene.fog = new THREE.FogExp2(0x123359, 0.0068);
+    this.scene.fog = new THREE.FogExp2(0x123359, 0.0052);
 
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.85;
+    this.scene.environmentIntensity = 0.62;
     pmrem.dispose();
 
     const aspect = initW / initH;
     this.camera = new THREE.PerspectiveCamera(46, aspect, 0.5, 360);
-    this.camera.position.set(0, 26, 24);
+    this.camera.position.set(0, 28, 26);
     this.camera.lookAt(0, 0, 0);
 
-    // Restored dreamy ambient bloom & soft blur glow (vibrant without washing out!)
-    if (!this.isSoftwareGl) {
+    // Desktop selective bloom; skip expensive multi-pass post-processing on mobile to keep 60 FPS smooth!
+    if (!this.isSoftwareGl && !this.isMobile) {
       const composer = new EffectComposer(this.renderer);
       composer.addPass(new RenderPass(this.scene, this.camera));
-      const bloom = new UnrealBloomPass(new THREE.Vector2(initW, initH), 0.34, 0.56, 0.78);
+      const bloom = new UnrealBloomPass(new THREE.Vector2(initW, initH), 0.28, 0.36, 0.90);
       composer.addPass(bloom);
       composer.addPass(new OutputPass());
       this.composer = composer;
       this.bloomPass = bloom;
     }
 
-    const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
+    const maxAniso = this.isMobile
+      ? Math.min(4, this.renderer.capabilities.getMaxAnisotropy())
+      : this.renderer.capabilities.getMaxAnisotropy();
     this.textures = createVoxelTexturePack(maxAniso);
+
+    // Shared geometries/materials for drops & hook chains (zero per-entity GPU allocation!)
+    this.sharedCoinGeo = new THREE.CylinderGeometry(0.48, 0.48, 0.16, 8).rotateX(Math.PI / 2);
+    this.sharedCoinMat = new THREE.MeshStandardMaterial({
+      color: 0xfbbf24,
+      emissive: 0xd97706,
+      emissiveIntensity: 0.65,
+      roughness: 0.18,
+      metalness: 0.88,
+    });
+    this.sharedHookChainGeo = new THREE.BoxGeometry(0.18, 0.18, 1);
 
     this.setupLighting();
     this.buildEnvironment();
@@ -305,43 +368,50 @@ export class IceArenaEngine {
   }
 
   private setupLighting(): void {
-    this.hemiLight = new THREE.HemisphereLight(0xbbe4ff, 0x1e3a5f, 1.15);
+    this.hemiLight = new THREE.HemisphereLight(0xc7ebff, 0x1a365d, 0.96);
     this.scene.add(this.hemiLight);
 
-    const key = new THREE.DirectionalLight(0xfff1d6, 1.92);
-    key.position.set(34, 52, 26);
+    // High-contrast golden key sun with tight dynamic shadow frustum tracking the action!
+    const key = new THREE.DirectionalLight(0xfff4dc, 1.56);
+    key.position.set(30, 50, 24);
     key.castShadow = !this.isSoftwareGl;
-    key.shadow.mapSize.width = 2048;
-    key.shadow.mapSize.height = 2048;
-    key.shadow.camera.near = 10;
-    key.shadow.camera.far = 150;
-    const d = 38;
+    const shadowRes = this.isMobile ? 1024 : 2048;
+    key.shadow.mapSize.width = shadowRes;
+    key.shadow.mapSize.height = shadowRes;
+    key.shadow.camera.near = 12;
+    key.shadow.camera.far = 130;
+    const d = this.isMobile ? 24 : 28;
     key.shadow.camera.left = -d;
     key.shadow.camera.right = d;
     key.shadow.camera.top = d;
     key.shadow.camera.bottom = -d;
     key.shadow.bias = -0.0004;
-    key.shadow.normalBias = 0.02;
-    key.shadow.radius = 2.5;
+    key.shadow.normalBias = 0.028;
+    key.shadow.radius = this.isMobile ? 1.8 : 2.6;
     this.scene.add(key);
     this.scene.add(key.target);
     this.keyLight = key;
 
-    const rim = new THREE.DirectionalLight(0x38bdf8, 0.72);
-    rim.position.set(-30, 24, -32);
+    // Cinematic 3-point separation: cool polar cyan rim + subtle warm back-fill so voxel heroes pop in 3D!
+    const rim = new THREE.DirectionalLight(0x38bdf8, 0.68);
+    rim.position.set(-32, 26, -34);
     this.scene.add(rim);
 
-    // Rich ambient accent point lights
-    this.centerLight = new THREE.PointLight(0xfbbf24, 2.15, 28, 1.7);
-    this.centerLight.position.set(0, 5.2, 0);
+    const warmFill = new THREE.DirectionalLight(0xfde68a, 0.30);
+    warmFill.position.set(-22, 18, 28);
+    this.scene.add(warmFill);
+
+    // Vibrant ambient accent point lights
+    this.centerLight = new THREE.PointLight(0xfbbf24, 1.55, 28, 1.75);
+    this.centerLight.position.set(0, 5.4, 0);
     this.scene.add(this.centerLight);
 
-    const blueHearthLight = new THREE.PointLight(0x38bdf8, 1.65, 20, 1.85);
-    blueHearthLight.position.set(TEAM_META.blue.baseX, 3.4, TEAM_META.blue.baseZ);
+    const blueHearthLight = new THREE.PointLight(0x38bdf8, 1.32, 22, 1.85);
+    blueHearthLight.position.set(TEAM_META.blue.baseX, 3.6, TEAM_META.blue.baseZ);
     this.scene.add(blueHearthLight);
 
-    const redHearthLight = new THREE.PointLight(0xf97316, 1.65, 20, 1.85);
-    redHearthLight.position.set(TEAM_META.red.baseX, 3.4, TEAM_META.red.baseZ);
+    const redHearthLight = new THREE.PointLight(0xf97316, 1.32, 22, 1.85);
+    redHearthLight.position.set(TEAM_META.red.baseX, 3.6, TEAM_META.red.baseZ);
     this.scene.add(redHearthLight);
   }
 
@@ -393,22 +463,22 @@ export class IceArenaEngine {
     sea.position.y = -1.65;
     this.scene.add(sea);
 
-    // 3. Main Playable Glacier / Realm Plateau (Minecraft-Medium Bump-Mapped Voxel Relief!)
+    // 3. Main Playable Glacier / Realm Plateau (Crisp Bump-Mapped Voxel Relief!)
     const plateauGeo = new THREE.CylinderGeometry(ARENA_RADIUS, ARENA_RADIUS + 3.4, 2.3, 64);
     this.iceTopMat = new THREE.MeshPhysicalMaterial({
       map: this.textures.realmFloors.glacier,
       bumpMap: this.textures.floorBump,
-      bumpScale: 0.14,
-      color: 0xe6f7ff,
-      roughness: 0.2,
+      bumpScale: 0.28,
+      color: 0xd4eaf7,
+      roughness: 0.28,
       metalness: 0.08,
-      clearcoat: 0.88,
-      clearcoatRoughness: 0.12,
+      clearcoat: 0.52,
+      clearcoatRoughness: 0.18,
     });
     this.cliffSideMat = new THREE.MeshStandardMaterial({
       color: 0x3b82c4,
-      roughness: 0.55,
-      metalness: 0.14,
+      roughness: 0.58,
+      metalness: 0.12,
     });
     const plateau = new THREE.Mesh(plateauGeo, [
       this.cliffSideMat,
@@ -419,12 +489,12 @@ export class IceArenaEngine {
     plateau.receiveShadow = true;
     this.scene.add(plateau);
 
-    // 3.5 Minecraft-Medium Stepped Causeway Lanes & Center Arena Compass!
+    // 3.5 Stepped Causeway Lanes & Center Arena Compass (crisp stone/ice blue without blinding white glare!)
     this.causewayMat = new THREE.MeshStandardMaterial({
       map: this.textures.snowBank,
-      color: 0x93c5fd,
-      roughness: 0.55,
-      metalness: 0.18,
+      color: 0x5c85a8,
+      roughness: 0.78,
+      metalness: 0.08,
     });
     const slabGeo = new THREE.BoxGeometry(2.6, 0.14, 3.4);
     const slabs: Array<{ x: number; z: number; rot: number; sx: number; sz: number }> = [];
@@ -514,16 +584,49 @@ export class IceArenaEngine {
     outerTrack.position.y = 0.03;
     this.scene.add(outerTrack);
 
-    // 5. Team Base Camp Hearths
+    // 5. Team Base Camp Hearths + Animated Fluttering Team Banners
     (['blue', 'red'] as TeamId[]).forEach((team) => {
       const hearth = createTeamCampHearth(team, this.textures);
       hearth.position.set(TEAM_META[team].baseX, 0, TEAM_META[team].baseZ);
       this.scene.add(hearth);
       const flame = hearth.getObjectByName('hearthFlame');
       if (flame) this.hearthFlames.push(flame);
+
+      // Tall carved team war-banners flanking each camp
+      const bannerColor = team === 'blue' ? 0x0ea5e9 : 0xe11d48;
+      const trimColor = team === 'blue' ? 0x7dd3fc : 0xfda4af;
+      for (const side of [-1, 1]) {
+        const pole = new THREE.Mesh(
+          new THREE.BoxGeometry(0.24, 6.2, 0.24),
+          new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.55, metalness: 0.4 })
+        );
+        pole.position.set(
+          TEAM_META[team].baseX + (team === 'blue' ? -4.2 : 4.2),
+          3.1,
+          TEAM_META[team].baseZ + side * 4.8
+        );
+        this.scene.add(pole);
+
+        const cloth = new THREE.Mesh(
+          new THREE.BoxGeometry(0.1, 2.6, 1.45),
+          new THREE.MeshStandardMaterial({
+            color: bannerColor,
+            emissive: trimColor,
+            emissiveIntensity: 0.28,
+            roughness: 0.65,
+          })
+        );
+        cloth.position.set(
+          pole.position.x + (team === 'blue' ? 0.55 : -0.55),
+          4.75,
+          pole.position.z
+        );
+        this.scene.add(cloth);
+        this.campBanners.push(cloth);
+      }
     });
 
-    // 6. Perimeter Cliffs & Distant Spires
+    // 6. Perimeter Cliffs, Distant Spires & Dramatic Outer Horizon Mountain Peaks (single InstancedMesh each!)
     this.rimCliffMat = new THREE.MeshStandardMaterial({
       map: this.textures.snowBank,
       color: 0xdbeeff,
@@ -583,6 +686,38 @@ export class IceArenaEngine {
     spires.instanceMatrix.needsUpdate = true;
     spires.computeBoundingSphere();
     this.scene.add(spires);
+
+    // Outer Horizon Faceted Mountain Range (1 draw call for sweeping alpine/volcanic depth!)
+    const mountainCount = 28;
+    this.mountainMat = new THREE.MeshStandardMaterial({
+      color: 0x1e3a5f,
+      roughness: 0.72,
+      metalness: 0.14,
+      flatShading: true,
+    });
+    const mountains = new THREE.InstancedMesh(
+      new THREE.ConeGeometry(1, 1, 5),
+      this.mountainMat,
+      mountainCount
+    );
+    for (let i = 0; i < mountainCount; i++) {
+      const a = (i / mountainCount) * Math.PI * 2 + (i % 2) * 0.08;
+      const dist = 128 + (i % 3) * 22;
+      const h = 32 + ((i * 23) % 34);
+      const r = 18 + ((i * 11) % 14);
+      _vec3.set(Math.cos(a) * dist, h * 0.42 - 3, Math.sin(a) * dist);
+      _euler.set(0, a * 1.7, 0);
+      _quat.setFromEuler(_euler);
+      _scaleVec.set(r, h, r);
+      _mat4.compose(_vec3, _quat, _scaleVec);
+      mountains.setMatrixAt(i, _mat4);
+      tmpColor.setHex(i % 2 === 0 ? 0xe0f2fe : 0x93c5fd);
+      mountains.setColorAt(i, tmpColor);
+    }
+    mountains.instanceMatrix.needsUpdate = true;
+    if (mountains.instanceColor) mountains.instanceColor.needsUpdate = true;
+    mountains.computeBoundingSphere();
+    this.scene.add(mountains);
 
     // 7. Realm Landmark Lantern Pillars & 3D Biome Ground Scatter Details
     this.scene.add(this.landmarkGroup);
@@ -653,7 +788,7 @@ export class IceArenaEngine {
 
     // Fog & Background
     this.scene.background = new THREE.Color(cfg.fogHex);
-    this.scene.fog = new THREE.FogExp2(cfg.fogHex, 0.0072);
+    this.scene.fog = new THREE.FogExp2(cfg.fogHex, 0.0056);
 
     // Aurora Ribbons
     this.auroraMeshes.forEach((m, i) => {
@@ -666,37 +801,48 @@ export class IceArenaEngine {
     this.hemiLight.color.setHex(cfg.hemiSkyHex);
     this.hemiLight.groundColor.setHex(cfg.hemiGroundHex);
 
-    // Floor & Surrounding Basin (Minecraft-Medium material feel per biome!)
+    // Floor & Surrounding Basin (rich bump relief & glacier gloss without white blowouts)
     this.iceTopMat.map = this.textures.realmFloors[realm];
     this.iceTopMat.color.setHex(
       realm === 'volcano'
-        ? 0xd6d3d1
+        ? 0xd2ccc9
         : realm === 'crystal_forest'
-          ? 0xecfccb
+          ? 0xd9f99d
           : realm === 'citadel'
-            ? 0xe2e8f0
-            : 0xffffff
+            ? 0xd4dde8
+            : 0xd6ebf8
     );
     this.iceTopMat.roughness =
-      realm === 'glacier' ? 0.22 : realm === 'crystal_forest' ? 0.8 : realm === 'volcano' ? 0.62 : 0.34;
+      realm === 'glacier' ? 0.28 : realm === 'crystal_forest' ? 0.78 : realm === 'volcano' ? 0.62 : 0.38;
     this.iceTopMat.clearcoat =
-      realm === 'glacier' ? 0.78 : realm === 'crystal_forest' ? 0.06 : realm === 'citadel' ? 0.42 : 0.14;
+      realm === 'glacier' ? 0.48 : realm === 'crystal_forest' ? 0.06 : realm === 'citadel' ? 0.32 : 0.14;
     this.iceTopMat.needsUpdate = true;
 
     this.cliffSideMat.color.setHex(cfg.cliffHex);
     this.rimCliffMat.color.setHex(
-      realm === 'volcano' ? 0x57534e : realm === 'crystal_forest' ? 0x4d7c0f : 0xe2f2ff
+      realm === 'volcano' ? 0x57534e : realm === 'crystal_forest' ? 0x4d7c0f : 0xbfdcf0
     );
     this.spireMat.color.setHex(cfg.cliffHex);
+    if (this.mountainMat) {
+      this.mountainMat.color.setHex(
+        realm === 'volcano'
+          ? 0x451a03
+          : realm === 'crystal_forest'
+            ? 0x14532d
+            : realm === 'citadel'
+              ? 0x334155
+              : 0x1e3a5f
+      );
+    }
     if (this.causewayMat) {
       this.causewayMat.color.setHex(
         realm === 'volcano'
           ? 0x44403c
           : realm === 'crystal_forest'
-            ? 0xa16207
+            ? 0x854d0e
             : realm === 'citadel'
-              ? 0xcbd5e1
-              : 0x7dd3fc
+              ? 0x94a3b8
+              : 0x5c85a8
       );
     }
 
@@ -745,7 +891,7 @@ export class IceArenaEngine {
   }
 
   private buildBiomeGroundScatter(realm: RealmId): void {
-    const count = 92;
+    const count = this.isMobile ? 112 : 184;
     const geo =
       realm === 'glacier'
         ? new THREE.OctahedronGeometry(0.45, 0)
@@ -778,7 +924,7 @@ export class IceArenaEngine {
             });
 
     const mesh = new THREE.InstancedMesh(geo, mat, count);
-    mesh.receiveShadow = true;
+    mesh.receiveShadow = !this.isMobile;
     const palette =
       realm === 'glacier'
         ? [0xbae6fd, 0x7dd3fc, 0xe0f2fe, 0x38bdf8]
@@ -795,7 +941,6 @@ export class IceArenaEngine {
       const dist = 12.5 + ((i * 37.3) % (ARENA_RADIUS - 17.5));
       const x = Math.cos(goldenAngle) * dist;
       const z = Math.sin(goldenAngle) * dist;
-      // Keep highway slightly clearer
       const sx = 0.55 + ((i * 19) % 10) * 0.11;
       const sy = realm === 'crystal_forest' ? 0.5 + ((i * 13) % 7) * 0.14 : 0.4 + ((i * 11) % 8) * 0.12;
       const sz = 0.55 + ((i * 23) % 10) * 0.11;
@@ -813,46 +958,90 @@ export class IceArenaEngine {
     this.scatterGroup.add(mesh);
   }
 
-  public previewHero(style: HeroStyle): void {
+  public applySettings(settings: GameSettings): void {
+    this.camZoomHeight = THREE.MathUtils.clamp(settings.cameraZoom, 20, 34);
+    this.bloomEnabled = settings.bloom && !this.isMobile;
+    if (this.bloomPass) {
+      this.bloomPass.strength = this.bloomEnabled ? 0.28 : 0;
+    }
+    if (!this.isSoftwareGl) {
+      const dprCap = this.isMobile
+        ? settings.quality === 'high'
+          ? 1.35
+          : settings.quality === 'medium'
+            ? 1.15
+            : 0.95
+        : settings.quality === 'high'
+          ? 1.85
+          : settings.quality === 'medium'
+            ? 1.5
+            : 1.1;
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
+      const useShadows = settings.quality !== 'fast';
+      this.renderer.shadowMap.enabled = useShadows;
+      this.keyLight.castShadow = useShadows;
+      const w = this.container.clientWidth || window.innerWidth;
+      const h = Math.max(1, this.container.clientHeight || window.innerHeight);
+      this.renderer.setSize(w, h);
+      if (this.composer) this.composer.setSize(w, h);
+    }
+    soundEngine.setMusicVolume(settings.musicVolume);
+    soundEngine.setSfxVolume(settings.sfxVolume);
+    soundEngine.setVibrationEnabled(settings.vibration);
+  }
+
+  public previewHero(style: HeroStyle, loadout?: PlayerLoadout): void {
     this.previewStyle = style;
+    if (loadout) this.previewLoadout = loadout;
     if (!this.active) {
-      this.rebuildPreviewWorld(this.currentRealm, style);
+      this.rebuildPreviewWorld(this.currentRealm, style, this.previewLoadout);
     }
   }
 
-  public switchLocalHero(style: HeroStyle, name?: string): void {
+  public switchLocalHero(style: HeroStyle, name?: string, loadout?: PlayerLoadout): void {
     this.previewStyle = style;
+    if (loadout) this.previewLoadout = loadout;
     if (!this.active) {
-      this.rebuildPreviewWorld(this.currentRealm, style);
+      this.rebuildPreviewWorld(this.currentRealm, style, this.previewLoadout);
       return;
     }
     if (this.mode === 'offline' && this.offlineSim) {
-      const changed = this.offlineSim.switchFighterStyle(this.localPlayerId, style, name);
-      if (changed) {
+      const changed = loadout
+        ? this.offlineSim.applyFighterLoadout(this.localPlayerId, style, name, loadout, false)
+        : this.offlineSim.switchFighterStyle(this.localPlayerId, style, name);
+      if (changed || loadout) {
         this.currentSnapshot = this.offlineSim.getSnapshot(false);
         this.syncVisualEntities(this.currentSnapshot, 0.016);
         const me = this.currentSnapshot.fighters.find((f) => f.id === this.localPlayerId);
         if (me) {
           this.spawnBurst(me.x, 1.4, me.z, 18, 0xfde047, 8, 1.0, 8);
           this.spawnShockwave(me.x, me.z, 0x38bdf8, 3.6, 0.36);
+          const presetTitle = getHeroPreset(style, this.previewLoadout.customHero).titleFa;
+          this.spawnSpeechCloud(`${presetTitle} آماده!`, '#38bdf8', 2.2, me.id, me.x, 3.35, me.z);
         }
         this.onHudUpdate({
           snapshot: this.currentSnapshot,
           localPlayerId: this.localPlayerId,
           heartPulse: 0,
-          toast: `کاراکتر تغییر کرد: ${getHeroPreset(style).titleFa}`,
-          levelUpBanner: this.levelBanner,
+          indicators: this.computeOffscreenIndicators(this.currentSnapshot),
         });
       }
     }
   }
 
-  private rebuildPreviewWorld(realm: RealmId, style: HeroStyle): void {
+  private rebuildPreviewWorld(realm: RealmId, style: HeroStyle, loadout?: PlayerLoadout): void {
     this.clearDynamicEntities();
+    const activeLoadout = loadout ?? this.previewLoadout;
     const previewSim = new GameSimulation('normal');
-    previewSim.initOffline(getHeroPreset(style).titleFa, style, 'normal', realm);
+    previewSim.initOffline(
+      getHeroPreset(style, activeLoadout.customHero).titleFa,
+      style,
+      'normal',
+      realm,
+      activeLoadout
+    );
     const snap = previewSim.getSnapshot(true);
-    // Spotlight the player's selected hero right up front so tapping any character visibly changes them!
+    // Spotlight the player's selected hero right up front so skins, weapons & custom hero show live!
     const showcaseCoords: Array<[number, number, number]> = [
       [0, 2.2, 0.0],
       [-5.6, -2.2, 0.55],
@@ -879,11 +1068,11 @@ export class IceArenaEngine {
       roughness: 0.42,
       metalness: 0.25,
     });
-    this.particleMesh = new THREE.InstancedMesh(pGeo, pMat, this.MAX_PARTICLES);
+    this.particleMesh = new THREE.InstancedMesh(pGeo, pMat, this.maxParticles);
     this.particleMesh.frustumCulled = false;
     this.particleMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
 
-    for (let i = 0; i < this.MAX_PARTICLES; i++) {
+    for (let i = 0; i < this.maxParticles; i++) {
       this.particles.push({
         active: false,
         x: 0,
@@ -905,8 +1094,8 @@ export class IceArenaEngine {
     this.particleMesh.instanceMatrix.needsUpdate = true;
     this.scene.add(this.particleMesh);
 
-    // 2. Pooled Ground Impact Shockwave Rings (for Overhead Slam, Spin Smash, Yeti Slam!)
-    const swGeo = new THREE.RingGeometry(0.62, 1.0, 28).rotateX(-Math.PI / 2);
+    // 2. Pooled Ground Impact Shockwave Rings
+    const swGeo = new THREE.RingGeometry(0.62, 1.0, 24).rotateX(-Math.PI / 2);
     for (let i = 0; i < 10; i++) {
       const mat = new THREE.MeshBasicMaterial({
         color: 0xfde047,
@@ -922,7 +1111,7 @@ export class IceArenaEngine {
       this.shockwaves.push({ mesh, active: false, life: 0, maxLife: 0.45, maxScale: 4 });
     }
 
-    // 2.5 Pooled Pixelated Skate-Scratch Ice Trails (crisp white pixel marks carved behind moving players!)
+    // 2.5 Pooled Pixelated Skate-Scratch Ice Trails
     const trGeo = new THREE.PlaneGeometry(0.16, 1.05).rotateX(-Math.PI / 2);
     const trMat = new THREE.MeshBasicMaterial({
       color: 0xd8f3ff,
@@ -933,10 +1122,10 @@ export class IceArenaEngine {
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2,
     });
-    this.skateTrailMesh = new THREE.InstancedMesh(trGeo, trMat, this.MAX_SKATE_TRAILS);
+    this.skateTrailMesh = new THREE.InstancedMesh(trGeo, trMat, this.maxSkateTrails);
     this.skateTrailMesh.frustumCulled = false;
     this.skateTrailMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    for (let i = 0; i < this.MAX_SKATE_TRAILS; i++) {
+    for (let i = 0; i < this.maxSkateTrails; i++) {
       this.skateTrails.push({ active: false, x: 0, z: 0, angle: 0, life: 0, maxLife: 1.6 });
       _mat4.makeScale(0, 0, 0);
       this.skateTrailMesh.setMatrixAt(i, _mat4);
@@ -944,7 +1133,7 @@ export class IceArenaEngine {
     this.skateTrailMesh.instanceMatrix.needsUpdate = true;
     this.scene.add(this.skateTrailMesh);
 
-    // 2.6 Pooled Pixelated Crimson Blood Splatters & Trails on Ice/Grass/Basalt!
+    // 2.6 Pooled Pixelated Crimson Blood Splatters & Trails
     const bdGeo = new THREE.PlaneGeometry(1.15, 1.15).rotateX(-Math.PI / 2);
     const bdMat = new THREE.MeshBasicMaterial({
       map: this.textures.bloodSplatter,
@@ -955,10 +1144,10 @@ export class IceArenaEngine {
       polygonOffsetFactor: -3,
       polygonOffsetUnits: -3,
     });
-    this.bloodDecalMesh = new THREE.InstancedMesh(bdGeo, bdMat, this.MAX_BLOOD_DECALS);
+    this.bloodDecalMesh = new THREE.InstancedMesh(bdGeo, bdMat, this.maxBloodDecals);
     this.bloodDecalMesh.frustumCulled = false;
     this.bloodDecalMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    for (let i = 0; i < this.MAX_BLOOD_DECALS; i++) {
+    for (let i = 0; i < this.maxBloodDecals; i++) {
       this.bloodDecals.push({ active: false, x: 0, z: 0, angle: 0, size: 1, life: 0, maxLife: 10 });
       _mat4.makeScale(0, 0, 0);
       this.bloodDecalMesh.setMatrixAt(i, _mat4);
@@ -973,9 +1162,9 @@ export class IceArenaEngine {
       transparent: true,
       opacity: 0.82,
     });
-    this.snowMesh = new THREE.InstancedMesh(sGeo, this.snowMat, this.SNOW_COUNT);
+    this.snowMesh = new THREE.InstancedMesh(sGeo, this.snowMat, this.snowCount);
     this.snowMesh.frustumCulled = false;
-    for (let i = 0; i < this.SNOW_COUNT; i++) {
+    for (let i = 0; i < this.snowCount; i++) {
       this.snowflakes.push({
         x: (Math.random() - 0.5) * 140,
         y: Math.random() * 30,
@@ -1028,15 +1217,16 @@ export class IceArenaEngine {
   }
 
   private spawnBloodSplash(x: number, z: number, heavy = false): void {
-    const count = heavy ? 22 : 12;
-    this.spawnBurst(x, 1.15, z, count, 0xdc2626, heavy ? 11.5 : 8.5, heavy ? 1.15 : 0.85, heavy ? 8.5 : 6.2);
-    this.spawnBurst(x, 1.0, z, Math.floor(count * 0.6), 0x991b1b, heavy ? 8.5 : 6.0, heavy ? 0.95 : 0.72, 5.2);
-    const stains = heavy ? 4 : 2;
+    // Natural fluid crimson spray droplets + organic liquid ground pool stains (no blocky 8-bit squares!)
+    const count = heavy ? 18 : 10;
+    this.spawnBurst(x, 1.15, z, count, 0x881337, heavy ? 9.5 : 7.2, heavy ? 0.72 : 0.52, heavy ? 7.2 : 5.2);
+    this.spawnBurst(x, 1.0, z, Math.floor(count * 0.7), 0x991b1b, heavy ? 7.2 : 5.2, heavy ? 0.58 : 0.42, 4.4);
+    const stains = heavy ? 3 : 2;
     for (let i = 0; i < stains; i++) {
       this.spawnBloodStain(
-        x + (Math.random() - 0.5) * (heavy ? 2.4 : 1.1),
-        z + (Math.random() - 0.5) * (heavy ? 2.4 : 1.1),
-        heavy ? 1.65 : 1.05,
+        x + (Math.random() - 0.5) * (heavy ? 2.1 : 0.95),
+        z + (Math.random() - 0.5) * (heavy ? 2.1 : 0.95),
+        heavy ? 1.55 : 0.95,
         14
       );
     }
@@ -1044,14 +1234,16 @@ export class IceArenaEngine {
 
   private setupAmbientPreviewWorld(realm: RealmId): void {
     this.applyRealm(realm);
-    this.rebuildPreviewWorld(realm, this.previewStyle);
+    this.rebuildPreviewWorld(realm, this.previewStyle, this.previewLoadout);
   }
 
   public startOfflineMatch(
     playerName: string,
     style: HeroStyle,
     difficulty: Difficulty,
-    realm: RealmId
+    realm: RealmId,
+    loadout?: PlayerLoadout,
+    teamSize = 2
   ): void {
     this.clearDynamicEntities();
     this.mode = 'offline';
@@ -1059,10 +1251,19 @@ export class IceArenaEngine {
     this.active = true;
     this.victorySoundPlayed = false;
     this.processedEventIds.clear();
+    this.clearSpeechClouds();
     this.onSendOnlineInput = null;
+    if (loadout) this.previewLoadout = loadout;
 
     this.offlineSim = new GameSimulation(difficulty);
-    this.localPlayerId = this.offlineSim.initOffline(playerName, style, difficulty, realm);
+    this.localPlayerId = this.offlineSim.initOffline(
+      playerName,
+      style,
+      difficulty,
+      realm,
+      loadout ?? this.previewLoadout,
+      teamSize
+    );
     this.currentSnapshot = this.offlineSim.getSnapshot(true);
     this.applyRealm(realm);
     this.syncVisualEntities(this.currentSnapshot, 0.016);
@@ -1084,6 +1285,7 @@ export class IceArenaEngine {
     this.victorySoundPlayed = false;
     this.offlineSim = null;
     this.processedEventIds.clear();
+    this.clearSpeechClouds();
     this.localPlayerId = playerId;
     this.onSendOnlineInput = sendInput;
     this.currentSnapshot = initialSnapshot;
@@ -1115,6 +1317,7 @@ export class IceArenaEngine {
     this.offlineSim = null;
     this.onSendOnlineInput = null;
     this.heldKeys.clear();
+    this.clearSpeechClouds();
     soundEngine.updateLowHpHeartbeat(1, false, 1);
     this.setupAmbientPreviewWorld(realm ?? this.currentRealm);
   }
@@ -1134,12 +1337,13 @@ export class IceArenaEngine {
     }
   }
 
-  public triggerAction(action: 'swing' | 'smash' | 'dash' | 'hook' | 'rally'): void {
+  public triggerAction(action: 'swing' | 'smash' | 'dash' | 'hook' | 'mystic' | 'rally'): void {
     soundEngine.unlock();
     if (action === 'swing') this.edgeSwing = true;
     else if (action === 'smash') this.edgeSmash = true;
     else if (action === 'dash') this.edgeDash = true;
     else if (action === 'hook') this.edgeHook = true;
+    else if (action === 'mystic') this.edgeMystic = true;
     else if (action === 'rally') this.edgeRally = true;
   }
 
@@ -1187,6 +1391,11 @@ export class IceArenaEngine {
     }
     this.hookVisuals.clear();
 
+    if (this.turretRig) {
+      this.scene.remove(this.turretRig.root);
+      this.turretRig = null;
+    }
+
     // Clear blood splatters between matches
     for (let i = 0; i < this.bloodDecals.length; i++) {
       this.bloodDecals[i].active = false;
@@ -1230,22 +1439,164 @@ export class IceArenaEngine {
     }
   }
 
-  private projectCallout(
-    wx: number,
-    wy: number,
-    wz: number,
+  private clearSpeechClouds(): void {
+    if (this.activeClouds.length > 0) {
+      this.activeClouds = [];
+      this.onCloudsChange([]);
+    }
+  }
+
+  private spawnSpeechCloud(
     text: string,
     color: string,
-    big = false
+    duration = 2.6,
+    anchorId?: string,
+    wx = 0,
+    wy = 3.35,
+    wz = 0
   ): void {
-    _vec3.set(wx, wy, wz);
-    _vec3.project(this.camera);
-    if (_vec3.z > 1) return;
+    const clean = text.trim();
+    if (!clean) return;
+
+    // Replace existing cloud for the same player so no player ever stacks clouds on themselves!
+    if (anchorId) {
+      this.activeClouds = this.activeClouds.filter((c) => c.anchorId !== anchorId);
+    }
+    if (this.activeClouds.length >= 8) {
+      const dropIdx = this.activeClouds.findIndex((c) => c.anchorId !== this.localPlayerId);
+      this.activeClouds.splice(dropIdx >= 0 ? dropIdx : 0, 1);
+    }
+
+    const vp = anchorId ? this.heroVisualPos.get(anchorId) : undefined;
+    const fx = vp ? vp.x : wx;
+    const fz = vp ? vp.z : wz;
+    const halfW = Math.max(46, Math.min(138, clean.length * 4.5 + 24));
+
+    const cloud: ActiveSpeechCloud = {
+      id: this.nextCalloutId++,
+      text: clean,
+      color,
+      anchorId,
+      wx: fx,
+      wy,
+      wz: fz,
+      sx: -9999,
+      sy: -9999,
+      opacity: 0,
+      scale: 0.72,
+      visible: false,
+      life: duration,
+      maxLife: duration,
+      halfW,
+    };
+    this.activeClouds.push(cloud);
+    this.onCloudsChange(this.activeClouds.map((c) => ({ ...c })));
+  }
+
+  private updateSpeechClouds(dt: number): void {
+    if (this.activeClouds.length === 0) return;
+
+    let removedAny = false;
+    if (!this.paused) {
+      for (let i = this.activeClouds.length - 1; i >= 0; i--) {
+        const c = this.activeClouds[i];
+        c.life -= dt;
+        if (c.life <= 0) {
+          this.activeClouds.splice(i, 1);
+          removedAny = true;
+        }
+      }
+    }
+    if (removedAny) {
+      this.onCloudsChange(this.activeClouds.map((c) => ({ ...c })));
+      if (this.activeClouds.length === 0) return;
+    }
+
     const width = this.container.clientWidth || window.innerWidth;
     const height = this.container.clientHeight || window.innerHeight;
-    const sx = (_vec3.x * 0.5 + 0.5) * width;
-    const sy = (-_vec3.y * 0.5 + 0.5) * height;
-    this.onCallout({ id: this.nextCalloutId++, x: sx, y: sy, text, color, big });
+    const visibleClouds: ActiveSpeechCloud[] = [];
+
+    for (const c of this.activeClouds) {
+      // Live head tracking: each player's cloud follows directly above their own head!
+      if (c.anchorId) {
+        const vp = this.heroVisualPos.get(c.anchorId);
+        const fState = this.currentSnapshot?.fighters.find((f) => f.id === c.anchorId);
+        if (vp && fState?.alive) {
+          c.wx = vp.x;
+          c.wz = vp.z;
+          const isFlying = (fState.flyTimer ?? 0) > 0;
+          c.wy = 3.35 + (isFlying ? 2.45 : 0);
+        }
+      }
+
+      _vec3.set(c.wx, c.wy, c.wz);
+      _vec3.project(this.camera);
+      if (_vec3.z > 1) {
+        c.visible = false;
+        continue;
+      }
+      const rawX = (_vec3.x * 0.5 + 0.5) * width;
+      const rawY = (-_vec3.y * 0.5 + 0.5) * height - 10;
+      if (rawX < -120 || rawX > width + 120 || rawY < -80 || rawY > height + 80) {
+        c.visible = false;
+        continue;
+      }
+
+      c.sx = THREE.MathUtils.clamp(rawX, c.halfW + 8, Math.max(c.halfW + 8, width - c.halfW - 8));
+      c.sy = THREE.MathUtils.clamp(rawY, 56, Math.max(56, height - 92));
+      c.visible = true;
+
+      const age = c.maxLife - c.life;
+      if (age < 0.14) {
+        const t = age / 0.14;
+        c.opacity = t;
+        c.scale = 0.72 + t * 0.28;
+      } else if (c.life < 0.32) {
+        const t = Math.max(0, c.life / 0.32);
+        c.opacity = t;
+        c.scale = 0.92 + t * 0.08;
+      } else {
+        c.opacity = 1;
+        c.scale = 1;
+      }
+      visibleClouds.push(c);
+    }
+
+    // Non-overlapping 2D collision resolution so clouds NEVER overlap each other!
+    if (visibleClouds.length > 1) {
+      visibleClouds.sort((a, b) => b.sy - a.sy);
+      const boxH = 44;
+      const padX = 10;
+      const padY = 8;
+      for (let pass = 0; pass < 3; pass++) {
+        for (let i = 0; i < visibleClouds.length; i++) {
+          const a = visibleClouds[i];
+          for (let j = i + 1; j < visibleClouds.length; j++) {
+            const b = visibleClouds[j];
+            const minX = a.halfW + b.halfW + padX;
+            const minY = boxH + padY;
+            const dx = b.sx - a.sx;
+            const dy = a.sy - b.sy;
+            if (Math.abs(dx) < minX && Math.abs(dy) < minY) {
+              const targetY = a.sy - minY;
+              if (targetY >= 52) {
+                b.sy = targetY;
+              } else {
+                // Near top edge: spread cleanly horizontally
+                const dir = dx >= 0 ? 1 : -1;
+                b.sx = THREE.MathUtils.clamp(
+                  a.sx + dir * minX,
+                  b.halfW + 8,
+                  Math.max(b.halfW + 8, width - b.halfW - 8)
+                );
+              }
+            }
+          }
+        }
+      }
+    }
+
+    this.onCloudsFrame(this.activeClouds);
   }
 
   private processEvents(events: GameEvent[]): void {
@@ -1264,220 +1615,220 @@ export class IceArenaEngine {
 
       if (ev.type === 'hit') {
         if (ev.resourceKind === 'iron') {
-          this.spawnBurst(ev.x, 1.1, ev.z, 10, 0xfef08a, 9.5, 0.85, 6.5);
-          this.spawnBurst(ev.x, 1.1, ev.z, 6, 0x94a3b8, 6.5, 1.0, 5);
+          this.spawnBurst(ev.x, 1.1, ev.z, 8, 0xfef08a, 9.5, 0.85, 6.5);
+          this.spawnBurst(ev.x, 1.1, ev.z, 5, 0x94a3b8, 6.5, 1.0, 5);
         } else if (ev.resourceKind === 'tree') {
-          this.spawnBurst(ev.x, 1.8, ev.z, 9, 0x16a34a, 6.5, 1.0, 5);
-          this.spawnBurst(ev.x, 2.2, ev.z, 7, 0xf0f9ff, 5, 1.1, 4.5);
+          this.spawnBurst(ev.x, 1.8, ev.z, 7, 0x16a34a, 6.5, 1.0, 5);
+          this.spawnBurst(ev.x, 2.2, ev.z, 6, 0xf0f9ff, 5, 1.1, 4.5);
         } else if (ev.resourceKind === 'crystal') {
-          this.spawnBurst(ev.x, 1.3, ev.z, 14, 0xfbbf24, 9.5, 1.0, 7.5);
+          this.spawnBurst(ev.x, 1.3, ev.z, 12, 0xfbbf24, 9.5, 1.0, 7.5);
         } else {
-          // Juicy combat hit: sparks + rich pixelated BLOOD SPLATTER + pain groan!
           this.spawnBurst(ev.x, 1.3, ev.z, 8, 0xfef08a, 9, 0.85, 6.5);
-          this.spawnBloodSplash(ev.x, ev.z, (ev.damage ?? 0) >= 32);
+          this.spawnBloodSplash(ev.x, ev.z, (ev.damage ?? 0) >= 80);
           this.spawnShockwave(ev.x, ev.z, 0xfde047, 2.4, 0.25);
         }
 
         if (involvesLocal) {
           soundEngine.playHit(ev.resourceKind);
-          this.shakeIntensity = Math.min(
-            1.15,
-            this.shakeIntensity + (ev.targetId === this.localPlayerId ? 0.55 : 0.3)
-          );
-          if (ev.comicWord) {
-            this.projectCallout(
-              ev.x,
-              2.6,
-              ev.z,
+          const dmg = ev.damage ?? 0;
+          const isHeavyCombatHit = !ev.resourceKind && dmg >= 80;
+          const hitShake = ev.resourceKind
+            ? 0.2
+            : isHeavyCombatHit
+              ? Math.min(1.5, 0.95 + (dmg - 80) * 0.0028)
+              : ev.targetId === this.localPlayerId
+                ? 0.65
+                : 0.45;
+          this.shakeIntensity = Math.min(1.85, Math.max(this.shakeIntensity, hitShake));
+          if (isHeavyCombatHit && ev.actorId === this.localPlayerId) {
+            this.hitstopTimer = Math.max(this.hitstopTimer, 0.032);
+          }
+          if (ev.comicWord && isHeavyCombatHit) {
+            this.spawnSpeechCloud(
               ev.comicWord,
               ev.targetId === this.localPlayerId ? '#fb7185' : '#fde047',
-              ev.comicWord.length > 5
+              1.65,
+              ev.targetId ?? ev.actorId,
+              ev.x,
+              3.2,
+              ev.z
             );
-          } else if (ev.amount && ev.actorId === this.localPlayerId) {
-            this.projectCallout(ev.x, 2.4, ev.z, `+${ev.amount} سودو`, '#fbbf24');
           }
         }
       } else if (ev.type === 'hook_cast') {
+        const hkCol = getHookUpgradePreset(ev.hookKind)?.hexColor ?? 0x38bdf8;
+        if (ev.hookKind && ev.hookKind !== 'standard') {
+          this.spawnBurst(ev.x, 1.2, ev.z, 7, hkCol, 7, 0.7, 4);
+        }
         if (ev.actorId === this.localPlayerId) {
           soundEngine.playHookCast();
         }
       } else if (ev.type === 'hook_hit') {
-        this.spawnBloodSplash(ev.x, ev.z, false);
-        this.spawnBurst(ev.x, 1.3, ev.z, 12, 0xe2e8f0, 9.5, 0.85, 6.5);
-        this.spawnShockwave(ev.x, ev.z, 0x38bdf8, 3.0, 0.3);
+        const hk = ev.hookKind ?? 'standard';
+        const hkCol = getHookUpgradePreset(hk)?.hexColor ?? 0x38bdf8;
+        this.spawnBloodSplash(ev.x, ev.z, hk === 'bladed');
+        this.spawnBurst(ev.x, 1.3, ev.z, hk === 'fire' || hk === 'electric' ? 16 : 10, hkCol, 10.5, 0.9, 6.5);
+        this.spawnShockwave(ev.x, ev.z, hkCol, hk === 'fire' || hk === 'stone' ? 4.4 : 3.1, 0.34);
+        if (hk === 'electric') {
+          soundEngine.playThunderStrike();
+        } else if (hk === 'fire') {
+          soundEngine.playExplosion();
+        }
         if (involvesLocal) {
           soundEngine.playHookLatch();
-          this.shakeIntensity = Math.min(1.2, this.shakeIntensity + 0.5);
+          this.shakeIntensity = Math.min(1.6, Math.max(this.shakeIntensity, hk === 'stone' ? 1.15 : 0.85));
           if (ev.actorId === this.localPlayerId) {
             const cheer = soundEngine.playPersianCheer();
-            this.projectCallout(ev.x, 3.0, ev.z, `${cheer} گرفتمت!`, '#38bdf8', true);
+            this.spawnSpeechCloud(
+              `${cheer} ${ev.comicWord || 'گرفتمت!'}`,
+              getHookUpgradePreset(hk)?.badgeColor ?? '#38bdf8',
+              2.2,
+              ev.actorId,
+              ev.x,
+              3.35,
+              ev.z
+            );
           } else {
-            this.projectCallout(ev.x, 3.0, ev.z, 'قلاب شدی!', '#fb7185', true);
+            this.spawnSpeechCloud(
+              ev.comicWord || 'قلاب شدم!',
+              '#fb7185',
+              2.0,
+              ev.targetId,
+              ev.x,
+              3.35,
+              ev.z
+            );
           }
         }
       } else if (ev.type === 'pistol_shot') {
-        this.spawnBurst(ev.x, 1.35, ev.z, 7, 0xfef08a, 8.5, 0.65, 3.5);
-        this.spawnBurst(ev.x, 1.35, ev.z, 4, 0xf97316, 6.0, 0.55, 2.5);
+        this.spawnBurst(ev.x, 1.35, ev.z, 5, 0xfef08a, 8.5, 0.65, 3.5);
+        this.spawnBurst(ev.x, 1.35, ev.z, 3, 0xf97316, 6.0, 0.55, 2.5);
         if (involvesLocal) {
           soundEngine.playPistolShot();
         }
       } else if (ev.type === 'hero_special') {
         const style = ev.heroStyle;
         if (style === 'viking') {
-          // میرقلی — پرتاب آجر انفجاری + جونِ مِنی!
-          this.spawnBurst(ev.x, 1.4, ev.z, 16, 0xdc2626, 9, 1.0, 6);
+          this.spawnBurst(ev.x, 1.4, ev.z, 14, 0xdc2626, 9, 1.0, 6);
           this.spawnShockwave(ev.x, ev.z, 0xf97316, 3.6, 0.35);
           soundEngine.playMirGholiSpecial();
-          this.projectCallout(ev.x, 3.25, ev.z, ev.phraseFa || 'جونِ مِنی! 🧱', '#fb923c', true);
+          this.spawnSpeechCloud(ev.phraseFa || 'جونِ مِنی! 🧱', '#fb923c', 2.6, ev.actorId, ev.x, 3.35, ev.z);
         } else if (style === 'crown') {
-          // عقاب‌علی — تیربار چرخشی ۳۶۰° + صدای عقاب!
-          this.spawnBurst(ev.x, 1.4, ev.z, 22, 0xfde047, 13, 0.9, 5);
+          this.spawnBurst(ev.x, 1.4, ev.z, 18, 0xfde047, 13, 0.9, 5);
           this.spawnShockwave(ev.x, ev.z, 0xfbbf24, 5.2, 0.42);
           soundEngine.playOghabAliSpecial();
-          this.projectCallout(ev.x, 3.25, ev.z, 'عقاب‌علی! 🦅', '#fde047', true);
+          this.spawnSpeechCloud('عقاب‌علی! 🦅', '#fde047', 2.6, ev.actorId, ev.x, 3.35, ev.z);
         } else if (style === 'beanie') {
-          // پیتر — چرخ‌چوگان تندباد + برو کنار بزار باد بیاد!
-          this.spawnBurst(ev.x, 1.1, ev.z, 26, 0xbae6fd, 14, 1.15, 7);
+          this.spawnBurst(ev.x, 1.1, ev.z, 20, 0xbae6fd, 14, 1.15, 7);
           this.spawnShockwave(ev.x, ev.z, 0x38bdf8, 5.6, 0.48);
           this.spawnShockwave(ev.x, ev.z, 0xe0f2fe, 4.0, 0.38);
           soundEngine.playPeterSpecial();
-          this.projectCallout(ev.x, 3.3, ev.z, ev.phraseFa || 'برو کنار بزار باد بیاد! 🌪️', '#7dd3fc', true);
+          this.spawnSpeechCloud(ev.phraseFa || 'برو کنار بزار باد بیاد! 🌪️', '#7dd3fc', 2.6, ev.actorId, ev.x, 3.35, ev.z);
         } else if (style === 'ushanka') {
-          // وثوق‌علی — پرتاب کبوتر + داش ما خودمون اینکاره‌ایم + صدای مرغ ۱ ثانیه!
-          this.spawnBurst(ev.x, 1.5, ev.z, 18, 0xf8fafc, 8.5, 0.95, 6.5);
+          this.spawnBurst(ev.x, 1.5, ev.z, 16, 0xf8fafc, 8.5, 0.95, 6.5);
           this.spawnShockwave(ev.x, ev.z, 0x34d399, 3.8, 0.36);
           soundEngine.playVosoughAliSpecial();
-          this.projectCallout(ev.x, 3.3, ev.z, ev.phraseFa || 'داش ما خودمون اینکاره‌ایم! 🕊️', '#6ee7b7', true);
+          this.spawnSpeechCloud(ev.phraseFa || 'داش ما خودمون اینکاره‌ایم! 🕊️', '#6ee7b7', 2.6, ev.actorId, ev.x, 3.35, ev.z);
         } else if (style === 'commander') {
-          // فرمانده سفیر — باران ۳ چاقوی تاکتیکال کوماندویی!
-          this.spawnBurst(ev.x, 1.4, ev.z, 18, 0x4ade80, 10, 0.9, 6);
-          this.spawnBurst(ev.x, 1.4, ev.z, 10, 0xe2e8f0, 9, 0.8, 5);
+          this.spawnBurst(ev.x, 1.4, ev.z, 16, 0x4ade80, 10, 0.9, 6);
           this.spawnShockwave(ev.x, ev.z, 0x4ade80, 4.0, 0.36);
           soundEngine.playSafirSpecial();
-          this.projectCallout(ev.x, 3.3, ev.z, ev.phraseFa || 'حمله تاکتیکال! 🔪', '#4ade80', true);
+          this.spawnSpeechCloud(ev.phraseFa || 'حمله تاکتیکال! 🔪', '#4ade80', 2.6, ev.actorId, ev.x, 3.35, ev.z);
         } else if (style === 'butcher') {
-          // قصاب — پرتاب ساطور چرخشی پرقدرت!
-          this.spawnBurst(ev.x, 1.4, ev.z, 20, 0xdc2626, 10.5, 1.05, 6.5);
-          this.spawnBurst(ev.x, 1.4, ev.z, 12, 0xfef08a, 9, 0.85, 5.5);
+          this.spawnBurst(ev.x, 1.4, ev.z, 18, 0xdc2626, 10.5, 1.05, 6.5);
           this.spawnShockwave(ev.x, ev.z, 0xef4444, 4.4, 0.38);
           soundEngine.playButcherSpecial();
-          this.projectCallout(ev.x, 3.3, ev.z, ev.phraseFa || 'گوشتت با منه! 🥩', '#f87171', true);
+          this.spawnSpeechCloud(ev.phraseFa || 'گوشتت با منه! 🥩', '#f87171', 2.6, ev.actorId, ev.x, 3.35, ev.z);
         } else if (style === 'zoleikha') {
-          // زلیخا — موج قیچیِ رعدآسا!
-          this.spawnBurst(ev.x, 1.45, ev.z, 20, 0xf472b6, 11, 0.95, 6.5);
-          this.spawnBurst(ev.x, 1.45, ev.z, 14, 0xfde047, 9.5, 0.85, 5.5);
+          this.spawnBurst(ev.x, 1.45, ev.z, 18, 0xf472b6, 11, 0.95, 6.5);
           this.spawnShockwave(ev.x, ev.z, 0xf472b6, 4.2, 0.38);
           soundEngine.playZoleikhaSpecial();
-          this.projectCallout(ev.x, 3.3, ev.z, ev.phraseFa || 'بُریدمت رفت! ✂️', '#f472b6', true);
+          this.spawnSpeechCloud(ev.phraseFa || 'بُریدمت رفت! ✂️', '#f472b6', 2.6, ev.actorId, ev.x, 3.35, ev.z);
         }
         if (ev.actorId === this.localPlayerId) {
           this.hitstopTimer = 0.04;
-          this.shakeIntensity = Math.min(1.3, this.shakeIntensity + 0.55);
+          this.shakeIntensity = Math.min(1.65, Math.max(this.shakeIntensity, 1.05));
         }
       } else if (ev.type === 'brick_explode') {
-        this.spawnBurst(ev.x, 1.1, ev.z, 34, 0xf97316, 15, 1.3, 10.5);
-        this.spawnBurst(ev.x, 1.1, ev.z, 22, 0xb91c1c, 13, 1.2, 9);
-        this.spawnBurst(ev.x, 1.2, ev.z, 18, 0xfef08a, 12, 1.1, 8);
+        this.spawnBurst(ev.x, 1.1, ev.z, 26, 0xf97316, 15, 1.3, 10.5);
+        this.spawnBurst(ev.x, 1.1, ev.z, 16, 0xb91c1c, 13, 1.2, 9);
         this.spawnBloodSplash(ev.x, ev.z, true);
         this.spawnShockwave(ev.x, ev.z, 0xf97316, 6.0, 0.48);
-        this.spawnShockwave(ev.x, ev.z, 0xfde047, 4.2, 0.36);
         soundEngine.playExplosion();
         if (involvesLocal) {
-          this.shakeIntensity = Math.min(1.5, this.shakeIntensity + 0.9);
-          this.projectCallout(ev.x, 3.2, ev.z, ev.comicWord || 'بووووم! آجر! 💥', '#fb923c', true);
+          this.shakeIntensity = Math.min(1.8, Math.max(this.shakeIntensity, 1.45));
+          this.spawnSpeechCloud(ev.comicWord || 'بووووم! 💥', '#fb923c', 1.8, ev.targetId, ev.x, 3.2, ev.z);
         }
       } else if (ev.type === 'pigeon_hit') {
-        if (ev.heroStyle === 'butcher') {
-          // Heavy crimson cleave burst from Butcher's spinning cleaver!
-          this.spawnBurst(ev.x, 1.4, ev.z, 26, 0xdc2626, 12, 1.1, 8.5);
-          this.spawnBurst(ev.x, 1.4, ev.z, 14, 0xe2e8f0, 10, 0.95, 7);
-          this.spawnBloodSplash(ev.x, ev.z, true);
-          this.spawnShockwave(ev.x, ev.z, 0xef4444, 5.0, 0.42);
-        } else if (ev.heroStyle === 'zoleikha') {
-          // Sparkling magenta & golden snip burst from Zoleikha's scissor wave!
-          this.spawnBurst(ev.x, 1.45, ev.z, 24, 0xf472b6, 11.5, 1.0, 8.0);
-          this.spawnBurst(ev.x, 1.45, ev.z, 14, 0xfde047, 9.5, 0.9, 6.8);
-          this.spawnBloodSplash(ev.x, ev.z, false);
-          this.spawnShockwave(ev.x, ev.z, 0xf472b6, 4.5, 0.38);
-        } else {
-          // Comedic explosion of crisp white/silver pigeon feathers!
-          this.spawnBurst(ev.x, 1.5, ev.z, 26, 0xf8fafc, 10.5, 1.05, 8.5);
-          this.spawnBurst(ev.x, 1.4, ev.z, 12, 0x94a3b8, 8.0, 0.9, 6.5);
-          this.spawnBloodSplash(ev.x, ev.z, false);
-          this.spawnShockwave(ev.x, ev.z, 0xe2e8f0, 4.2, 0.38);
-        }
+        const pCol =
+          ev.heroStyle === 'butcher'
+            ? 0xdc2626
+            : ev.heroStyle === 'zoleikha'
+              ? 0xf472b6
+              : 0xf8fafc;
+        this.spawnBurst(ev.x, 1.45, ev.z, 20, pCol, 11, 1.0, 8.0);
+        this.spawnBloodSplash(ev.x, ev.z, ev.heroStyle === 'butcher');
+        this.spawnShockwave(ev.x, ev.z, pCol, 4.6, 0.4);
         if (involvesLocal) {
           soundEngine.playHit();
-          this.shakeIntensity = Math.min(1.25, this.shakeIntensity + 0.6);
+          this.shakeIntensity = Math.min(1.6, Math.max(this.shakeIntensity, 1.05));
           const color =
             ev.heroStyle === 'butcher'
               ? '#f87171'
               : ev.heroStyle === 'zoleikha'
                 ? '#f472b6'
                 : '#f8fafc';
-          this.projectCallout(ev.x, 3.1, ev.z, ev.comicWord || 'پَرپَر شدی! 🕊️', color, true);
+          this.spawnSpeechCloud(ev.comicWord || 'پَرپَر شدی! 🕊️', color, 1.9, ev.targetId, ev.x, 3.2, ev.z);
         }
       } else if (ev.type === 'fireball_cast') {
-        this.spawnBurst(ev.x, 1.5, ev.z, 10, 0xf97316, 7.5, 0.9, 5);
+        this.spawnBurst(ev.x, 1.5, ev.z, 8, 0xf97316, 7.5, 0.9, 5);
         soundEngine.playFireball();
       } else if (ev.type === 'fireball_hit') {
-        this.spawnBurst(ev.x, 1.3, ev.z, 20, 0xf97316, 11, 1.1, 7.5);
+        this.spawnBurst(ev.x, 1.3, ev.z, 16, 0xf97316, 11, 1.1, 7.5);
         this.spawnBloodSplash(ev.x, ev.z, true);
         this.spawnShockwave(ev.x, ev.z, 0xf97316, 3.5, 0.35);
         if (involvesLocal) {
           soundEngine.playExplosion();
-          this.shakeIntensity = Math.min(1.3, this.shakeIntensity + 0.65);
-          this.projectCallout(ev.x, 2.9, ev.z, ev.comicWord || 'آخ سوختم!', '#fb923c', true);
+          this.shakeIntensity = Math.min(1.6, Math.max(this.shakeIntensity, 1.1));
+          this.spawnSpeechCloud(ev.comicWord || 'آخ سوختم!', '#fb923c', 1.8, ev.targetId, ev.x, 3.2, ev.z);
         }
       } else if (ev.type === 'trap_explode') {
-        this.spawnBurst(ev.x, 0.8, ev.z, 34, 0xf97316, 15, 1.35, 11);
-        this.spawnBurst(ev.x, 1.0, ev.z, 20, 0xfef08a, 12, 1.15, 9);
+        this.spawnBurst(ev.x, 0.8, ev.z, 26, 0xf97316, 15, 1.35, 11);
         this.spawnBloodSplash(ev.x, ev.z, true);
         this.spawnShockwave(ev.x, ev.z, 0xef4444, 6.2, 0.5);
-        this.spawnShockwave(ev.x, ev.z, 0xfde047, 4.2, 0.38);
         soundEngine.playTrapExplosion();
         if (involvesLocal) {
-          this.shakeIntensity = Math.min(1.5, this.shakeIntensity + 0.95);
-          this.projectCallout(ev.x, 3.3, ev.z, 'بووووم! تله انفجاری! 💥', '#f97316', true);
+          this.shakeIntensity = Math.min(1.85, Math.max(this.shakeIntensity, 1.55));
+          this.spawnSpeechCloud('بووووم! تله! 💥', '#f97316', 1.9, ev.targetId, ev.x, 3.2, ev.z);
         }
       } else if (ev.type === 'smash') {
         const col = ev.team === 'blue' ? 0x38bdf8 : 0xf43f5e;
-        this.spawnBurst(ev.x, 0.85, ev.z, 24, col, 13, 1.15, 5.5);
+        this.spawnBurst(ev.x, 0.85, ev.z, 20, col, 13, 1.15, 5.5);
         this.spawnShockwave(ev.x, ev.z, col, 5.0, 0.44);
-        this.spawnShockwave(ev.x, ev.z, 0xfde047, 3.6, 0.34);
         if (ev.actorId === this.localPlayerId) {
           soundEngine.playSmash();
           this.hitstopTimer = 0.048;
-          this.shakeIntensity = Math.min(1.3, this.shakeIntensity + 0.7);
+          this.shakeIntensity = Math.min(1.75, Math.max(this.shakeIntensity, 1.25));
         }
       } else if (ev.type === 'dash') {
-        this.spawnBurst(ev.x, 0.3, ev.z, 12, 0xe0f2fe, 6, 0.95, 3.8);
+        this.spawnBurst(ev.x, 0.3, ev.z, 9, 0xe0f2fe, 6, 0.95, 3.8);
         if (ev.actorId === this.localPlayerId) soundEngine.playDash();
       } else if (ev.type === 'npc_killed') {
-        this.spawnBurst(ev.x, 1.3, ev.z, 24, 0xfbbf24, 10.5, 1.2, 8.5);
+        this.spawnBurst(ev.x, 1.3, ev.z, 18, 0xfbbf24, 10.5, 1.2, 8.5);
         this.spawnBloodSplash(ev.x, ev.z, true);
         this.spawnShockwave(ev.x, ev.z, 0xfbbf24, 3.8, 0.38);
 
-        if (ev.actorId) this.spawnBurst(ev.x, 1.4, ev.z, 6, 0xfde047, 5, 1.15, 9, ev.actorId);
-        if (ev.teammateId) this.spawnBurst(ev.x, 1.4, ev.z, 6, 0x38bdf8, 5, 1.15, 9, ev.teammateId);
+        if (ev.actorId) this.spawnBurst(ev.x, 1.4, ev.z, 5, 0xfde047, 5, 1.15, 9, ev.actorId);
+        if (ev.teammateId) this.spawnBurst(ev.x, 1.4, ev.z, 5, 0x38bdf8, 5, 1.15, 9, ev.teammateId);
 
         if (involvesLocal) {
           soundEngine.playDeathScream(false);
           soundEngine.playSudoPickup(true);
-          const myShare = ev.actorId === this.localPlayerId ? ev.amount : ev.teammateAmount;
-          this.projectCallout(
-            ev.x,
-            3.1,
-            ev.z,
-            `+${ev.amount ?? 0} خودت · +${ev.teammateAmount ?? 0} هم‌تیمی!`,
-            '#fcd34d',
-            true
-          );
-          this.showToast(
-            ev.actorId === this.localPlayerId
-              ? `غارت مشترک! +${myShare} سودو برای تو و +${ev.teammateAmount} برای هم‌تیمی`
-              : `هم‌تیمی‌ات ان‌پی‌سی زد! +${myShare} سودو سهم تو رسید`
-          );
+          if (ev.actorId === this.localPlayerId) {
+            this.shakeIntensity = Math.min(1.75, Math.max(this.shakeIntensity, 1.35));
+            this.hitstopTimer = Math.max(this.hitstopTimer, 0.038);
+            this.spawnSpeechCloud(`+${ev.amount ?? 0} سودو!`, '#fcd34d', 1.9, ev.actorId, ev.x, 3.3, ev.z);
+          }
         }
       } else if (ev.type === 'resource_broken') {
         const col =
@@ -1486,65 +1837,64 @@ export class IceArenaEngine {
             : ev.resourceKind === 'iron'
               ? 0xcbd5e1
               : 0x22c55e;
-        this.spawnBurst(ev.x, 1.4, ev.z, 20, col, 9.5, 1.15, 7.5);
+        this.spawnBurst(ev.x, 1.4, ev.z, 14, col, 9.5, 1.15, 7.5);
         this.spawnShockwave(ev.x, ev.z, col, 3.1, 0.32);
         if (ev.teammateId) this.spawnBurst(ev.x, 1.4, ev.z, 4, 0xfde047, 4, 1.0, 8, ev.teammateId);
         if (involvesLocal) {
           soundEngine.playSudoPickup(true);
-          this.projectCallout(
-            ev.x,
-            2.7,
-            ev.z,
-            `+${(ev.amount ?? 0) + (ev.teammateAmount ?? 0)} سودو!`,
-            '#fbbf24',
-            true
-          );
         }
       } else if (ev.type === 'player_killed') {
-        this.spawnBurst(ev.x, 1.5, ev.z, 26, 0xfbbf24, 11.5, 1.25, 9.5);
+        this.spawnBurst(ev.x, 1.5, ev.z, 22, 0xfbbf24, 11.5, 1.25, 9.5);
         this.spawnBloodSplash(ev.x, ev.z, true);
         this.spawnShockwave(ev.x, ev.z, 0xdc2626, 4.8, 0.45);
         soundEngine.playDeathScream(true);
         if (involvesLocal) {
           soundEngine.playKnockout();
-          this.shakeIntensity = Math.min(1.4, this.shakeIntensity + 0.85);
+          this.shakeIntensity = Math.min(
+            1.85,
+            Math.max(this.shakeIntensity, ev.actorId === this.localPlayerId ? 1.8 : 1.45)
+          );
           if (ev.actorId === this.localPlayerId) {
+            this.hitstopTimer = Math.max(this.hitstopTimer, 0.06);
             const cheer = soundEngine.playPersianCheer();
-            this.projectCallout(ev.x, 3.2, ev.z, `${cheer} حریف ناک‌اوت شد!`, '#38bdf8', true);
-            this.showToast('منابع حریف را به دست آوردی! سکه‌های سودو را جمع کن!');
+            this.spawnSpeechCloud(`${cheer} زدَمش!`, '#38bdf8', 2.4, ev.actorId, ev.x, 3.35, ev.z);
           } else if (ev.targetId === this.localPlayerId) {
-            this.projectCallout(ev.x, 3.2, ev.z, 'آآآآآخ! ناک‌اوت شدی! 💀', '#fb7185', true);
-            this.showToast('ناک‌اوت شدی! تا چند ثانیه دیگر در کمپ تیم برمی‌گردی...');
+            this.spawnSpeechCloud('آآآآخ! 💀', '#fb7185', 2.2, undefined, ev.x, 3.1, ev.z);
           }
         }
       } else if (ev.type === 'sudo_pickup') {
-        this.spawnBurst(ev.x, 0.8, ev.z, 8, 0xfde047, 6, 0.9, 5);
+        this.spawnBurst(ev.x, 0.8, ev.z, 6, 0xfde047, 6, 0.9, 5);
         if (ev.actorId === this.localPlayerId) {
           soundEngine.playSudoPickup(false);
-          this.projectCallout(ev.x, 2.3, ev.z, `+${ev.amount ?? 0} سودو`, '#fde047');
         }
       } else if (ev.type === 'level_up') {
-        this.spawnBurst(ev.x, 0.6, ev.z, 30, 0xfbbf24, 5.5, 1.25, 14.5);
-        this.spawnBurst(ev.x, 1.0, ev.z, 16, 0x38bdf8, 8, 1.0, 10.5);
+        this.spawnBurst(ev.x, 0.6, ev.z, 22, 0xfbbf24, 5.5, 1.25, 14.5);
+        this.spawnBurst(ev.x, 1.0, ev.z, 12, 0x38bdf8, 8, 1.0, 10.5);
         this.spawnShockwave(ev.x, ev.z, 0xfde047, 5.2, 0.55);
         if (ev.actorId === this.localPlayerId) {
           soundEngine.playLevelUp();
           const cheer = soundEngine.playPersianCheer();
-          this.levelBanner = { level: ev.level ?? 2, id: ev.id };
-          this.levelBannerTimer = 2.6;
-          this.projectCallout(ev.x, 3.5, ev.z, `${cheer} سطح ${ev.level}!`, '#fde047', true);
+          this.spawnSpeechCloud(
+            `${cheer} سطح ${ev.level ?? 2}!`,
+            '#fde047',
+            2.6,
+            ev.actorId,
+            ev.x,
+            3.45,
+            ev.z
+          );
         }
       } else if (ev.type === 'yeti_slam') {
-        this.spawnBurst(ev.x, 0.5, ev.z, 26, 0x7dd3fc, 13.5, 1.35, 7.5);
+        this.spawnBurst(ev.x, 0.5, ev.z, 20, 0x7dd3fc, 13.5, 1.35, 7.5);
         this.spawnShockwave(ev.x, ev.z, 0x38bdf8, 5.6, 0.48);
         soundEngine.playYetiSlam();
-        this.shakeIntensity = Math.min(1.15, this.shakeIntensity + 0.55);
+        this.shakeIntensity = Math.min(1.5, Math.max(this.shakeIntensity, 0.95));
       } else if (ev.type === 'rally') {
         this.spawnBurst(
           ev.x,
           0.8,
           ev.z,
-          16,
+          14,
           ev.team === 'blue' ? 0x38bdf8 : 0xf43f5e,
           7,
           1.0,
@@ -1553,27 +1903,96 @@ export class IceArenaEngine {
         this.spawnShockwave(ev.x, ev.z, ev.team === 'blue' ? 0x38bdf8 : 0xf43f5e, 4.5, 0.5);
         if (involvesLocal) {
           soundEngine.playHelpMe();
-          this.projectCallout(ev.x, 3.1, ev.z, 'کمکم کن!', '#fca5a5', true);
-          this.showToast('کمکم کن! هم‌تیمی به سمتت می‌آید');
+          this.spawnSpeechCloud('کمکم کن! 🆘', '#fca5a5', 2.6, ev.actorId, ev.x, 3.35, ev.z);
         }
       } else if (ev.type === 'emote' && ev.emote) {
         if (ev.emote === 'laugh') {
           soundEngine.playLaugh();
-          this.projectCallout(ev.x, 3.1, ev.z, 'ها ها ها! 😂', '#fde047', true);
+          this.spawnSpeechCloud('ها ها ها! 😂', '#fde047', 2.6, ev.actorId, ev.x, 3.35, ev.z);
         } else if (ev.emote === 'oh_yes') {
           const cheer = soundEngine.playPersianCheer();
-          this.projectCallout(ev.x, 3.1, ev.z, `${cheer} 🔥`, '#38bdf8', true);
+          this.spawnSpeechCloud(`${cheer} 🔥`, '#38bdf8', 2.6, ev.actorId, ev.x, 3.35, ev.z);
         } else if (ev.emote === 'help') {
           soundEngine.playHelpMe();
-          this.projectCallout(ev.x, 3.1, ev.z, 'کمکم کن! 🆘', '#fb7185', true);
+          this.spawnSpeechCloud('کمکم کن! 🆘', '#fb7185', 2.6, ev.actorId, ev.x, 3.35, ev.z);
         }
+      } else if (ev.type === 'turret_mount') {
+        this.spawnBurst(ev.x, 1.4, ev.z, 14, 0xfbbf24, 8, 0.9, 6);
+        this.spawnShockwave(ev.x, ev.z, 0xfbbf24, 4.0, 0.36);
+        if (ev.actorId === this.localPlayerId) {
+          soundEngine.playSudoPickup(true);
+          this.spawnSpeechCloud('تیربار فعال! 🔥', '#fbbf24', 2.2, ev.actorId, ev.x, 3.35, ev.z);
+        }
+      } else if (ev.type === 'turret_dismount') {
+        this.spawnBurst(ev.x, 1.2, ev.z, 8, 0x94a3b8, 6, 0.75, 4);
+      } else if (ev.type === 'turret_shot') {
+        this.spawnBurst(ev.x, 1.5, ev.z, 3, 0xfef08a, 7.5, 0.45, 2.5);
+        if (involvesLocal) {
+          soundEngine.playMachineGunShot();
+          this.shakeIntensity = Math.min(0.75, this.shakeIntensity + 0.16);
+        }
+      } else if (ev.type === 'thunder_strike') {
+        this.spawnBurst(ev.x, 1.6, ev.z, 20, 0x38bdf8, 13, 1.0, 9);
+        this.spawnShockwave(ev.x, ev.z, 0x38bdf8, 5.4, 0.44);
+        soundEngine.playThunderStrike();
+        if (involvesLocal) {
+          this.shakeIntensity = Math.min(1.75, Math.max(this.shakeIntensity, 1.25));
+          this.spawnSpeechCloud(ev.comicWord || 'صاعقه رعد! ⚡', '#38bdf8', 2.0, ev.actorId, ev.x, 3.35, ev.z);
+        }
+      } else if (ev.type === 'lifesteal') {
+        this.spawnBurst(ev.x, 1.4, ev.z, 8, 0xf43f5e, 5.5, 0.72, 6, ev.actorId);
+        if (ev.actorId === this.localPlayerId) {
+          soundEngine.playLifesteal();
+        }
+      } else if (ev.type === 'mystic_cast') {
+        const colMap: Record<string, number> = {
+          invisibility: 0xa78bfa,
+          team_heal: 0x34d399,
+          fiery_slap: 0xf97316,
+          cripple_enemies: 0xe879f9,
+          hyper_speed: 0x38bdf8,
+          angel_wings: 0xfbbf24,
+          blood_berserk: 0xf43f5e,
+        };
+        const col = colMap[ev.mysticPower ?? ''] ?? 0x38bdf8;
+        this.spawnBurst(ev.x, 1.6, ev.z, 18, col, 11, 1.0, 7);
+        this.spawnShockwave(ev.x, ev.z, col, 4.8, 0.42);
+        if (involvesLocal) {
+          soundEngine.playLevelUp();
+        }
+        this.spawnSpeechCloud(
+          ev.phraseFa || ev.comicWord || 'قدرت اسرار!',
+          '#fde047',
+          2.6,
+          ev.actorId,
+          ev.x,
+          3.45,
+          ev.z
+        );
+      } else if (ev.type === 'team_heal') {
+        this.spawnBurst(ev.x, 1.5, ev.z, 14, 0x34d399, 7, 0.9, 5, ev.targetId);
+        this.spawnShockwave(ev.x, ev.z, 0x10b981, 3.8, 0.4);
+        if (involvesLocal || ev.targetId === this.localPlayerId) {
+          soundEngine.playLifesteal();
+          this.spawnSpeechCloud(`+${ev.amount ?? 0} شفا 💚`, '#34d399', 2.0, ev.targetId, ev.x, 3.35, ev.z);
+        }
+      } else if (ev.type === 'fiery_slap') {
+        this.spawnBurst(ev.x, 1.5, ev.z, 24, 0xf97316, 15, 1.15, 8);
+        this.spawnShockwave(ev.x, ev.z, 0xf97316, 7.2, 0.45);
+        soundEngine.playExplosion();
+        if (involvesLocal) {
+          this.shakeIntensity = Math.min(1.85, Math.max(this.shakeIntensity, 1.5));
+        }
+      } else if (ev.type === 'cripple_pulse') {
+        this.spawnBurst(ev.x, 1.4, ev.z, 20, 0xe879f9, 13, 1.0, 6);
+        this.spawnShockwave(ev.x, ev.z, 0xc084fc, 13.5, 0.55);
+        soundEngine.playThunderStrike();
+      } else if (ev.type === 'bleed_tick') {
+        this.spawnBloodSplash(ev.x, ev.z, false);
+      } else if (ev.type === 'burn_tick') {
+        this.spawnBurst(ev.x, 1.3, ev.z, 5, 0xf97316, 5.5, 0.7, 5);
       }
     }
-  }
-
-  private showToast(msg: string): void {
-    this.activeToast = msg;
-    this.toastTimer = 2.9;
   }
 
   private collectLocalInput(dt: number): FighterInput {
@@ -1588,9 +2007,10 @@ export class IceArenaEngine {
     let aimAngle: number | undefined;
     const me = this.currentSnapshot?.fighters.find((f) => f.id === this.localPlayerId);
 
-    // Right Attack Joystick takes top priority for directional aiming & rhythmic attacks!
+    // Right Attack Joystick takes top priority for manual directional aiming & rhythmic attacks
     const aimLen = Math.hypot(this.aimStick.x, this.aimStick.z);
-    if (this.aimStick.active && aimLen > 0.16) {
+    const manualAiming = this.aimStick.active && aimLen > 0.16;
+    if (manualAiming) {
       aimAngle = Math.atan2(this.aimStick.x, this.aimStick.z);
       this.aimStick.autoSwingAccum += dt;
       if (aimLen > 0.45 && this.aimStick.autoSwingAccum >= 0.34) {
@@ -1606,6 +2026,102 @@ export class IceArenaEngine {
           aimAngle = Math.atan2(_aimHit.x - me.x, _aimHit.z - me.z);
         }
       }
+
+      // Fair Auto-Attack: Automatically attacks when a valid target enters TRUE effective weapon range
+      // (strictly honors real melee/ranged reach, cooldowns, invisibility, flight, and symmetric bot rules!)
+      if (
+        me &&
+        me.alive &&
+        me.stunTimer <= 0 &&
+        this.currentSnapshot &&
+        !this.edgeSwing
+      ) {
+        this.autoAttackAccum += dt;
+        const heroPreset = getHeroPreset(me.style, me.customHero);
+        const sw = getSpecialWeaponPreset(me.specialWeaponId);
+        const isRanged =
+          Boolean(me.mountedTurretId) ||
+          heroPreset.weapon === 'pistol' ||
+          sw?.id === 'dragon_flamethrower' ||
+          sw?.id === 'frost_minigun';
+        const effectiveRange = me.mountedTurretId
+          ? 24
+          : isRanged
+            ? 11.4
+            : 3.15 + (sw?.rangeBonus ?? 0);
+
+        let bestX = 0;
+        let bestZ = 0;
+        let bestPriority = -1e9;
+        let found = false;
+
+        // 1. Enemy Fighters in true effective range (skipping invisible or flying enemies)
+        for (const f of this.currentSnapshot.fighters) {
+          if (
+            !f.alive ||
+            f.team === me.team ||
+            f.invulnTimer > 0 ||
+            f.invisTimer > 0 ||
+            f.flyTimer > 0
+          ) {
+            continue;
+          }
+          const d = Math.hypot(f.x - me.x, f.z - me.z);
+          if (d <= effectiveRange + 0.55) {
+            const p = 200 - d * 5;
+            if (p > bestPriority) {
+              bestPriority = p;
+              bestX = f.x;
+              bestZ = f.z;
+              found = true;
+            }
+          }
+        }
+
+        // 2. Hostile NPCs in true effective range
+        if (!found) {
+          for (const npc of this.currentSnapshot.npcs) {
+            if (!npc.alive) continue;
+            const d = Math.hypot(npc.x - me.x, npc.z - me.z);
+            if (d <= effectiveRange + npc.radius * 0.75) {
+              const p = 120 - d * 4;
+              if (p > bestPriority) {
+                bestPriority = p;
+                bestX = npc.x;
+                bestZ = npc.z;
+                found = true;
+              }
+            }
+          }
+        }
+
+        // 3. Resources right next to player (within close harvest reach)
+        if (!found && !me.mountedTurretId) {
+          const harvestRange = isRanged ? 6.5 : effectiveRange;
+          for (const res of this.currentSnapshot.resources) {
+            if (!res.alive) continue;
+            const d = Math.hypot(res.x - me.x, res.z - me.z);
+            if (d <= harvestRange + res.radius * 0.65) {
+              const p = 60 - d * 4;
+              if (p > bestPriority) {
+                bestPriority = p;
+                bestX = res.x;
+                bestZ = res.z;
+                found = true;
+              }
+            }
+          }
+        }
+
+        if (found) {
+          aimAngle = Math.atan2(bestX - me.x, bestZ - me.z);
+          const minInterval = me.mountedTurretId ? 0.12 : 0.16;
+          if (me.swingCooldown <= 0 && this.autoAttackAccum >= minInterval) {
+            this.autoAttackAccum = 0;
+            this.edgeSwing = true;
+          }
+        }
+      }
     }
 
     const input: FighterInput = {
@@ -1616,13 +2132,14 @@ export class IceArenaEngine {
       smash: this.edgeSmash,
       dash: this.edgeDash,
       hook: this.edgeHook,
+      mystic: this.edgeMystic,
       rally: this.edgeRally,
       emote: this.edgeEmote,
     };
 
     if (this.edgeSwing && me?.alive) {
-      const weapon = getHeroPreset(me.style).weapon;
-      if (weapon !== 'pistol') {
+      const weapon = getHeroPreset(me.style, me.customHero).weapon;
+      if (weapon !== 'pistol' && !me.mountedTurretId) {
         soundEngine.playSwing(me.swingCombo, weapon);
       }
     }
@@ -1631,6 +2148,7 @@ export class IceArenaEngine {
     this.edgeSmash = false;
     this.edgeDash = false;
     this.edgeHook = false;
+    this.edgeMystic = false;
     this.edgeRally = false;
     this.edgeEmote = undefined;
     return input;
@@ -1654,13 +2172,27 @@ export class IceArenaEngine {
     const dampSpeed = this.mode === 'online' ? 16 : 28;
     for (const f of snap.fighters) {
       let rig = this.heroRigs.get(f.id);
-      if (rig && (rig.style !== f.style || rig.team !== f.team)) {
+      const desiredVisualKey = getHeroVisualKey(
+        f.team,
+        f.style,
+        f.skinId,
+        f.specialWeaponId,
+        f.customHero
+      );
+      if (rig && rig.visualKey !== desiredVisualKey) {
         this.scene.remove(rig.root);
         this.heroRigs.delete(f.id);
         rig = undefined;
       }
       if (!rig) {
-        rig = createHeroVoxelModel(f.team, f.style, this.textures);
+        rig = createHeroVoxelModel(
+          f.team,
+          f.style,
+          this.textures,
+          f.skinId,
+          f.specialWeaponId,
+          f.customHero
+        );
         this.scene.add(rig.root);
         this.heroRigs.set(f.id, rig);
         this.heroVisualPos.set(f.id, {
@@ -1717,7 +2249,12 @@ export class IceArenaEngine {
       let lungeZ = 0;
 
       // --- UPGRADED HERO-SPECIFIC WEAPON & MAGIC SPECIAL ANIMATIONS ---
-      const heroWeapon = getHeroPreset(f.style).weapon;
+      const heroWeapon = getHeroPreset(f.style, f.customHero).weapon;
+      const isRangedWeapon =
+        heroWeapon === 'pistol' ||
+        f.specialWeaponId === 'dragon_flamethrower' ||
+        f.specialWeaponId === 'frost_minigun' ||
+        Boolean(f.mountedTurretId);
 
       // Peter's Swirling Whirlwind Gale Vortex visibility & spin!
       if (f.smashTimer > 0 && f.style === 'beanie') {
@@ -1746,7 +2283,7 @@ export class IceArenaEngine {
             rig.leftArm.rotation.set(-0.25, -0.35, 1.35);
             rig.malletPivot.rotation.set(0.15, 0.95, 0);
           }
-          rig.malletGlowMat.emissiveIntensity = 2.2;
+          rig.malletGlowMat.emissiveIntensity = 1.6;
           extraHopY = Math.sin(p * Math.PI) * 0.45;
           rig.swooshArc.rotation.y = vp.facing + this.elapsed * 26;
           rig.swooshArc.scale.set(1.38, 1, 1.38);
@@ -1767,14 +2304,14 @@ export class IceArenaEngine {
             );
           }
         } else {
-          // Mir-Gholi (Explosive Brick Throw) & Vosough-Ali (Magic Pigeon Throw) overhead heave!
+          // Mir-Gholi / Vosough-Ali / Commander / Butcher / Zoleikha / Custom special cast!
           rig.bodyGroup.rotation.y = vp.facing;
           const heave = Math.sin(p * Math.PI);
           rig.upperBody.rotation.set(-0.25 + heave * 0.65, 0, 0);
           rig.rightArm.rotation.set(-2.3 + heave * 2.8, 0.2, -0.35);
           rig.leftArm.rotation.set(-1.6 + heave * 2.0, -0.2, 0.45);
           rig.malletPivot.rotation.set(0.2, 0, 0);
-          rig.malletGlowMat.emissiveIntensity = 2.0;
+          rig.malletGlowMat.emissiveIntensity = 1.5;
           extraHopY = heave * 0.38;
           swooshMat.opacity = 0;
           slamMat.opacity = 0;
@@ -1782,14 +2319,14 @@ export class IceArenaEngine {
       } else if (f.swingTimer > 0) {
         const p = Math.max(0, Math.min(1, 1 - f.swingTimer / 0.32));
         rig.bodyGroup.rotation.y = vp.facing;
-        rig.malletGlowMat.emissiveIntensity = 1.45;
+        rig.malletGlowMat.emissiveIntensity = 1.15;
 
-        if (heroWeapon === 'pistol') {
-          // Oghab-Ali crisp flintlock pistol aim & kickback recoil!
+        if (isRangedWeapon) {
+          // Ranged weapon aim & recoil (Pistol, Flamethrower, Frost Minigun, or Mounted Turret!)
           const kick = Math.sin(p * Math.PI);
           rig.upperBody.rotation.set(-0.12 * kick, -0.18, 0);
           rig.rightArm.rotation.set(-1.45 - kick * 0.48, 0.05, -0.05);
-          rig.leftArm.rotation.set(-0.45, 0.25, 0.35);
+          rig.leftArm.rotation.set(-0.65, 0.25, 0.35);
           rig.malletPivot.rotation.set(-kick * 0.35, 0, 0);
           lungeZ = -kick * 0.14;
           leanX = -0.1 * kick;
@@ -1853,8 +2390,9 @@ export class IceArenaEngine {
         rig.bodyGroup.rotation.y = vp.facing;
         rig.upperBody.rotation.set(0, Math.sin(this.elapsed * 6 + vp.x) * 0.06, 0);
         rig.leftArm.rotation.set(-stride * 0.55, 0, 0.14);
-        if (heroWeapon === 'pistol') {
-          rig.rightArm.rotation.set(-1.15 + stride * 0.14, 0, -0.08);
+        if (isRangedWeapon) {
+          rig.rightArm.rotation.set(-1.2 + stride * 0.12, 0, -0.08);
+          rig.leftArm.rotation.set(-1.05, 0.25, 0.22);
           rig.malletPivot.rotation.set(0, 0, 0);
         } else {
           rig.rightArm.rotation.set(-0.28 + stride * 0.28, -0.15, -0.16);
@@ -1877,17 +2415,72 @@ export class IceArenaEngine {
         rig.bodyGroup.scale.set(scaleLevel, scaleLevel, scaleLevel);
       }
 
+      // Angel Wings Flight Lift + Wing Flap + Mystic Aura & Ghost Invisibility!
+      const isFlying = (f.flyTimer ?? 0) > 0;
+      const flyLift = isFlying ? 2.45 + Math.sin(this.elapsed * 9) * 0.28 : 0;
+      rig.wingsGroup.visible = isFlying;
+      if (isFlying) {
+        const flap = Math.sin(this.elapsed * 18) * 0.58;
+        rig.leftWing.rotation.y = 0.35 + flap;
+        rig.rightWing.rotation.y = -0.35 - flap;
+        if (Math.random() < 0.35) {
+          this.spawnBurst(vp.x, flyLift + 0.6, vp.z, 1, 0xfde047, 3.2, 0.55, 2.5);
+        }
+      }
+
+      const auraMat = rig.mysticAuraRing.material as THREE.MeshBasicMaterial;
+      if ((f.berserkTimer ?? 0) > 0) {
+        auraMat.color.setHex(0xf43f5e);
+        auraMat.opacity = 0.58 + Math.sin(this.elapsed * 14) * 0.16;
+      } else if ((f.hasteTimer ?? 0) > 0) {
+        auraMat.color.setHex(0x38bdf8);
+        auraMat.opacity = 0.55 + Math.sin(this.elapsed * 16) * 0.16;
+        if (Math.random() < 0.3) {
+          this.spawnBurst(vp.x, 0.9, vp.z, 1, 0x38bdf8, 4.2, 0.55, 2.5);
+        }
+      } else if ((f.crippledTimer ?? 0) > 0) {
+        auraMat.color.setHex(0xc084fc);
+        auraMat.opacity = 0.52 + Math.sin(this.elapsed * 10) * 0.14;
+      } else if (isFlying) {
+        auraMat.color.setHex(0xfbbf24);
+        auraMat.opacity = 0.45;
+      } else if ((f.burnTimer ?? 0) > 0) {
+        auraMat.color.setHex(0xf97316);
+        auraMat.opacity = 0.5;
+        if (Math.random() < 0.25) {
+          this.spawnBurst(vp.x, 1.1, vp.z, 1, 0xf97316, 4.0, 0.6, 3.0);
+        }
+      } else if ((f.bleedTimer ?? 0) > 0) {
+        auraMat.color.setHex(0xe11d48);
+        auraMat.opacity = 0.45;
+      } else {
+        auraMat.opacity = 0;
+      }
+
       rig.bodyGroup.position.set(
         Math.sin(vp.facing) * lungeZ,
-        extraHopY,
+        extraHopY + flyLift,
         Math.cos(vp.facing) * lungeZ
       );
-      rig.bodyGroup.rotation.x = leanX;
+      rig.bodyGroup.rotation.x = isFlying ? 0.24 : leanX;
 
       rig.dizzyStars.visible = f.stunTimer > 0;
       if (f.stunTimer > 0) rig.dizzyStars.rotation.y = this.elapsed * 8;
 
       const isLocal = f.id === this.localPlayerId;
+      const localFighter = snap.fighters.find((item) => item.id === this.localPlayerId);
+      const isInvis = (f.invisTimer ?? 0) > 0;
+      if (isInvis) {
+        const sameTeam = localFighter ? localFighter.team === f.team : isLocal;
+        rig.setGhostOpacity(sameTeam ? 0.28 : 0.05);
+        rig.labelSprite.visible = sameTeam;
+        rig.teamRing.visible = sameTeam;
+      } else {
+        rig.setGhostOpacity(1.0);
+        rig.labelSprite.visible = true;
+        rig.teamRing.visible = true;
+      }
+
       rig.teamRing.scale.setScalar(isLocal ? 1.16 : 0.96);
       rig.setHitFlash(f.hitFlashTimer > 0);
       rig.updateLabel(f.name, f.level, f.hp, f.maxHp, f.team, isLocal);
@@ -1957,23 +2550,14 @@ export class IceArenaEngine {
       mesh.scale.setScalar(res.scale * crystalPulse);
     }
 
-    // Sync Sudo Coin Drops
+    // Sync Sudo Coin Drops (reuses shared geometry & material for zero mobile GC!)
     const aliveDropIds = new Set<string>();
     for (const drop of snap.drops) {
       aliveDropIds.add(drop.id);
       let mesh = this.dropMeshes.get(drop.id);
       if (!mesh) {
-        mesh = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.48, 0.48, 0.16, 8).rotateX(Math.PI / 2),
-          new THREE.MeshStandardMaterial({
-            color: 0xfbbf24,
-            emissive: 0xd97706,
-            emissiveIntensity: 0.65,
-            roughness: 0.18,
-            metalness: 0.88,
-          })
-        );
-        mesh.castShadow = true;
+        mesh = new THREE.Mesh(this.sharedCoinGeo, this.sharedCoinMat);
+        mesh.castShadow = false;
         this.scene.add(mesh);
         this.dropMeshes.set(drop.id, mesh);
       }
@@ -1987,8 +2571,6 @@ export class IceArenaEngine {
     for (const [id, mesh] of this.dropMeshes.entries()) {
       if (!aliveDropIds.has(id)) {
         this.scene.remove(mesh);
-        mesh.geometry.dispose();
-        (mesh.material as THREE.Material).dispose();
         this.dropMeshes.delete(id);
       }
     }
@@ -2033,7 +2615,7 @@ export class IceArenaEngine {
       }
     }
 
-    // Sync All Projectiles: Bricks, Bullets, Pigeons, Tactical Daggers, Flying Cleavers, Scissor Waves & Demon Fireballs!
+    // Sync All Projectiles (Classic + Turret + Special Super-Weapons!)
     const aliveProjIds = new Set<string>();
     for (const proj of snap.projectiles ?? []) {
       aliveProjIds.add(proj.id);
@@ -2051,6 +2633,13 @@ export class IceArenaEngine {
           mesh = createFlyingCleaverModel();
         } else if (proj.kind === 'scissor_wave') {
           mesh = createScissorWaveModel();
+        } else if (
+          proj.kind === 'turret_bullet' ||
+          proj.kind === 'flame_bolt' ||
+          proj.kind === 'frost_bullet' ||
+          proj.kind === 'plasma_wave'
+        ) {
+          mesh = createSpecialProjectileModel(proj.kind, proj.team);
         } else {
           mesh = createFireballModel();
         }
@@ -2062,28 +2651,41 @@ export class IceArenaEngine {
         mesh.position.set(proj.x, 1.45 + Math.sin(this.elapsed * 12) * 0.18, proj.z);
         mesh.rotation.x = this.elapsed * 14;
         mesh.rotation.y = this.elapsed * 10;
-        if (Math.random() < 0.55) {
-          this.spawnBurst(proj.x, 1.4, proj.z, 1, 0xf97316, 2.5, 0.65, 2.0);
+        if (Math.random() < 0.45) {
+          this.spawnBurst(proj.x, 1.4, proj.z, 1, 0xf97316, 2.5, 0.6, 2.0);
         }
-      } else if (proj.kind === 'bullet') {
-        mesh.position.set(proj.x, 1.32, proj.z);
+      } else if (proj.kind === 'bullet' || proj.kind === 'turret_bullet' || proj.kind === 'frost_bullet') {
+        mesh.position.set(proj.x, 1.38, proj.z);
         mesh.rotation.set(0, proj.facing ?? Math.atan2(proj.vx, proj.vz), 0);
+      } else if (proj.kind === 'plasma_wave') {
+        mesh.position.set(proj.x, 1.35, proj.z);
+        mesh.rotation.set(0, proj.facing ?? Math.atan2(proj.vx, proj.vz), 0);
+        if (Math.random() < 0.45) {
+          this.spawnBurst(proj.x, 1.35, proj.z, 1, 0xe879f9, 2.2, 0.48, 1.5);
+        }
+      } else if (proj.kind === 'flame_bolt') {
+        mesh.position.set(proj.x, 1.38, proj.z);
+        mesh.rotation.x = this.elapsed * 12;
+        mesh.rotation.y = this.elapsed * 10;
+        if (Math.random() < 0.5) {
+          this.spawnBurst(proj.x, 1.38, proj.z, 1, 0xf97316, 2.4, 0.55, 1.8);
+        }
       } else if (proj.kind === 'dagger') {
         mesh.position.set(proj.x, 1.38, proj.z);
         mesh.rotation.set(0, proj.facing ?? Math.atan2(proj.vx, proj.vz), this.elapsed * 22);
-        if (Math.random() < 0.45) {
+        if (Math.random() < 0.4) {
           this.spawnBurst(proj.x, 1.36, proj.z, 1, 0x4ade80, 2.2, 0.45, 1.4);
         }
       } else if (proj.kind === 'cleaver_proj') {
         mesh.position.set(proj.x, 1.38, proj.z);
         mesh.rotation.set(0, this.elapsed * 22, 0);
-        if (Math.random() < 0.55) {
+        if (Math.random() < 0.45) {
           this.spawnBurst(proj.x, 1.36, proj.z, 1, 0xdc2626, 2.6, 0.58, 1.8);
         }
       } else if (proj.kind === 'scissor_wave') {
         mesh.position.set(proj.x, 1.4, proj.z);
         mesh.rotation.set(0, this.elapsed * 24, 0);
-        if (Math.random() < 0.55) {
+        if (Math.random() < 0.45) {
           this.spawnBurst(proj.x, 1.4, proj.z, 1, 0xf472b6, 2.5, 0.55, 1.7);
         }
       } else if (proj.kind === 'pigeon') {
@@ -2101,7 +2703,7 @@ export class IceArenaEngine {
         mesh.position.set(proj.x, 1.35, proj.z);
         mesh.rotation.x = this.elapsed * 9;
         mesh.rotation.y = this.elapsed * 11;
-        if (Math.random() < 0.45) {
+        if (Math.random() < 0.4) {
           this.spawnBurst(proj.x, 1.35, proj.z, 1, 0xf97316, 2.5, 0.6, 1.8);
         }
       }
@@ -2113,23 +2715,65 @@ export class IceArenaEngine {
       }
     }
 
-    // Sync Active Grappling Hooks & Metallic Chains!
+    // Sync Stationary Random Mounted Machine Gun Turret (6s limit!)
+    const turret = snap.turret;
+    if (turret && turret.active) {
+      if (!this.turretRig) {
+        this.turretRig = createTurretModel();
+        this.scene.add(this.turretRig.root);
+      }
+      this.turretRig.root.visible = true;
+      this.turretRig.root.position.set(turret.x, 0, turret.z);
+      this.turretRig.gunHead.rotation.y = turret.facing;
+      if (turret.mountedById) {
+        this.turretRig.barrels.rotation.z += dt * 28;
+        (this.turretRig.beaconRing.material as THREE.MeshBasicMaterial).color.setHex(0xef4444);
+        (this.turretRig.beaconRing.material as THREE.MeshBasicMaterial).opacity =
+          0.55 + Math.sin(this.elapsed * 14) * 0.25;
+      } else {
+        this.turretRig.barrels.rotation.z += dt * 1.4;
+        (this.turretRig.beaconRing.material as THREE.MeshBasicMaterial).color.setHex(0xfbbf24);
+        const pulse = 1 + Math.sin(this.elapsed * 5) * 0.1;
+        this.turretRig.beaconRing.scale.setScalar(pulse);
+        (this.turretRig.beaconRing.material as THREE.MeshBasicMaterial).opacity =
+          0.45 + Math.sin(this.elapsed * 6) * 0.25;
+      }
+    } else if (this.turretRig) {
+      this.turretRig.root.visible = false;
+    }
+
+    // Sync Active Grappling Hooks with Per-Upgrade Unique 3D Models, Chains & Flight Animations!
     const aliveHookIds = new Set<string>();
     for (const hook of snap.hooks ?? []) {
       aliveHookIds.add(hook.id);
+      const hk = hook.hookKind ?? 'standard';
       let hv = this.hookVisuals.get(hook.id);
       if (!hv) {
-        const head = createHookHeadModel(hook.team);
-        const chain = new THREE.Mesh(
-          new THREE.BoxGeometry(0.16, 0.16, 1),
-          new THREE.MeshStandardMaterial({
-            color: 0xe2e8f0,
-            emissive: hook.team === 'blue' ? 0x38bdf8 : 0xf43f5e,
-            emissiveIntensity: 0.5,
-            roughness: 0.25,
-            metalness: 0.9,
-          })
-        );
+        const head = createHookHeadModel(hook.team, hk);
+        const chainColorMap: Record<string, { color: number; emissive: number }> = {
+          electric: { color: 0xbae6fd, emissive: 0x0ea5e9 },
+          fire: { color: 0xfdba74, emissive: 0xea580c },
+          magic: { color: 0xf5d0fe, emissive: 0xa855f7 },
+          bladed: { color: 0xfecdd3, emissive: 0xe11d48 },
+          stone: { color: 0xa8a29e, emissive: 0x78716c },
+        };
+        const cc = chainColorMap[hk] ?? {
+          color: 0xe2e8f0,
+          emissive: hook.team === 'blue' ? 0x38bdf8 : 0xf43f5e,
+        };
+        const matKey = `${hk}_${hook.team}`;
+        let chainMat = this.sharedHookChainMats.get(matKey);
+        if (!chainMat) {
+          chainMat = new THREE.MeshStandardMaterial({
+            color: cc.color,
+            emissive: cc.emissive,
+            emissiveIntensity: hk === 'stone' ? 0.28 : 0.72,
+            roughness: hk === 'stone' ? 0.8 : 0.22,
+            metalness: hk === 'stone' ? 0.3 : 0.85,
+          });
+          this.sharedHookChainMats.set(matKey, chainMat);
+        }
+        const chain = new THREE.Mesh(this.sharedHookChainGeo, chainMat);
         this.scene.add(head, chain);
         hv = { head, chain };
         this.hookVisuals.set(hook.id, hv);
@@ -2144,6 +2788,28 @@ export class IceArenaEngine {
 
       hv.head.position.set(hook.x, 1.15, hook.z);
       hv.head.rotation.y = ang;
+
+      // Per-Hook Custom Flight Animation & Elemental Trail!
+      const spinPart = hv.head.userData.spinPart as THREE.Object3D | undefined;
+      if (hk === 'bladed' && spinPart) {
+        spinPart.rotation.y += dt * 28; // Buzzsaw rapid spin!
+        if (Math.random() < 0.45) this.spawnBurst(hook.x, 1.15, hook.z, 1, 0xf43f5e, 3.8, 0.5, 2.2);
+      } else if (hk === 'magic' && spinPart) {
+        spinPart.rotation.y += dt * 11;
+        spinPart.rotation.z += dt * 9;
+        if (Math.random() < 0.55) this.spawnBurst(hook.x, 1.15, hook.z, 1, 0xc084fc, 4.2, 0.55, 2.6);
+      } else if (hk === 'electric' && spinPart) {
+        spinPart.rotation.x += dt * 22;
+        spinPart.scale.setScalar(0.9 + Math.sin(this.elapsed * 45) * 0.25);
+        if (Math.random() < 0.6) this.spawnBurst(hook.x, 1.15, hook.z, 1, 0x38bdf8, 5.2, 0.5, 2.4);
+      } else if (hk === 'fire' && spinPart) {
+        spinPart.rotation.z += dt * 16;
+        spinPart.scale.setScalar(0.95 + Math.sin(this.elapsed * 32) * 0.22);
+        if (Math.random() < 0.65) this.spawnBurst(hook.x, 1.15, hook.z, 1, 0xf97316, 4.8, 0.65, 2.8);
+      } else if (hk === 'stone' && spinPart) {
+        spinPart.rotation.x += dt * 14;
+        if (Math.random() < 0.4) this.spawnBurst(hook.x, 1.05, hook.z, 1, 0xa8a29e, 3.6, 0.55, 2.5);
+      }
 
       hv.chain.position.set((ox + hook.x) * 0.5, 1.12, (oz + hook.z) * 0.5);
       hv.chain.rotation.y = ang;
@@ -2167,6 +2833,87 @@ export class IceArenaEngine {
     } else {
       this.aimArrow.visible = false;
     }
+  }
+
+  private computeOffscreenIndicators(snap: MatchSnapshot): OffscreenIndicator[] {
+    const me = snap.fighters.find((f) => f.id === this.localPlayerId);
+    if (!me) return [];
+    const results: OffscreenIndicator[] = [];
+
+    const projectTarget = (
+      id: string,
+      label: string,
+      kind: 'enemy' | 'teammate' | 'turret',
+      wx: number,
+      wz: number,
+      hpRatio?: number
+    ) => {
+      const dist = Math.hypot(wx - me.x, wz - me.z);
+      _vec3.set(wx, 1.8, wz);
+      _vec3.project(this.camera);
+      let nx = _vec3.x;
+      let ny = _vec3.y;
+      const behind = _vec3.z > 1;
+      if (behind) {
+        nx = -nx;
+        ny = -ny;
+      }
+
+      const onScreen = !behind && Math.abs(nx) <= 0.88 && Math.abs(ny) <= 0.82;
+      if (onScreen && dist < 13 && kind !== 'turret') {
+        return; // Already right next to player on screen
+      }
+
+      const sxRaw = nx * 0.5 + 0.5;
+      const syRaw = -ny * 0.5 + 0.5;
+
+      let xPct: number;
+      let yPct: number;
+      let angleRad = 0;
+
+      if (onScreen) {
+        xPct = THREE.MathUtils.clamp(sxRaw * 100, 10, 90);
+        yPct = THREE.MathUtils.clamp(syRaw * 100 - 5, 16, 78);
+        angleRad = Math.PI / 2; // Pointing down at visible target
+      } else {
+        const dx = sxRaw - 0.5;
+        const dy = syRaw - 0.5;
+        angleRad = Math.atan2(dy, dx);
+        const padX = 0.42;
+        const padY = 0.34;
+        const scale = Math.max(
+          Math.abs(dx) / Math.max(0.001, padX),
+          Math.abs(dy) / Math.max(0.001, padY),
+          1
+        );
+        xPct = THREE.MathUtils.clamp((0.5 + dx / scale) * 100, 8, 92);
+        yPct = THREE.MathUtils.clamp((0.5 + dy / scale) * 100, 18, 78);
+      }
+
+      results.push({
+        id,
+        label,
+        kind,
+        xPct,
+        yPct,
+        angleRad,
+        distance: Math.round(dist),
+        onScreen,
+        hpRatio,
+      });
+    };
+
+    for (const f of snap.fighters) {
+      if (f.id === this.localPlayerId || !f.alive) continue;
+      const kind = f.team === me.team ? 'teammate' : 'enemy';
+      projectTarget(f.id, f.name, kind, f.x, f.z, f.hp / Math.max(1, f.maxHp));
+    }
+
+    if (snap.turret && snap.turret.active && !snap.turret.mountedById) {
+      projectTarget('arena_turret', 'تیربار ۶ ثانیه!', 'turret', snap.turret.x, snap.turret.z);
+    }
+
+    return results;
   }
 
   private updateParticlesAndEnvironment(dt: number): void {
@@ -2343,6 +3090,12 @@ export class IceArenaEngine {
       l.rotation.y = this.elapsed * 1.6 + i;
       l.position.y = 6.55 + Math.sin(this.elapsed * 2.4 + i) * 0.28;
     }
+
+    for (let i = 0; i < this.campBanners.length; i++) {
+      const b = this.campBanners[i];
+      b.rotation.y = Math.sin(this.elapsed * 4.2 + i * 1.5) * 0.22;
+      b.rotation.z = Math.cos(this.elapsed * 3.4 + i) * 0.08;
+    }
   }
 
   private updateCamera(dt: number): void {
@@ -2373,14 +3126,30 @@ export class IceArenaEngine {
     this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, desiredY, 7.5, dt);
     this.camera.position.z = THREE.MathUtils.damp(this.camera.position.z, desiredZ, 7.5, dt);
 
+    let shakeLookX = 0;
+    let shakeLookZ = 0;
+    let shakeRoll = 0;
     if (this.shakeIntensity > 0.01) {
-      const s = this.shakeIntensity * 0.55;
-      this.camera.position.x += (Math.random() - 0.5) * s;
-      this.camera.position.y += (Math.random() - 0.5) * s * 0.6;
-      this.shakeIntensity = Math.max(0, this.shakeIntensity - dt * 3.8);
+      // Enhanced bounded trauma curve (capped at 1.85) for thrilling heavy-hit & kill impact!
+      const clamped = Math.min(1.85, this.shakeIntensity);
+      const power = clamped * clamped * 0.68;
+      const t = this.elapsed * 64;
+      const ox = Math.sin(t) * power;
+      const oy = Math.cos(t * 1.37) * power * 0.62;
+      const oz = Math.sin(t * 0.83 + 1.4) * power * 0.5;
+      this.camera.position.x += ox;
+      this.camera.position.y += oy;
+      this.camera.position.z += oz;
+      shakeLookX = ox * 0.78;
+      shakeLookZ = oz * 0.78;
+      shakeRoll = Math.sin(t * 1.18) * clamped * 0.018;
+      this.shakeIntensity = Math.max(0, this.shakeIntensity - dt * 3.9);
     }
 
-    this.camera.lookAt(this.camTarget.x, 0.4, this.camTarget.z);
+    this.camera.lookAt(this.camTarget.x + shakeLookX, 0.4, this.camTarget.z + shakeLookZ);
+    if (shakeRoll !== 0) {
+      this.camera.rotation.z += shakeRoll;
+    }
 
     this.keyLight.position.set(this.camTarget.x + 24, 46, this.camTarget.z + 20);
     this.keyLight.target.position.set(this.camTarget.x, 0, this.camTarget.z);
@@ -2413,15 +3182,6 @@ export class IceArenaEngine {
     const dt = Math.min(rawDt, 0.05);
     this.elapsed += dt;
 
-    if (this.toastTimer > 0) {
-      this.toastTimer -= dt;
-      if (this.toastTimer <= 0) this.activeToast = null;
-    }
-    if (this.levelBannerTimer > 0) {
-      this.levelBannerTimer -= dt;
-      if (this.levelBannerTimer <= 0) this.levelBanner = null;
-    }
-
     let heartPulse = 0;
 
     if (this.active && !this.paused) {
@@ -2440,9 +3200,10 @@ export class IceArenaEngine {
             localInput.smash ||
             localInput.dash ||
             localInput.hook ||
+            localInput.mystic ||
             localInput.rally ||
             Boolean(localInput.emote);
-          if (hasEdge || this.onlineSendAccum >= 0.045) {
+          if (hasEdge || this.onlineSendAccum >= 0.048) {
             this.onlineSendAccum = 0;
             this.onSendOnlineInput(localInput);
           }
@@ -2468,14 +3229,14 @@ export class IceArenaEngine {
         }
 
         this.hudThrottleAccum += dt;
-        if (this.hudThrottleAccum >= 0.042 || this.currentSnapshot.winner) {
+        const hudInterval = this.isMobile ? 0.095 : 0.06;
+        if (this.hudThrottleAccum >= hudInterval || this.currentSnapshot.winner) {
           this.hudThrottleAccum = 0;
           this.onHudUpdate({
             snapshot: this.currentSnapshot,
             localPlayerId: this.localPlayerId,
             heartPulse,
-            toast: this.activeToast,
-            levelUpBanner: this.levelBanner,
+            indicators: this.computeOffscreenIndicators(this.currentSnapshot),
           });
         }
       }
@@ -2483,7 +3244,8 @@ export class IceArenaEngine {
 
     this.updateParticlesAndEnvironment(dt);
     this.updateCamera(dt);
-    if (this.composer && !this.isSoftwareGl) {
+    this.updateSpeechClouds(dt);
+    if (this.composer && this.bloomEnabled && !this.isSoftwareGl) {
       this.composer.render();
     } else {
       this.renderer.render(this.scene, this.camera);
@@ -2526,6 +3288,8 @@ export class IceArenaEngine {
       this.edgeHook = true;
     } else if (e.code === 'KeyE') {
       this.edgeSmash = true;
+    } else if (e.code === 'KeyR') {
+      this.edgeMystic = true;
     } else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
       this.edgeDash = true;
     } else if (e.code === 'KeyF') {
@@ -2602,6 +3366,11 @@ export class IceArenaEngine {
 
     if (this.skyTex) this.skyTex.dispose();
     if (this.composer) this.composer.dispose();
+    this.sharedCoinGeo?.dispose();
+    this.sharedCoinMat?.dispose();
+    this.sharedHookChainGeo?.dispose();
+    for (const mat of this.sharedHookChainMats.values()) mat.dispose();
+    this.sharedHookChainMats.clear();
     this.textures.dispose();
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode === this.container) {

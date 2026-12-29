@@ -1,13 +1,23 @@
 import {
   ARENA_RADIUS,
+  BASE_PLAYER_ATTACK,
+  BASE_PLAYER_HP,
   COMIC_HIT_WORDS,
   COMIC_SMASH_WORDS,
   HERO_PRESETS,
   MATCH_DURATION_SEC,
+  MAX_PLAYERS_PER_TEAM,
   SUDO_PER_LEVEL,
   TEAM_META,
   WIN_SUDO_GOAL,
+  getAttackForLevel,
   getHeroPreset,
+  getHookUpgradePreset,
+  getLevelAttackGain,
+  getLevelHpGain,
+  getMysticPowerPreset,
+  getSpecialWeaponPreset,
+  getTotalLevelHp,
 } from './types.ts';
 import type {
   AnimalKind,
@@ -18,10 +28,12 @@ import type {
   GameEvent,
   HeroStyle,
   HookState,
+  HookUpgradeId,
   LobbyPlayer,
   MatchSnapshot,
   NpcKind,
   NpcState,
+  PlayerLoadout,
   ProjectileState,
   RealmId,
   ResourceKind,
@@ -29,6 +41,7 @@ import type {
   SudoDropState,
   TeamId,
   TrapState,
+  TurretState,
 } from './types.ts';
 
 const ALL_HERO_STYLES: HeroStyle[] = [
@@ -41,9 +54,9 @@ const ALL_HERO_STYLES: HeroStyle[] = [
   'zoleikha',
 ];
 
-const BASE_HP = 200;
+const BASE_HP = BASE_PLAYER_HP;
 const BASE_STAMINA = 110;
-const BASE_ATTACK = 20;
+const BASE_ATTACK = BASE_PLAYER_ATTACK;
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -80,13 +93,18 @@ export class GameSimulation {
   public animals: AnimalState[] = [];
   public traps: TrapState[] = [];
   public projectiles: ProjectileState[] = [];
+  public turret: TurretState | null = null;
 
   private pendingEvents: GameEvent[] = [];
   private nextEventId = 1;
   private nextDropId = 1;
   private nextHookId = 1;
   private nextProjId = 1;
+  private nextTurretId = 1;
   private inputs = new Map<string, FighterInput>();
+  private bleedState = new Map<string, { ownerId: string; accum: number }>();
+  private burnState = new Map<string, { ownerId: string; accum: number }>();
+  private upgradeAttackBonus = new Map<string, number>();
   private difficulty: Difficulty = 'normal';
   private centerTickAccum = 0;
   private rallyPoints: Record<TeamId, { x: number; z: number; timer: number }> = {
@@ -112,10 +130,12 @@ export class GameSimulation {
     playerName: string,
     playerStyle: HeroStyle,
     difficulty: Difficulty = 'normal',
-    realm: RealmId = 'glacier'
+    realm: RealmId = 'glacier',
+    loadout?: PlayerLoadout,
+    teamSize = 2
   ): string {
     this.difficulty = difficulty;
-    const preset = getHeroPreset(playerStyle);
+    const preset = getHeroPreset(playerStyle, loadout?.customHero);
     const human: LobbyPlayer = {
       id: 'local_player',
       name: playerName.trim() || preset.titleFa,
@@ -123,11 +143,18 @@ export class GameSimulation {
       style: playerStyle,
       isHost: true,
     };
-    this.initMatch([human], realm);
+    this.initMatch([human], realm, teamSize);
+    if (loadout) {
+      this.applyFighterLoadout(human.id, playerStyle, human.name, loadout, true);
+    }
     return human.id;
   }
 
-  public initMatch(humanPlayers: LobbyPlayer[], realm: RealmId = 'glacier'): void {
+  public initMatch(
+    humanPlayers: LobbyPlayer[],
+    realm: RealmId = 'glacier',
+    teamSize = 2
+  ): void {
     this.tick = 0;
     this.realm = realm;
     this.timeRemaining = MATCH_DURATION_SEC;
@@ -142,48 +169,75 @@ export class GameSimulation {
     this.animals = [];
     this.traps = [];
     this.projectiles = [];
+    this.turret = null;
     this.pendingEvents = [];
     this.inputs.clear();
+    this.bleedState.clear();
+    this.burnState.clear();
+    this.upgradeAttackBonus.clear();
     this.centerTickAccum = 0;
     this.rngSeed = (Date.now() & 0xfffffff) || 4242;
 
-    const bluePlayers = humanPlayers.filter((p) => p.team === 'blue').slice(0, 2);
-    const redPlayers = humanPlayers.filter((p) => p.team === 'red').slice(0, 2);
+    const safeTeamSize = Math.max(
+      1,
+      Math.min(MAX_PLAYERS_PER_TEAM, Math.floor(teamSize || 2))
+    );
+    const bluePlayers = humanPlayers.filter((p) => p.team === 'blue').slice(0, safeTeamSize);
+    const redPlayers = humanPlayers.filter((p) => p.team === 'red').slice(0, safeTeamSize);
 
-    // Ensure the player's chosen hero is guaranteed, and fill bots with diverse mixes of all 7 heroes!
+    // Ensure human heroes are guaranteed and fill bot slots with diverse mixes (supports up to 5v5!)
     const usedStyles = new Set<HeroStyle>(humanPlayers.map((p) => p.style));
-    const availableBotPresets = HERO_PRESETS.filter((h) => !usedStyles.has(h.style));
+    const availableBotPresets = HERO_PRESETS.filter(
+      (h) => h.style !== 'custom' && !usedStyles.has(h.style)
+    );
     for (let i = availableBotPresets.length - 1; i > 0; i--) {
       const j = Math.floor(this.rand() * (i + 1));
       const tmp = availableBotPresets[i];
       availableBotPresets[i] = availableBotPresets[j];
       availableBotPresets[j] = tmp;
     }
+    const styleUsageCount = new Map<string, number>();
+    for (const hp of humanPlayers) {
+      styleUsageCount.set(hp.style, (styleUsageCount.get(hp.style) ?? 0) + 1);
+    }
     let fallbackIdx = 0;
     const pickBotPreset = () => {
       const next = availableBotPresets.shift();
-      if (next) return next;
-      const st = ALL_HERO_STYLES[fallbackIdx++ % ALL_HERO_STYLES.length];
-      return getHeroPreset(st);
+      const preset =
+        next ?? getHeroPreset(ALL_HERO_STYLES[fallbackIdx++ % ALL_HERO_STYLES.length]);
+      const count = (styleUsageCount.get(preset.style) ?? 0) + 1;
+      styleUsageCount.set(preset.style, count);
+      const botName = count > 1 ? `${preset.titleFa} ${count}` : preset.titleFa;
+      return { preset, botName };
     };
 
-    // Build 2 blue fighters (humans + AI fill)
-    for (let slot = 0; slot < 2; slot++) {
+    const getSpawnOffset = (slot: number, total: number, isBlue: boolean) => {
+      const spreadZ = total <= 2 ? 4.2 : 3.6;
+      const spawnZ = (slot - (total - 1) / 2) * spreadZ;
+      const staggerX = (slot % 2 === 0 ? 1 : -1) * (total > 2 ? 2.4 : 2.0);
+      const baseX = isBlue ? TEAM_META.blue.baseX : TEAM_META.red.baseX;
+      return {
+        x: baseX + (isBlue ? staggerX : -staggerX),
+        z: spawnZ,
+      };
+    };
+
+    // Build up to 5 blue fighters (humans + AI fill)
+    for (let slot = 0; slot < safeTeamSize; slot++) {
       const hp = bluePlayers[slot];
-      const spawnX = TEAM_META.blue.baseX + (slot === 0 ? 2 : -2);
-      const spawnZ = slot === 0 ? -4 : 4;
+      const { x: spawnX, z: spawnZ } = getSpawnOffset(slot, safeTeamSize, true);
       if (hp) {
         this.fighters.push(
           this.createFighter(hp.id, hp.name, 'blue', hp.style, false, spawnX, spawnZ, 0)
         );
       } else {
-        const botPreset = pickBotPreset();
+        const { preset, botName } = pickBotPreset();
         this.fighters.push(
           this.createFighter(
             `bot_blue_${slot}`,
-            botPreset.titleFa,
+            botName,
             'blue',
-            botPreset.style,
+            preset.style,
             true,
             spawnX,
             spawnZ,
@@ -193,23 +247,22 @@ export class GameSimulation {
       }
     }
 
-    // Build 2 red fighters (humans + AI fill)
-    for (let slot = 0; slot < 2; slot++) {
+    // Build up to 5 red fighters (humans + AI fill)
+    for (let slot = 0; slot < safeTeamSize; slot++) {
       const hp = redPlayers[slot];
-      const spawnX = TEAM_META.red.baseX + (slot === 0 ? -2 : 2);
-      const spawnZ = slot === 0 ? -4 : 4;
+      const { x: spawnX, z: spawnZ } = getSpawnOffset(slot, safeTeamSize, false);
       if (hp) {
         this.fighters.push(
           this.createFighter(hp.id, hp.name, 'red', hp.style, false, spawnX, spawnZ, Math.PI)
         );
       } else {
-        const botPreset = pickBotPreset();
+        const { preset, botName } = pickBotPreset();
         this.fighters.push(
           this.createFighter(
             `bot_red_${slot}`,
-            botPreset.titleFa,
+            botName,
             'red',
-            botPreset.style,
+            preset.style,
             true,
             spawnX,
             spawnZ,
@@ -223,14 +276,91 @@ export class GameSimulation {
     this.spawnInitialResources();
     this.spawnInitialAnimals();
     this.spawnInitialTraps();
+    this.spawnRandomTurret(true);
+  }
+
+  private spawnRandomTurret(initial = false): void {
+    // Pick a random open spot away from bases and center crystal
+    let tx = 0;
+    let tz = 18;
+    for (let attempt = 0; attempt < 24; attempt++) {
+      const ang = this.rand() * Math.PI * 2;
+      const dist = initial ? 14 + this.rand() * 14 : 15 + this.rand() * 24;
+      const cx = Math.cos(ang) * dist;
+      const cz = Math.sin(ang) * dist;
+      const clearOfRes = this.resources.every(
+        (r) => !r.alive || distSq(cx, cz, r.x, r.z) > (r.radius + 3.2) ** 2
+      );
+      if (clearOfRes) {
+        tx = cx;
+        tz = cz;
+        break;
+      }
+    }
+    this.turret = {
+      id: `turret_${this.nextTurretId++}`,
+      x: tx,
+      z: tz,
+      facing: this.rand() * Math.PI * 2,
+      active: true,
+      mountedById: null,
+      remainingTime: 6.0,
+      maxTime: 6.0,
+      fireCooldown: 0,
+      respawnTimer: 0,
+    };
   }
 
   public switchFighterStyle(fighterId: string, newStyle: HeroStyle, newName?: string): boolean {
     const f = this.fighters.find((item) => item.id === fighterId);
     if (!f) return false;
     f.style = newStyle;
+    f.mysticPower = getHeroPreset(newStyle, f.customHero).mysticPower;
     if (newName && newName.trim()) {
-      f.name = newName.trim().slice(0, 18);
+      f.name = newName.trim().slice(0, 24);
+    }
+    return true;
+  }
+
+  public applyFighterLoadout(
+    fighterId: string,
+    newStyle: HeroStyle,
+    newName: string | undefined,
+    loadout: PlayerLoadout,
+    resetVitals = false
+  ): boolean {
+    const f = this.fighters.find((item) => item.id === fighterId);
+    if (!f) return false;
+    f.style = newStyle;
+    if (newName && newName.trim()) {
+      f.name = newName.trim().slice(0, 24);
+    }
+    f.skinId = loadout.skinId ?? 'none';
+    f.specialWeaponId = loadout.specialWeaponId ?? 'none';
+    f.customHero = loadout.customHero ? { ...loadout.customHero } : undefined;
+    f.mysticPower = getHeroPreset(newStyle, f.customHero).mysticPower;
+    const customHook =
+      newStyle === 'custom' && f.customHero?.hookUpgrade && f.customHero.hookUpgrade !== 'standard'
+        ? f.customHero.hookUpgrade
+        : undefined;
+    f.hookUpgrade = customHook ?? loadout.hookUpgradeId ?? 'standard';
+    if (loadout.upgrades) {
+      const newMaxHp = getTotalLevelHp(f.level) + loadout.upgrades.hp * 75;
+      const newMaxStamina = BASE_STAMINA + (f.level - 1) * 12 + loadout.upgrades.stamina * 14;
+      // Starting Level-1 damage is STRICTLY EQUAL (BASE_ATTACK=70) for player & enemies;
+      // permanent attack upgrades kick in progressively as the fighter levels up (L2+)!
+      const atkBonus = loadout.upgrades.attack * 14;
+      this.upgradeAttackBonus.set(f.id, atkBonus);
+      const levelUpBonus = f.level > 1 ? Math.round(atkBonus * Math.min(1, (f.level - 1) / 2)) : 0;
+      const newAttack = getAttackForLevel(f.level) + levelUpBonus;
+      const hpRatio = f.maxHp > 0 ? f.hp / f.maxHp : 1;
+      f.maxHp = newMaxHp;
+      f.hp = resetVitals ? newMaxHp : Math.min(newMaxHp, Math.max(1, Math.round(newMaxHp * hpRatio)));
+      f.maxStamina = newMaxStamina;
+      f.stamina = resetVitals ? newMaxStamina : Math.min(newMaxStamina, f.stamina);
+      f.attackPower = newAttack;
+      f.speedBonusMult = 1 + loadout.upgrades.speed * 0.03;
+      f.cooldownBonusMult = Math.max(0.55, 1 - loadout.upgrades.cooldown * 0.04);
     }
     return true;
   }
@@ -276,10 +406,28 @@ export class GameSimulation {
       dashTimer: 0,
       dashCooldown: 0,
       hookCooldown: 0,
+      mysticCooldown: 0,
+      mysticActiveTimer: 0,
+      invisTimer: 0,
+      flyTimer: 0,
+      crippledTimer: 0,
+      hasteTimer: 0,
+      berserkTimer: 0,
+      bleedTimer: 0,
+      burnTimer: 0,
       stunTimer: 0,
       hitFlashTimer: 0,
       invulnTimer: 0,
       rallyTimer: 0,
+      skinId: 'none',
+      specialWeaponId: 'none',
+      hookUpgrade: 'standard',
+      mysticPower: getHeroPreset(style).mysticPower,
+      mountedTurretId: null,
+      slowTimer: 0,
+      hitCounter: 0,
+      speedBonusMult: 1,
+      cooldownBonusMult: 1,
     };
   }
 
@@ -368,56 +516,56 @@ export class GameSimulation {
       case 'penguin':
         return {
           nameFa: 'پنگوئن قلدر',
-          maxHp: 52,
-          attackPower: 9,
+          maxHp: 175,
+          attackPower: 24,
           sudoReward: 34,
           radius: 1.05,
         };
       case 'snowman':
         return {
           nameFa: 'آدم‌برفی عصبانی',
-          maxHp: 92,
-          attackPower: 13,
+          maxHp: 310,
+          attackPower: 34,
           sudoReward: 56,
           radius: 1.35,
         };
       case 'polar_bear':
         return {
           nameFa: 'خرس قطبی',
-          maxHp: 116,
-          attackPower: 16,
+          maxHp: 390,
+          attackPower: 42,
           sudoReward: 68,
           radius: 1.5,
         };
       case 'lion':
         return {
           nameFa: 'شیر جنگل',
-          maxHp: 108,
-          attackPower: 17,
+          maxHp: 360,
+          attackPower: 44,
           sudoReward: 66,
           radius: 1.4,
         };
       case 'grizzly':
         return {
           nameFa: 'خرس گریزلی',
-          maxHp: 148,
-          attackPower: 20,
+          maxHp: 490,
+          attackPower: 52,
           sudoReward: 88,
           radius: 1.65,
         };
       case 'demon':
         return {
           nameFa: 'شیطان آتشین',
-          maxHp: 112,
-          attackPower: 17,
+          maxHp: 370,
+          attackPower: 44,
           sudoReward: 74,
           radius: 1.35,
         };
       case 'yeti':
         return {
           nameFa: 'غارنشین یخی',
-          maxHp: 192,
-          attackPower: 21,
+          maxHp: 640,
+          attackPower: 58,
           sudoReward: 130,
           radius: 1.9,
         };
@@ -479,10 +627,10 @@ export class GameSimulation {
     layout.forEach((item, idx) => {
       const cfg =
         item.kind === 'crystal'
-          ? { hp: 85, sudo: 44, radius: 1.35 }
+          ? { hp: 260, sudo: 44, radius: 1.35 }
           : item.kind === 'iron'
-            ? { hp: 65, sudo: 26, radius: 1.3 }
-            : { hp: 45, sudo: 16, radius: 1.2 };
+            ? { hp: 200, sudo: 26, radius: 1.3 }
+            : { hp: 140, sudo: 16, radius: 1.2 };
 
       this.resources.push({
         id: `res_${idx}`,
@@ -612,6 +760,7 @@ export class GameSimulation {
       smash: input.smash || Boolean(prev?.smash),
       dash: input.dash || Boolean(prev?.dash),
       hook: input.hook || Boolean(prev?.hook),
+      mystic: Boolean(input.mystic) || Boolean(prev?.mystic),
       rally: input.rally || Boolean(prev?.rally),
       emote: input.emote ?? prev?.emote,
     });
@@ -647,6 +796,7 @@ export class GameSimulation {
           smash: false,
           dash: false,
           hook: false,
+          mystic: false,
           rally: false,
         };
         // Clear edge flags after reading
@@ -656,6 +806,7 @@ export class GameSimulation {
           smash: false,
           dash: false,
           hook: false,
+          mystic: false,
           rally: false,
           emote: undefined,
         });
@@ -710,7 +861,10 @@ export class GameSimulation {
     // Update Grappling Hooks
     this.updateHooks(clampedDt);
 
-    // Update Demon Fireballs & Volcano Explosive Traps
+    // Update Stationary Mounted Machine Gun Turret (6-second limit)
+    this.updateTurret(clampedDt);
+
+    // Update Projectiles & Volcano Explosive Traps
     this.updateProjectiles(clampedDt);
     this.updateTraps(clampedDt);
 
@@ -745,12 +899,30 @@ export class GameSimulation {
     f.dashTimer = Math.max(0, f.dashTimer - dt);
     f.dashCooldown = Math.max(0, f.dashCooldown - dt);
     f.hookCooldown = Math.max(0, f.hookCooldown - dt);
+    f.mysticCooldown = Math.max(0, (f.mysticCooldown ?? 0) - dt);
+    f.mysticActiveTimer = Math.max(0, (f.mysticActiveTimer ?? 0) - dt);
+    f.invisTimer = Math.max(0, (f.invisTimer ?? 0) - dt);
+    f.flyTimer = Math.max(0, (f.flyTimer ?? 0) - dt);
+    f.crippledTimer = Math.max(0, (f.crippledTimer ?? 0) - dt);
+    f.hasteTimer = Math.max(0, (f.hasteTimer ?? 0) - dt);
+    f.berserkTimer = Math.max(0, (f.berserkTimer ?? 0) - dt);
+    f.bleedTimer = Math.max(0, (f.bleedTimer ?? 0) - dt);
+    f.burnTimer = Math.max(0, (f.burnTimer ?? 0) - dt);
     f.stunTimer = Math.max(0, f.stunTimer - dt);
     f.hitFlashTimer = Math.max(0, f.hitFlashTimer - dt);
     f.invulnTimer = Math.max(0, f.invulnTimer - dt);
     f.rallyTimer = Math.max(0, f.rallyTimer - dt);
+    f.slowTimer = Math.max(0, (f.slowTimer ?? 0) - dt);
 
     if (!f.alive) {
+      if (f.mountedTurretId && this.turret && this.turret.mountedById === f.id) {
+        this.turret.mountedById = null;
+      }
+      f.mountedTurretId = null;
+      f.bleedTimer = 0;
+      f.burnTimer = 0;
+      f.invisTimer = 0;
+      f.flyTimer = 0;
       f.respawnTimer -= dt;
       if (f.respawnTimer <= 0) {
         const base = TEAM_META[f.team];
@@ -766,17 +938,87 @@ export class GameSimulation {
       return;
     }
 
+    // Bleed DoT (from Bladed Hook)
+    if (f.bleedTimer > 0) {
+      const bs = this.bleedState.get(f.id);
+      if (bs) {
+        bs.accum += dt;
+        if (bs.accum >= 0.55) {
+          bs.accum -= 0.55;
+          const bDmg = Math.max(20, Math.round(f.maxHp * 0.035));
+          f.hp -= bDmg;
+          f.hitFlashTimer = 0.12;
+          this.emitEvent({
+            type: 'bleed_tick',
+            x: f.x,
+            z: f.z,
+            actorId: bs.ownerId,
+            targetId: f.id,
+            damage: bDmg,
+            comicWord: 'خونریزی!',
+          });
+          if (f.hp <= 0) {
+            const killer = this.fighters.find((item) => item.id === bs.ownerId);
+            if (killer) this.handleFighterDefeated(killer, f);
+            else {
+              f.alive = false;
+              f.hp = 0;
+              f.respawnTimer = 4.2;
+            }
+            return;
+          }
+        }
+      }
+    } else {
+      this.bleedState.delete(f.id);
+    }
+
+    // Burn DoT (from Fire Hook / Fiery Slap)
+    if (f.burnTimer > 0) {
+      const burn = this.burnState.get(f.id);
+      if (burn) {
+        burn.accum += dt;
+        if (burn.accum >= 0.55) {
+          burn.accum -= 0.55;
+          const burnDmg = Math.max(24, Math.round(f.maxHp * 0.04));
+          f.hp -= burnDmg;
+          f.hitFlashTimer = 0.12;
+          this.emitEvent({
+            type: 'burn_tick',
+            x: f.x,
+            z: f.z,
+            actorId: burn.ownerId,
+            targetId: f.id,
+            damage: burnDmg,
+            comicWord: 'آتش!',
+          });
+          if (f.hp <= 0) {
+            const killer = this.fighters.find((item) => item.id === burn.ownerId);
+            if (killer) this.handleFighterDefeated(killer, f);
+            else {
+              f.alive = false;
+              f.hp = 0;
+              f.respawnTimer = 4.2;
+            }
+            return;
+          }
+        }
+      }
+    } else {
+      this.burnState.delete(f.id);
+    }
+
     // Regenerate stamina smoothly
     const staminaRegen = f.stunTimer > 0 ? 10 : 24 + (f.level - 1) * 1.5;
     f.stamina = Math.min(f.maxStamina, f.stamina + staminaRegen * dt);
 
-    // Passive warm hearth healing at own team camp
+    // Passive warm hearth healing at own team camp (~9.5% maxHp/sec for 700+ HP scale!)
     const base = TEAM_META[f.team];
     if (distSq(f.x, f.z, base.baseX, base.baseZ) < 6.5 * 6.5) {
-      f.hp = Math.min(f.maxHp, f.hp + 18 * dt);
+      f.hp = Math.min(f.maxHp, f.hp + Math.max(55, f.maxHp * 0.095) * dt);
     }
 
-    // Voice Emotes (Laugh / Oh Yesss / Help Me!)
+    // Voice Emotes (Laugh / Persian Cheer / Help Me!)
     if (input.emote) {
       this.emitEvent({
         type: 'emote',
@@ -791,7 +1033,7 @@ export class GameSimulation {
       }
     }
 
-    // Rally ping for teammate (also cries "کمکم کن!")
+    // Rally ping for teammate
     if (input.rally && f.rallyTimer <= 0) {
       f.rallyTimer = 4.5;
       this.rallyPoints[f.team] = { x: f.x, z: f.z, timer: 8.5 };
@@ -804,14 +1046,97 @@ export class GameSimulation {
       });
     }
 
-    // Movement with playful icy inertia
     const moveLen = Math.hypot(input.moveX, input.moveZ);
     const mx = moveLen > 0.01 ? input.moveX / Math.max(1, moveLen) : 0;
     const mz = moveLen > 0.01 ? input.moveZ / Math.max(1, moveLen) : 0;
 
+    // Stationary Mounted Machine Gun Turret Control (6-second limit!)
+    if (f.mountedTurretId && this.turret && this.turret.active && this.turret.mountedById === f.id) {
+      const turret = this.turret;
+      if (input.dash) {
+        // Early dismount via Dash!
+        f.mountedTurretId = null;
+        turret.mountedById = null;
+        turret.active = false;
+        turret.respawnTimer = 16;
+        f.vx = Math.sin(f.facing) * 14;
+        f.vz = Math.cos(f.facing) * 14;
+        this.emitEvent({
+          type: 'turret_dismount',
+          x: turret.x,
+          z: turret.z,
+          actorId: f.id,
+          team: f.team,
+        });
+      } else {
+        if (typeof input.aimAngle === 'number' && !Number.isNaN(input.aimAngle)) {
+          const diff = angleDiff(input.aimAngle, turret.facing);
+          turret.facing = normalizeAngle(turret.facing + diff * Math.min(1, dt * 16));
+        } else if (moveLen > 0.15) {
+          const targetAngle = Math.atan2(mx, mz);
+          const diff = angleDiff(targetAngle, turret.facing);
+          turret.facing = normalizeAngle(turret.facing + diff * Math.min(1, dt * 14));
+        }
+        f.facing = turret.facing;
+        f.x = turret.x - Math.sin(turret.facing) * 1.15;
+        f.z = turret.z - Math.cos(turret.facing) * 1.15;
+        f.vx = 0;
+        f.vz = 0;
+
+        const wantsFire =
+          input.swing ||
+          input.smash ||
+          typeof input.aimAngle === 'number' ||
+          moveLen > 0.25;
+        if (wantsFire && turret.fireCooldown <= 0) {
+          turret.fireCooldown = 0.11;
+          const spread = (this.rand() - 0.5) * 0.09;
+          const ang = turret.facing + spread;
+          const bx = Math.sin(ang);
+          const bz = Math.cos(ang);
+          const spd = 46;
+          this.projectiles.push({
+            id: `proj_${this.nextProjId++}`,
+            ownerId: f.id,
+            kind: 'turret_bullet',
+            team: f.team,
+            x: turret.x + bx * 1.75,
+            z: turret.z + bz * 1.75,
+            vx: bx * spd,
+            vz: bz * spd,
+            damage: Math.round(f.attackPower * 0.9),
+            life: 0.72,
+            facing: ang,
+          });
+          this.emitEvent({
+            type: 'turret_shot',
+            x: turret.x + bx * 1.75,
+            z: turret.z + bz * 1.75,
+            actorId: f.id,
+            team: f.team,
+          });
+        }
+        return;
+      }
+    }
+
+    const cdMul = f.cooldownBonusMult ?? 1;
+
     if (f.stunTimer <= 0) {
-      const heroPreset = getHeroPreset(f.style);
-      const moveSpeed = (10.8 + Math.min(2.4, (f.level - 1) * 0.22)) * heroPreset.speedMultiplier;
+      const heroPreset = getHeroPreset(f.style, f.customHero);
+      const slowMul =
+        f.flyTimer > 0
+          ? 1.52
+          : (f.slowTimer ?? 0) > 0 || f.crippledTimer > 0
+            ? 0.6
+            : 1;
+      const hasteMul = f.hasteTimer > 0 ? 1.65 : f.invisTimer > 0 ? 1.2 : 1;
+      const moveSpeed =
+        (10.8 + Math.min(2.4, (f.level - 1) * 0.22)) *
+        heroPreset.speedMultiplier *
+        (f.speedBonusMult ?? 1) *
+        slowMul *
+        hasteMul;
       const accel = f.dashTimer > 0 ? 12 : 42;
       f.vx += (mx * moveSpeed - f.vx) * Math.min(1, accel * dt * 0.22);
       f.vz += (mz * moveSpeed - f.vz) * Math.min(1, accel * dt * 0.22);
@@ -829,13 +1154,13 @@ export class GameSimulation {
       // Ice Dash (Shift)
       if (input.dash && f.dashCooldown <= 0 && f.stamina >= 20) {
         f.stamina -= 20;
-        f.dashCooldown = 1.65;
+        f.dashCooldown = 1.65 * cdMul;
         f.dashTimer = 0.22;
         f.invulnTimer = Math.max(f.invulnTimer, 0.2);
         const dirX = moveLen > 0.15 ? mx : Math.sin(f.facing);
         const dirZ = moveLen > 0.15 ? mz : Math.cos(f.facing);
-        f.vx = dirX * (26 * heroPreset.speedMultiplier);
-        f.vz = dirZ * (26 * heroPreset.speedMultiplier);
+        f.vx = dirX * (26 * heroPreset.speedMultiplier * (f.speedBonusMult ?? 1));
+        f.vz = dirZ * (26 * heroPreset.speedMultiplier * (f.speedBonusMult ?? 1));
         this.emitEvent({
           type: 'dash',
           x: f.x,
@@ -845,17 +1170,26 @@ export class GameSimulation {
         });
       }
 
-      // Grappling Hook (Q / Hook Button) — yank fleeing enemies straight back to you!
+      // Hero Unique Mystical Power (R / Mystic Button)
+      if (input.mystic && f.mysticCooldown <= 0) {
+        this.performMysticPower(f);
+      }
+
+      // Grappling Hook (Q / Hook Button) with Elemental Hook Upgrades!
       if (input.hook && f.hookCooldown <= 0 && f.stamina >= 16) {
         f.stamina -= 16;
-        f.hookCooldown = 3.8;
-        const speed = 46;
+        f.hookCooldown = 3.8 * cdMul;
+        const hookKind: HookUpgradeId = f.hookUpgrade ?? 'standard';
+        const hPreset = getHookUpgradePreset(hookKind);
+        const speed = hookKind === 'magic' ? 56 : hookKind === 'stone' ? 42 : 46;
+        const rangeMult = hPreset?.rangeMult ?? 1;
         const fx = Math.sin(f.facing);
         const fz = Math.cos(f.facing);
         this.hooks.push({
           id: `hook_${this.nextHookId++}`,
           ownerId: f.id,
           team: f.team,
+          hookKind,
           x: f.x + fx * 1.2,
           z: f.z + fz * 1.2,
           vx: fx * speed,
@@ -863,7 +1197,7 @@ export class GameSimulation {
           returning: false,
           hookedTargetId: null,
           hookedIsNpc: false,
-          life: 0.52,
+          life: 0.52 * rangeMult,
         });
         this.emitEvent({
           type: 'hook_cast',
@@ -871,21 +1205,23 @@ export class GameSimulation {
           z: f.z,
           actorId: f.id,
           team: f.team,
+          hookKind,
         });
       }
 
       // Hero Unique Magic Special Attack (E / Right Click / Special Button)
       if (input.smash && f.smashCooldown <= 0 && f.stamina >= 28) {
         f.stamina -= 28;
-        f.smashCooldown = 2.4;
-        f.swingCooldown = Math.max(f.swingCooldown, 0.38);
+        f.smashCooldown = 2.4 * cdMul;
+        f.swingCooldown = Math.max(f.swingCooldown, 0.36);
         this.performHeroSpecial(f);
       }
-      // Basic Weapon Attack (Space / Left Click / Right Stick)
-      else if (input.swing && f.swingCooldown <= 0 && f.stamina >= 10) {
-        f.stamina -= 10;
+      // Basic Weapon / Special Shop Weapon Attack
+      else if (input.swing && f.swingCooldown <= 0 && f.stamina >= 9) {
+        const sw = getSpecialWeaponPreset(f.specialWeaponId);
+        f.stamina -= sw ? 8 : 10;
         const weapon = heroPreset.weapon;
-        f.swingCooldown =
+        const baseCd =
           weapon === 'knife'
             ? 0.26
             : weapon === 'scissors'
@@ -897,13 +1233,65 @@ export class GameSimulation {
                   : weapon === 'cleaver'
                     ? 0.38
                     : 0.35;
-        f.swingTimer = 0.32;
+        const atkSpeedMult =
+          f.hasteTimer > 0 ? 0.62 : f.crippledTimer > 0 ? 1.55 : 1.0;
+        f.swingCooldown = (sw ? baseCd * sw.cooldownMultiplier : baseCd) * cdMul * atkSpeedMult;
+        f.swingTimer = sw?.id === 'frost_minigun' || sw?.id === 'dragon_flamethrower' ? 0.22 : 0.32;
         f.swingCombo = (f.swingCombo + 1) % 3;
 
-        if (weapon === 'pistol') {
-          // Oghab-Ali's Pistol: punchy close-quarters shot with fair range matching Chogan reach!
-          const fx = Math.sin(f.facing);
-          const fz = Math.cos(f.facing);
+        const fx = Math.sin(f.facing);
+        const fz = Math.cos(f.facing);
+
+        if (sw?.id === 'dragon_flamethrower') {
+          const spd = 29;
+          this.projectiles.push({
+            id: `proj_${this.nextProjId++}`,
+            ownerId: f.id,
+            kind: 'flame_bolt',
+            team: f.team,
+            x: f.x + fx * 1.2,
+            z: f.z + fz * 1.2,
+            vx: fx * spd,
+            vz: fz * spd,
+            damage: Math.round(f.attackPower * sw.damageMultiplier),
+            life: 0.48,
+            splashRadius: 2.9,
+            facing: f.facing,
+          });
+          this.emitEvent({
+            type: 'fireball_cast',
+            x: f.x + fx * 1.2,
+            z: f.z + fz * 1.2,
+            actorId: f.id,
+            team: f.team,
+          });
+        } else if (sw?.id === 'frost_minigun') {
+          const spread = (this.rand() - 0.5) * 0.1;
+          const ang = f.facing + spread;
+          const bx = Math.sin(ang);
+          const bz = Math.cos(ang);
+          const spd = 38;
+          this.projectiles.push({
+            id: `proj_${this.nextProjId++}`,
+            ownerId: f.id,
+            kind: 'frost_bullet',
+            team: f.team,
+            x: f.x + bx * 1.2,
+            z: f.z + bz * 1.2,
+            vx: bx * spd,
+            vz: bz * spd,
+            damage: Math.round(f.attackPower * sw.damageMultiplier),
+            life: 0.36,
+            facing: ang,
+          });
+          this.emitEvent({
+            type: 'pistol_shot',
+            x: f.x + bx * 1.2,
+            z: f.z + bz * 1.2,
+            actorId: f.id,
+            team: f.team,
+          });
+        } else if (!sw && weapon === 'pistol') {
           const bulletSpd = 30;
           this.projectiles.push({
             id: `proj_${this.nextProjId++}`,
@@ -915,7 +1303,7 @@ export class GameSimulation {
             vx: fx * bulletSpd,
             vz: fz * bulletSpd,
             damage: Math.round(f.attackPower * 1.0),
-            life: 0.145, // ~4.35 units total reach from hero — matches Chogan reach fairly!
+            life: 0.145,
             facing: f.facing,
           });
           this.emitEvent({
@@ -926,9 +1314,27 @@ export class GameSimulation {
             team: f.team,
           });
         } else {
-          f.vx += Math.sin(f.facing) * 4.2;
-          f.vz += Math.cos(f.facing) * 4.2;
+          f.vx += fx * 4.4;
+          f.vz += fz * 4.4;
           this.performAttack(f, false);
+
+          if (sw?.id === 'plasma_katana') {
+            // Also launch a slicing neon plasma energy wave!
+            const waveSpd = 32;
+            this.projectiles.push({
+              id: `proj_${this.nextProjId++}`,
+              ownerId: f.id,
+              kind: 'plasma_wave',
+              team: f.team,
+              x: f.x + fx * 1.4,
+              z: f.z + fz * 1.4,
+              vx: fx * waveSpd,
+              vz: fz * waveSpd,
+              damage: Math.round(f.attackPower * 0.95),
+              life: 0.34,
+              facing: f.facing,
+            });
+          }
         }
       }
     } else {
@@ -974,7 +1380,9 @@ export class GameSimulation {
   }
 
   private performHeroSpecial(f: FighterState): void {
-    const preset = getHeroPreset(f.style);
+    const preset = getHeroPreset(f.style, f.customHero);
+    const effectiveStyle =
+      f.style === 'custom' ? (f.customHero?.specialStyle ?? 'viking') : f.style;
     const fx = Math.sin(f.facing);
     const fz = Math.cos(f.facing);
 
@@ -984,12 +1392,11 @@ export class GameSimulation {
       z: f.z,
       actorId: f.id,
       team: f.team,
-      heroStyle: f.style,
+      heroStyle: effectiveStyle,
       phraseFa: preset.specialPhraseFa,
     });
 
-    if (f.style === 'viking') {
-      // میرقلی: پرتاب آجر انفجاری (2× main weapon damage + fiery AoE blast!)
+    if (effectiveStyle === 'viking') {
       f.swingTimer = 0.36;
       f.swingCombo = 2;
       const spd = 27;
@@ -1007,8 +1414,7 @@ export class GameSimulation {
         splashRadius: 5.0,
         facing: f.facing,
       });
-    } else if (f.style === 'crown') {
-      // عقاب‌علی: تیراندازی چرخشی در همه جهات ۳۶۰ درجه (1.5× attack damage!)
+    } else if (effectiveStyle === 'crown') {
       f.smashTimer = 0.56;
       const bulletCount = 12;
       const spd = 28;
@@ -1027,12 +1433,11 @@ export class GameSimulation {
           vx: bx * spd,
           vz: bz * spd,
           damage: dmg,
-          life: 0.24, // ~6.7 unit whirlwind gun ring!
+          life: 0.24,
           facing: ang,
         });
       }
-    } else if (f.style === 'ushanka') {
-      // وثوق‌علی: پرتاب کبوتر جادویی ("داش ما خودمون اینکاره‌ایم!" + صدای مرغ!)
+    } else if (effectiveStyle === 'ushanka') {
       f.swingTimer = 0.36;
       f.swingCombo = 0;
       const spd = 25;
@@ -1050,8 +1455,7 @@ export class GameSimulation {
         splashRadius: 3.4,
         facing: f.facing,
       });
-    } else if (f.style === 'commander') {
-      // فرمانده سفیر: پرتاب ۳ چاقوی تاکتیکال سریع در زاویه بادبزنی!
+    } else if (effectiveStyle === 'commander') {
       f.swingTimer = 0.34;
       f.swingCombo = 1;
       const spd = 34;
@@ -1075,8 +1479,7 @@ export class GameSimulation {
           facing: ang,
         });
       }
-    } else if (f.style === 'butcher') {
-      // قصاب: پرتاب ساطور چرخشی غول‌پیکر با دمیج دوبرابر و پخش خون!
+    } else if (effectiveStyle === 'butcher') {
       f.swingTimer = 0.38;
       f.swingCombo = 2;
       const spd = 24;
@@ -1094,8 +1497,7 @@ export class GameSimulation {
         splashRadius: 4.6,
         facing: f.facing,
       });
-    } else if (f.style === 'zoleikha') {
-      // زلیخا: موج قیچیِ رعدآسا (چرخشی، سریع و بُرنده!)
+    } else if (effectiveStyle === 'zoleikha') {
       f.swingTimer = 0.34;
       f.swingCombo = 0;
       const spd = 29;
@@ -1114,19 +1516,22 @@ export class GameSimulation {
         facing: f.facing,
       });
     } else {
-      // پیتر: چرخ‌چوگان تندباد ("برو کنار بزار باد بیاد!")
       f.smashTimer = 0.62;
       this.performAttack(f, true);
     }
   }
 
   private performAttack(attacker: FighterState, isSmash: boolean): void {
-    const weapon = getHeroPreset(attacker.style).weapon;
-    const reach = isSmash ? 4.35 : weapon === 'cleaver' ? 3.95 : weapon === 'knife' ? 3.45 : 3.75;
-    const weaponMul =
+    const weapon = getHeroPreset(attacker.style, attacker.customHero).weapon;
+    const sw = getSpecialWeaponPreset(attacker.specialWeaponId);
+    const reach =
+      (isSmash ? 4.35 : weapon === 'cleaver' ? 3.95 : weapon === 'knife' ? 3.45 : 3.75) +
+      (sw?.rangeBonus ?? 0);
+    const baseMul =
       isSmash ? 1.75 : weapon === 'cleaver' ? 1.18 : weapon === 'scissors' ? 1.04 : weapon === 'knife' ? 0.94 : 1.0;
+    const weaponMul = isSmash ? baseMul * (sw ? 1.15 : 1) : sw ? sw.damageMultiplier : baseMul;
     const damage = Math.round(attacker.attackPower * weaponMul);
-    const knockback = isSmash ? 23 : weapon === 'cleaver' ? 14.5 : 12.5;
+    const knockback = isSmash ? 23 : sw?.id === 'thunder_hammer' ? 17 : weapon === 'cleaver' ? 14.5 : 12.5;
     const fx = Math.sin(attacker.facing);
     const fz = Math.cos(attacker.facing);
 
@@ -1140,11 +1545,34 @@ export class GameSimulation {
       });
     }
 
-    const hitConeDot = isSmash ? -1.1 : 0.12; // 360 deg for smash, ~165 deg generous arc for chogan swing
+    const hitConeDot = isSmash ? -1.1 : 0.12;
+    let totalLifesteal = 0;
+    let landedAny = false;
+
+    // Mystic damage modifiers (Invisibility Backstab Crit, Berserk Fury, Crippled Weakness)
+    let atkMod = 1.0;
+    if (attacker.invisTimer > 0) {
+      atkMod *= 1.5;
+      attacker.invisTimer = 0;
+    }
+    if (attacker.berserkTimer > 0) {
+      atkMod *= 1.45;
+    }
+    if (attacker.crippledTimer > 0) {
+      atkMod *= 0.55;
+    }
+    const effectiveDamage = Math.max(1, Math.round(damage * atkMod));
 
     // 1. Hit enemy fighters
     for (const target of this.fighters) {
-      if (!target.alive || target.team === attacker.team || target.invulnTimer > 0) continue;
+      if (
+        !target.alive ||
+        target.team === attacker.team ||
+        target.invulnTimer > 0 ||
+        target.flyTimer > 0
+      ) {
+        continue;
+      }
       const dx = target.x - attacker.x;
       const dz = target.z - attacker.z;
       const d = Math.hypot(dx, dz);
@@ -1154,14 +1582,23 @@ export class GameSimulation {
       const dot = nx * fx + nz * fz;
       if (dot < hitConeDot && d > 1.35) continue;
 
-      const dealtDamage =
-        attacker.isBot && !target.isBot ? Math.max(1, Math.round(damage * 0.8)) : damage;
+      // Strictly equal base & level-up damage between enemies and players!
+      let dealtDamage = effectiveDamage;
+      if (target.berserkTimer > 0) {
+        dealtDamage = Math.max(1, Math.round(dealtDamage * 0.6));
+      }
       target.hp -= dealtDamage;
       target.hitFlashTimer = 0.18;
-      target.vx += nx * knockback;
-      target.vz += nz * knockback;
-      if (isSmash) {
-        target.stunTimer = Math.max(target.stunTimer, 0.55);
+      if (target.berserkTimer <= 0) {
+        target.vx += nx * knockback;
+        target.vz += nz * knockback;
+        if (isSmash) {
+          target.stunTimer = Math.max(target.stunTimer, 0.55);
+        }
+      }
+      landedAny = true;
+      if (sw?.id === 'vampire_scythe') {
+        totalLifesteal += Math.max(10, Math.round(dealtDamage * 0.25));
       }
 
       const word = isSmash
@@ -1174,7 +1611,7 @@ export class GameSimulation {
         z: target.z,
         actorId: attacker.id,
         targetId: target.id,
-        damage,
+        damage: dealtDamage,
         comicWord: word,
         team: attacker.team,
       });
@@ -1200,6 +1637,10 @@ export class GameSimulation {
       npc.hitFlashTimer = 0.18;
       npc.vx += nx * (knockback * 0.75);
       npc.vz += nz * (knockback * 0.75);
+      landedAny = true;
+      if (sw?.id === 'vampire_scythe') {
+        totalLifesteal += Math.max(3, Math.round(damage * 0.22));
+      }
 
       const word = COMIC_HIT_WORDS[Math.floor(this.rand() * COMIC_HIT_WORDS.length)];
       this.emitEvent({
@@ -1216,6 +1657,56 @@ export class GameSimulation {
 
       if (npc.hp <= 0) {
         this.handleNpcDefeated(attacker, npc);
+      }
+    }
+
+    // Vampire Scythe Lifesteal heal
+    if (totalLifesteal > 0 && attacker.alive) {
+      attacker.hp = Math.min(attacker.maxHp, attacker.hp + totalLifesteal);
+      this.emitEvent({
+        type: 'lifesteal',
+        x: attacker.x,
+        z: attacker.z,
+        actorId: attacker.id,
+        amount: totalLifesteal,
+        team: attacker.team,
+      });
+    }
+
+    // Thunder Hammer every-3rd-hit Chain Lightning AoE!
+    if (sw?.id === 'thunder_hammer' && !isSmash && landedAny) {
+      attacker.hitCounter = (attacker.hitCounter ?? 0) + 1;
+      if (attacker.hitCounter >= 3) {
+        attacker.hitCounter = 0;
+        const strikeX = attacker.x + fx * 2.4;
+        const strikeZ = attacker.z + fz * 2.4;
+        const boltDmg = Math.round(attacker.attackPower * 1.15);
+        this.emitEvent({
+          type: 'thunder_strike',
+          x: strikeX,
+          z: strikeZ,
+          actorId: attacker.id,
+          damage: boltDmg,
+          comicWord: 'صاعقه!',
+          team: attacker.team,
+        });
+        for (const target of this.fighters) {
+          if (!target.alive || target.team === attacker.team || target.invulnTimer > 0) continue;
+          if (distSq(strikeX, strikeZ, target.x, target.z) <= 5.4 * 5.4) {
+            target.hp -= boltDmg;
+            target.stunTimer = Math.max(target.stunTimer, 0.75);
+            target.hitFlashTimer = 0.28;
+            if (target.hp <= 0) this.handleFighterDefeated(attacker, target);
+          }
+        }
+        for (const npc of this.npcs) {
+          if (!npc.alive) continue;
+          if (distSq(strikeX, strikeZ, npc.x, npc.z) <= (5.4 + npc.radius) ** 2) {
+            npc.hp -= boltDmg;
+            npc.hitFlashTimer = 0.25;
+            if (npc.hp <= 0) this.handleNpcDefeated(attacker, npc);
+          }
+        }
       }
     }
 
@@ -1260,8 +1751,174 @@ export class GameSimulation {
     }
   }
 
-  private getTeammate(f: FighterState): FighterState | undefined {
-    return this.fighters.find((other) => other.team === f.team && other.id !== f.id);
+  private getTeammates(f: FighterState): FighterState[] {
+    return this.fighters.filter((other) => other.team === f.team && other.id !== f.id);
+  }
+
+  private performMysticPower(f: FighterState): void {
+    const heroPreset = getHeroPreset(f.style, f.customHero);
+    const powerId = f.mysticPower ?? heroPreset.mysticPower;
+    const preset = getMysticPowerPreset(powerId);
+    const cdMul = f.cooldownBonusMult ?? 1;
+    f.mysticCooldown = preset.cooldownSec * cdMul;
+    f.mysticActiveTimer = preset.durationSec;
+
+    this.emitEvent({
+      type: 'mystic_cast',
+      x: f.x,
+      z: f.z,
+      actorId: f.id,
+      team: f.team,
+      mysticPower: powerId,
+      phraseFa: preset.phraseFa,
+      comicWord: preset.shortNameFa,
+    });
+
+    if (powerId === 'invisibility') {
+      f.invisTimer = preset.durationSec;
+      return;
+    }
+
+    if (powerId === 'team_heal') {
+      const selfHeal = Math.round(f.maxHp * 0.45);
+      f.hp = Math.min(f.maxHp, f.hp + selfHeal);
+      f.bleedTimer = 0;
+      f.burnTimer = 0;
+      f.crippledTimer = 0;
+      f.slowTimer = 0;
+      f.stunTimer = 0;
+      this.emitEvent({
+        type: 'team_heal',
+        x: f.x,
+        z: f.z,
+        actorId: f.id,
+        targetId: f.id,
+        amount: selfHeal,
+        team: f.team,
+      });
+      for (const mate of this.getTeammates(f)) {
+        if (!mate.alive) continue;
+        const mateHeal = Math.round(mate.maxHp * 0.45);
+        mate.hp = Math.min(mate.maxHp, mate.hp + mateHeal);
+        mate.bleedTimer = 0;
+        mate.burnTimer = 0;
+        mate.crippledTimer = 0;
+        mate.slowTimer = 0;
+        mate.stunTimer = 0;
+        this.emitEvent({
+          type: 'team_heal',
+          x: mate.x,
+          z: mate.z,
+          actorId: f.id,
+          targetId: mate.id,
+          amount: mateHeal,
+          team: f.team,
+        });
+      }
+      return;
+    }
+
+    if (powerId === 'fiery_slap') {
+      const fx = Math.sin(f.facing);
+      const fz = Math.cos(f.facing);
+      const slapDmg = Math.round(f.attackPower * 2.2);
+      const reach = 7.8;
+      this.emitEvent({
+        type: 'fiery_slap',
+        x: f.x + fx * 2.8,
+        z: f.z + fz * 2.8,
+        actorId: f.id,
+        team: f.team,
+        damage: slapDmg,
+        comicWord: 'سیلی آتشین!',
+      });
+      for (const target of this.fighters) {
+        if (!target.alive || target.team === f.team || target.invulnTimer > 0 || target.flyTimer > 0) continue;
+        const dx = target.x - f.x;
+        const dz = target.z - f.z;
+        const d = Math.hypot(dx, dz);
+        if (d > reach) continue;
+        const nx = d > 0.05 ? dx / d : fx;
+        const nz = d > 0.05 ? dz / d : fz;
+        if (nx * fx + nz * fz < -0.15 && d > 2.2) continue;
+        const dealt = target.berserkTimer > 0 ? Math.max(1, Math.round(slapDmg * 0.6)) : slapDmg;
+        target.hp -= dealt;
+        target.hitFlashTimer = 0.35;
+        target.stunTimer = Math.max(target.stunTimer, 1.0);
+        target.burnTimer = Math.max(target.burnTimer, 3.0);
+        this.burnState.set(target.id, { ownerId: f.id, accum: 0 });
+        target.vx += nx * 24;
+        target.vz += nz * 24;
+        if (target.hp <= 0) this.handleFighterDefeated(f, target);
+      }
+      for (const npc of this.npcs) {
+        if (!npc.alive) continue;
+        const dx = npc.x - f.x;
+        const dz = npc.z - f.z;
+        const d = Math.hypot(dx, dz);
+        if (d > reach + npc.radius) continue;
+        const nx = d > 0.05 ? dx / d : fx;
+        const nz = d > 0.05 ? dz / d : fz;
+        if (nx * fx + nz * fz < -0.15 && d > 2.4) continue;
+        npc.hp -= slapDmg;
+        npc.hitFlashTimer = 0.3;
+        npc.vx += nx * 18;
+        npc.vz += nz * 18;
+        if (npc.hp <= 0) this.handleNpcDefeated(f, npc);
+      }
+      return;
+    }
+
+    if (powerId === 'cripple_enemies') {
+      const pulseR = 15.5;
+      const pulseDmg = Math.round(f.attackPower * 0.6);
+      this.emitEvent({
+        type: 'cripple_pulse',
+        x: f.x,
+        z: f.z,
+        actorId: f.id,
+        team: f.team,
+        comicWord: 'کند شدی!',
+      });
+      for (const target of this.fighters) {
+        if (!target.alive || target.team === f.team || target.invulnTimer > 0) continue;
+        if (distSq(f.x, f.z, target.x, target.z) <= pulseR * pulseR) {
+          target.crippledTimer = Math.max(target.crippledTimer, preset.durationSec);
+          target.slowTimer = Math.max(target.slowTimer ?? 0, preset.durationSec);
+          const dealt = target.berserkTimer > 0 ? Math.max(1, Math.round(pulseDmg * 0.6)) : pulseDmg;
+          target.hp -= dealt;
+          target.hitFlashTimer = 0.25;
+          if (target.hp <= 0) this.handleFighterDefeated(f, target);
+        }
+      }
+      return;
+    }
+
+    if (powerId === 'hyper_speed') {
+      f.hasteTimer = preset.durationSec;
+      f.slowTimer = 0;
+      f.crippledTimer = 0;
+      return;
+    }
+
+    if (powerId === 'angel_wings') {
+      f.flyTimer = preset.durationSec;
+      f.slowTimer = 0;
+      f.stunTimer = 0;
+      f.crippledTimer = 0;
+      const fx = Math.sin(f.facing);
+      const fz = Math.cos(f.facing);
+      f.vx += fx * 14;
+      f.vz += fz * 14;
+      return;
+    }
+
+    if (powerId === 'blood_berserk') {
+      f.berserkTimer = preset.durationSec;
+      f.stunTimer = 0;
+      f.slowTimer = 0;
+      return;
+    }
   }
 
   private grantSudo(fighter: FighterState, amount: number): void {
@@ -1270,16 +1927,20 @@ export class GameSimulation {
     fighter.totalSudoEarned += amount;
     this.teamSudo[fighter.team] += amount;
 
-    // Every 100 Sudo -> Level Up (+10 HP, +10 Stamina, +10 Attack Power)
+    // Every 100 Sudo -> Level Up with identical stepped HP & Attack progression for player and enemies!
     const targetLevel = 1 + Math.floor(fighter.totalSudoEarned / SUDO_PER_LEVEL);
     while (fighter.level < targetLevel) {
       fighter.level++;
-      fighter.maxHp += 10;
-      fighter.maxStamina += 10;
-      fighter.attackPower += 10;
+      const hpGain = getLevelHpGain(fighter.level);
+      fighter.maxHp += hpGain;
+      fighter.maxStamina += 12;
+      const atkUpgrade = this.upgradeAttackBonus.get(fighter.id) ?? 0;
+      const levelUpUpgradePortion =
+        fighter.level > 1 ? Math.round(atkUpgrade * Math.min(1, (fighter.level - 1) / 2)) : 0;
+      fighter.attackPower = getAttackForLevel(fighter.level) + levelUpUpgradePortion;
       if (fighter.alive) {
-        fighter.hp = Math.min(fighter.maxHp, fighter.hp + 40);
-        fighter.stamina = Math.min(fighter.maxStamina, fighter.stamina + 40);
+        fighter.hp = Math.min(fighter.maxHp, fighter.hp + hpGain + 120);
+        fighter.stamina = Math.min(fighter.maxStamina, fighter.stamina + 45);
       }
       this.emitEvent({
         type: 'level_up',
@@ -1300,23 +1961,27 @@ export class GameSimulation {
     z: number,
     extra: Partial<GameEvent> = {}
   ): void {
-    const teammate = this.getTeammate(killer);
-    const teammateShare = teammate ? Math.floor(totalReward / 2) : 0;
-    const killerShare = totalReward - teammateShare;
+    const mates = this.getTeammates(killer);
+    const totalTeammatePool = mates.length > 0 ? Math.floor(totalReward * 0.45) : 0;
+    const eachMateShare = mates.length > 0 ? Math.max(1, Math.floor(totalTeammatePool / mates.length)) : 0;
+    const killerShare = Math.max(1, totalReward - eachMateShare * mates.length);
 
     this.grantSudo(killer, killerShare);
-    if (teammate && teammateShare > 0) {
-      this.grantSudo(teammate, teammateShare);
+    for (const mate of mates) {
+      if (eachMateShare > 0) {
+        this.grantSudo(mate, eachMateShare);
+      }
     }
 
+    const firstMate = mates[0];
     this.emitEvent({
       type: eventType,
       x,
       z,
       actorId: killer.id,
-      teammateId: teammate?.id,
+      teammateId: firstMate?.id,
       amount: killerShare,
-      teammateAmount: teammateShare,
+      teammateAmount: eachMateShare,
       team: killer.team,
       ...extra,
     });
@@ -1553,19 +2218,67 @@ export class GameSimulation {
         h.x += h.vx * dt;
         h.z += h.vz * dt;
 
-        // Check enemy fighter catch (generous catch radius for satisfying hooks on fleeing targets!)
+        // Check enemy fighter catch (generous catch radius + Elemental Hook Upgrade effects!)
+        const hPreset = getHookUpgradePreset(h.hookKind);
+        const dmgMult = hPreset?.damageMult ?? 0.65;
+        const stunDur = hPreset?.stunSec ?? 0.7;
+
         let caught = false;
         for (const target of this.fighters) {
-          if (!target.alive || target.team === h.team || target.invulnTimer > 0) continue;
-          if (distSq(h.x, h.z, target.x, target.z) <= 1.9 * 1.9) {
+          if (
+            !target.alive ||
+            target.team === h.team ||
+            target.invulnTimer > 0 ||
+            target.flyTimer > 0
+          ) {
+            continue;
+          }
+          const catchR = h.hookKind === 'magic' ? 2.25 : 1.9;
+          if (distSq(h.x, h.z, target.x, target.z) <= catchR * catchR) {
             h.returning = true;
             h.hookedTargetId = target.id;
             h.hookedIsNpc = false;
-            h.life = 0.85;
-            const dmg = Math.round(owner.attackPower * 0.65);
+            h.life = 0.88;
+            let dmg = Math.round(owner.attackPower * dmgMult);
+            if (target.berserkTimer > 0) dmg = Math.max(1, Math.round(dmg * 0.6));
             target.hp -= dmg;
-            target.hitFlashTimer = 0.24;
-            target.stunTimer = Math.max(target.stunTimer, 0.7);
+            target.hitFlashTimer = 0.28;
+            if (target.berserkTimer <= 0) {
+              target.stunTimer = Math.max(target.stunTimer, stunDur);
+            }
+
+            let comic = 'گرفتمت!';
+            if (h.hookKind === 'electric') {
+              comic = 'شوک برقی!';
+            } else if (h.hookKind === 'fire') {
+              comic = 'قلاب آتشین!';
+              target.burnTimer = Math.max(target.burnTimer, 3.5);
+              this.burnState.set(target.id, { ownerId: owner.id, accum: 0 });
+              // Fire explosion splash to nearby enemies
+              const fireSplash = Math.round(owner.attackPower * 0.65);
+              for (const other of this.fighters) {
+                if (other.id === target.id || !other.alive || other.team === h.team || other.invulnTimer > 0) continue;
+                if (distSq(target.x, target.z, other.x, other.z) <= 4.2 * 4.2) {
+                  other.hp -= fireSplash;
+                  other.burnTimer = Math.max(other.burnTimer, 2.5);
+                  this.burnState.set(other.id, { ownerId: owner.id, accum: 0 });
+                  if (other.hp <= 0) this.handleFighterDefeated(owner, other);
+                }
+              }
+            } else if (h.hookKind === 'magic') {
+              comic = 'قلاب جادویی!';
+              target.slowTimer = Math.max(target.slowTimer ?? 0, 3.0);
+              const healAmt = Math.round(owner.maxHp * 0.1);
+              owner.hp = Math.min(owner.maxHp, owner.hp + healAmt);
+              this.grantSudo(owner, 18);
+            } else if (h.hookKind === 'bladed') {
+              comic = 'خونریزی!';
+              target.bleedTimer = Math.max(target.bleedTimer, 5.0);
+              this.bleedState.set(target.id, { ownerId: owner.id, accum: 0 });
+            } else if (h.hookKind === 'stone') {
+              comic = 'سنگِ سنگین!';
+            }
+
             this.emitEvent({
               type: 'hook_hit',
               x: target.x,
@@ -1573,7 +2286,8 @@ export class GameSimulation {
               actorId: owner.id,
               targetId: target.id,
               damage: dmg,
-              comicWord: 'گرفتمت!',
+              comicWord: comic,
+              hookKind: h.hookKind,
               team: owner.team,
             });
             if (target.hp <= 0) {
@@ -1589,13 +2303,13 @@ export class GameSimulation {
         if (!caught) {
           for (const npc of this.npcs) {
             if (!npc.alive) continue;
-            const hitR = npc.radius + 1.15;
+            const hitR = npc.radius + (h.hookKind === 'magic' ? 1.45 : 1.15);
             if (distSq(h.x, h.z, npc.x, npc.z) <= hitR * hitR) {
               h.returning = true;
               h.hookedTargetId = npc.id;
               h.hookedIsNpc = true;
               h.life = 0.85;
-              const dmg = Math.round(owner.attackPower * 0.65);
+              const dmg = Math.round(owner.attackPower * dmgMult);
               npc.hp -= dmg;
               npc.hitFlashTimer = 0.24;
               this.emitEvent({
@@ -1605,8 +2319,9 @@ export class GameSimulation {
                 actorId: owner.id,
                 targetId: npc.id,
                 damage: dmg,
-                comicWord: 'بیا اینجا!',
+                comicWord: hPreset ? hPreset.titleFa : 'بیا اینجا!',
                 npcKind: npc.kind,
+                hookKind: h.hookKind,
                 team: owner.team,
               });
               if (npc.hp <= 0) {
@@ -1629,7 +2344,11 @@ export class GameSimulation {
         const dx = owner.x - h.x;
         const dz = owner.z - h.z;
         const dist = Math.hypot(dx, dz);
-        const pullSpeed = h.hookedTargetId ? 38 : 54;
+        const pullSpeed = h.hookedTargetId
+          ? h.hookKind === 'magic'
+            ? 48
+            : 38
+          : 54;
         if (dist <= 2.35 || h.life <= 0) {
           this.hooks.splice(i, 1);
           continue;
@@ -1662,6 +2381,70 @@ export class GameSimulation {
     }
   }
 
+  private updateTurret(dt: number): void {
+    if (!this.turret) return;
+    const t = this.turret;
+
+    if (!t.active) {
+      t.respawnTimer -= dt;
+      if (t.respawnTimer <= 0) {
+        this.spawnRandomTurret(false);
+      }
+      return;
+    }
+
+    t.fireCooldown = Math.max(0, t.fireCooldown - dt);
+
+    if (t.mountedById) {
+      const op = this.fighters.find((f) => f.id === t.mountedById);
+      if (!op || !op.alive || op.mountedTurretId !== t.id) {
+        t.mountedById = null;
+        t.active = false;
+        t.respawnTimer = 18;
+        return;
+      }
+      t.remainingTime = Math.max(0, t.remainingTime - dt);
+      if (t.remainingTime <= 0) {
+        op.mountedTurretId = null;
+        t.mountedById = null;
+        t.active = false;
+        t.respawnTimer = 18;
+        this.emitEvent({
+          type: 'turret_dismount',
+          x: t.x,
+          z: t.z,
+          actorId: op.id,
+          team: op.team,
+        });
+      }
+    } else {
+      // Any living fighter (human players prioritized!) walking close hops right behind the stationary machine gun!
+      const ordered = [...this.fighters].sort((a, b) => Number(a.isBot) - Number(b.isBot));
+      for (const f of ordered) {
+        if (!f.alive || f.stunTimer > 0) continue;
+        // Enemy bots don't rush the turret unless literally stumbling onto it
+        const mountR = f.isBot && f.team === 'red' ? 1.55 : 2.65;
+        if (distSq(f.x, f.z, t.x, t.z) <= mountR * mountR) {
+          t.mountedById = f.id;
+          t.remainingTime = t.maxTime;
+          t.facing = f.facing;
+          f.mountedTurretId = t.id;
+          f.vx = 0;
+          f.vz = 0;
+          this.emitEvent({
+            type: 'turret_mount',
+            x: t.x,
+            z: t.z,
+            actorId: f.id,
+            team: f.team,
+            comicWord: 'تیربار ۶ ثانیه‌ای!',
+          });
+          break;
+        }
+      }
+    }
+  }
+
   private triggerProjectileAoE(
     p: ProjectileState,
     attacker: FighterState | undefined,
@@ -1689,8 +2472,7 @@ export class GameSimulation {
       const dz = target.z - p.z;
       const d = Math.hypot(dx, dz);
       if (d <= radius) {
-        const dealt =
-          attacker?.isBot && !target.isBot ? Math.max(1, Math.round(p.damage * 0.8)) : p.damage;
+        const dealt = target.berserkTimer > 0 ? Math.max(1, Math.round(p.damage * 0.6)) : p.damage;
         target.hp -= dealt;
         target.hitFlashTimer = 0.28;
         target.stunTimer = Math.max(target.stunTimer, eventType === 'brick_explode' ? 0.65 : 0.45);
@@ -1817,12 +2599,13 @@ export class GameSimulation {
         continue;
       }
 
-      // AoE Magic Specials: Brick, Pigeon, Giant Spinning Cleaver, Scissor Wave
+      // AoE Magic Specials & Dragon Flamethrower Bolts
       if (
         p.kind === 'brick' ||
         p.kind === 'pigeon' ||
         p.kind === 'cleaver_proj' ||
-        p.kind === 'scissor_wave'
+        p.kind === 'scissor_wave' ||
+        p.kind === 'flame_bolt'
       ) {
         let impacted = expired;
         if (!impacted) {
@@ -1857,20 +2640,23 @@ export class GameSimulation {
 
         if (impacted) {
           const isBrick = p.kind === 'brick';
+          const isFlame = p.kind === 'flame_bolt';
           const isCleaver = p.kind === 'cleaver_proj';
           const isScissor = p.kind === 'scissor_wave';
           this.triggerProjectileAoE(
             p,
             attacker,
-            p.splashRadius ?? (isBrick ? 5.0 : isCleaver ? 4.6 : isScissor ? 3.8 : 3.4),
-            isBrick ? 'brick_explode' : 'pigeon_hit',
+            p.splashRadius ?? (isBrick ? 5.0 : isFlame ? 2.9 : isCleaver ? 4.6 : isScissor ? 3.8 : 3.4),
+            isBrick || isFlame ? 'brick_explode' : 'pigeon_hit',
             isBrick
               ? 'بووووم! آجر!'
-              : isCleaver
-                ? 'ساطورِ قصاب!'
-                : isScissor
-                  ? 'چیک‌چیک! قیچی!'
-                  : 'پَرپَر شدی!',
+              : isFlame
+                ? 'آتش اژدها!'
+                : isCleaver
+                  ? 'ساطورِ قصاب!'
+                  : isScissor
+                    ? 'چیک‌چیک! قیچی!'
+                    : 'پَرپَر شدی!',
             isCleaver ? 'butcher' : isScissor ? 'zoleikha' : isBrick ? 'viking' : 'ushanka'
           );
           this.projectiles.splice(i, 1);
@@ -1878,7 +2664,7 @@ export class GameSimulation {
         continue;
       }
 
-      // Single-target fast projectiles: Oghab-Ali's Pistol Bullets & Commander Safir's Tactical Daggers!
+      // Fast projectiles: Pistol Bullets, Daggers, Mounted Turret Rounds, Frost Minigun, Plasma Wave!
       if (expired) {
         this.projectiles.splice(i, 1);
         continue;
@@ -1889,16 +2675,22 @@ export class GameSimulation {
       const nx = p.vx / spd;
       const nz = p.vz / spd;
       const isDagger = p.kind === 'dagger';
+      const isPlasma = p.kind === 'plasma_wave';
+      const isFrost = p.kind === 'frost_bullet';
+      const isTurret = p.kind === 'turret_bullet';
 
       for (const target of this.fighters) {
         if (!target.alive || target.team === p.team || target.invulnTimer > 0) continue;
-        if (distSq(p.x, p.z, target.x, target.z) <= (isDagger ? 1.6 : 1.45) ** 2) {
-          const dealt =
-            attacker?.isBot && !target.isBot ? Math.max(1, Math.round(p.damage * 0.8)) : p.damage;
+        const hitR = isPlasma ? 2.15 : isDagger || isTurret ? 1.65 : 1.45;
+        if (distSq(p.x, p.z, target.x, target.z) <= hitR * hitR) {
+          const dealt = target.berserkTimer > 0 ? Math.max(1, Math.round(p.damage * 0.6)) : p.damage;
           target.hp -= dealt;
           target.hitFlashTimer = 0.2;
-          target.vx += nx * (isDagger ? 12 : 10);
-          target.vz += nz * (isDagger ? 12 : 10);
+          target.vx += nx * (isTurret ? 7.5 : isDagger ? 12 : 10);
+          target.vz += nz * (isTurret ? 7.5 : isDagger ? 12 : 10);
+          if (isFrost) {
+            target.slowTimer = Math.max(target.slowTimer ?? 0, 1.8);
+          }
           this.emitEvent({
             type: 'hit',
             x: target.x,
@@ -1906,14 +2698,24 @@ export class GameSimulation {
             actorId: p.ownerId,
             targetId: target.id,
             damage: dealt,
-            comicWord: isDagger ? 'چاقو!' : 'بنگ!',
+            comicWord: isFrost
+              ? 'یخ زدی!'
+              : isPlasma
+                ? 'پلاسما!'
+                : isTurret
+                  ? 'رگبار!'
+                  : isDagger
+                    ? 'چاقو!'
+                    : 'بنگ!',
             team: p.team,
           });
           if (target.hp <= 0 && attacker) {
             this.handleFighterDefeated(attacker, target);
           }
-          hitBullet = true;
-          break;
+          if (!isPlasma) {
+            hitBullet = true;
+            break;
+          }
         }
       }
 
@@ -1995,10 +2797,10 @@ export class GameSimulation {
         continue;
       }
 
-      // Check if any living fighter steps over this explosive volcano mine!
+      // Check if any living grounded fighter steps over this explosive volcano mine!
       let triggered = false;
       for (const f of this.fighters) {
-        if (!f.alive || f.invulnTimer > 0) continue;
+        if (!f.alive || f.invulnTimer > 0 || f.flyTimer > 0) continue;
         if (distSq(f.x, f.z, trap.x, trap.z) <= trap.radius * trap.radius) {
           triggered = true;
           break;
@@ -2010,12 +2812,12 @@ export class GameSimulation {
         trap.cooldown = 14;
         const blastR = 5.4;
         for (const f of this.fighters) {
-          if (!f.alive || f.invulnTimer > 0) continue;
+          if (!f.alive || f.invulnTimer > 0 || f.flyTimer > 0) continue;
           const dx = f.x - trap.x;
           const dz = f.z - trap.z;
           const d = Math.hypot(dx, dz);
           if (d <= blastR) {
-            const dmg = 38;
+            const dmg = 120;
             f.hp -= dmg;
             f.hitFlashTimer = 0.3;
             f.stunTimer = Math.max(f.stunTimer, 0.45);
@@ -2201,13 +3003,39 @@ export class GameSimulation {
     };
     if (!bot.alive || bot.stunTimer > 0) return out;
 
-    const baseSkill =
-      this.difficulty === 'easy' ? 0.52 : this.difficulty === 'epic' ? 0.92 : 0.72;
-    // Keep player's teammate slightly smarter while enemy bots are 20% calmer!
-    const skillMul = bot.team === 'blue' ? Math.min(1.0, baseSkill * 1.12) : baseSkill;
+    // Restored sharp, competitive AI for both teams (balanced cleanly across difficulty levels)
+    const skillMul =
+      this.difficulty === 'easy'
+        ? 0.58
+        : this.difficulty === 'epic'
+          ? 0.96
+          : 0.8;
+
+    // If mounted on turret, spray at nearest enemy!
+    if (bot.mountedTurretId && this.turret && this.turret.mountedById === bot.id) {
+      let bestTarget: { x: number; z: number } | null = null;
+      let bestD2 = 34 * 34;
+      for (const e of this.fighters) {
+        if (!e.alive || e.team === bot.team || e.invisTimer > 0 || e.flyTimer > 0) continue;
+        const d2 = distSq(bot.x, bot.z, e.x, e.z);
+        if (d2 < bestD2) {
+          bestD2 = d2;
+          bestTarget = e;
+        }
+      }
+      if (bestTarget) {
+        const jitter = this.difficulty === 'easy' ? (this.rand() - 0.5) * 0.14 : 0;
+        out.aimAngle = Math.atan2(bestTarget.x - bot.x, bestTarget.z - bot.z) + jitter;
+        out.swing = true;
+      }
+      return out;
+    }
 
     // 1. Retreat to team hearth if low HP
-    if (bot.hp < bot.maxHp * 0.28) {
+    if (bot.hp < bot.maxHp * 0.3) {
+      if (bot.mysticCooldown <= 0) {
+        out.mystic = true;
+      }
       const base = TEAM_META[bot.team];
       const dx = base.baseX - bot.x;
       const dz = base.baseZ - bot.z;
@@ -2222,10 +3050,19 @@ export class GameSimulation {
       }
     }
 
-    // 2. Check if teammate issued a Rally command!
+    // Smart bots heal wounded teammates with team_heal mystic power!
+    const teammates = this.getTeammates(bot);
+    if (bot.mysticCooldown <= 0 && bot.mysticPower === 'team_heal') {
+      const anyWoundedMate = teammates.some((m) => m.alive && m.hp < m.maxHp * 0.65);
+      if (anyWoundedMate || bot.hp < bot.maxHp * 0.6) {
+        out.mystic = true;
+      }
+    }
+
+    // 2. Check if any human teammate issued a Rally command!
     const rally = this.rallyPoints[bot.team];
-    const teammate = this.getTeammate(bot);
-    if (rally.timer > 0 && teammate && !teammate.isBot) {
+    const hasHumanMate = teammates.some((m) => !m.isBot);
+    if (rally.timer > 0 && hasHumanMate) {
       const rd = Math.hypot(rally.x - bot.x, rally.z - bot.z);
       if (rd > 6.5) {
         out.moveX = (rally.x - bot.x) / rd;
@@ -2237,7 +3074,7 @@ export class GameSimulation {
 
     // 3. Pick up nearby Sudo drops first
     let bestDrop: SudoDropState | null = null;
-    let bestDropD2 = 12 * 12;
+    let bestDropD2 = 13 * 13;
     for (const drop of this.drops) {
       if (drop.age < 0.25) continue;
       const d2 = distSq(bot.x, bot.z, drop.x, drop.z);
@@ -2263,9 +3100,16 @@ export class GameSimulation {
     let bestScore = -1e9;
 
     for (const enemy of this.fighters) {
-      if (!enemy.alive || enemy.team === bot.team) continue;
+      if (
+        !enemy.alive ||
+        enemy.team === bot.team ||
+        enemy.invisTimer > 0 ||
+        enemy.flyTimer > 0
+      ) {
+        continue;
+      }
       const d = Math.hypot(enemy.x - bot.x, enemy.z - bot.z);
-      const score = 46 - d * 1.65 + (enemy.hp < enemy.maxHp * 0.5 ? 20 : 0) + enemy.sudo * 0.12;
+      const score = 48 - d * 1.65 + (enemy.hp < enemy.maxHp * 0.5 ? 16 : 0);
       if (score > bestScore) {
         bestScore = score;
         targetX = enemy.x;
@@ -2278,8 +3122,7 @@ export class GameSimulation {
     for (const npc of this.npcs) {
       if (!npc.alive) continue;
       const d = Math.hypot(npc.x - bot.x, npc.z - bot.z);
-      // Avoid Yeti if low level unless teammate nearby
-      if (npc.kind === 'yeti' && bot.level < 2 && bot.hp < 75) continue;
+      if (npc.kind === 'yeti' && bot.level < 2 && bot.hp < 220) continue;
       const score = 38 + npc.sudoReward * 0.28 - d * 1.55;
       if (score > bestScore) {
         bestScore = score;
@@ -2307,28 +3150,62 @@ export class GameSimulation {
     const dx = targetX - bot.x;
     const dz = targetZ - bot.z;
     const d = Math.hypot(dx, dz);
+    const aimJitter =
+      this.difficulty === 'easy'
+        ? (this.rand() - 0.5) * 0.14
+        : this.difficulty === 'normal'
+          ? (this.rand() - 0.5) * 0.05
+          : 0;
 
-    if (d > targetRadius + 1.85) {
+    const botWeapon = getHeroPreset(bot.style, bot.customHero).weapon;
+    const botIsRanged =
+      botWeapon === 'pistol' ||
+      bot.specialWeaponId === 'dragon_flamethrower' ||
+      bot.specialWeaponId === 'frost_minigun';
+    const effectiveRange = botIsRanged ? 11.2 : targetRadius + 2.15;
+
+    if (d > effectiveRange) {
       out.moveX = dx / Math.max(0.1, d);
       out.moveZ = dz / Math.max(0.1, d);
-      out.aimAngle = Math.atan2(dx, dz);
+      out.aimAngle = Math.atan2(dx, dz) + aimJitter;
       if (
         isCombatTarget &&
         d > 6.5 &&
         d < 16.5 &&
         bot.hookCooldown <= 0 &&
         bot.stamina >= 25 &&
-        this.rand() < 0.025 * skillMul
+        this.rand() < 0.028 * skillMul
       ) {
         out.hook = true;
-      } else if (d > 14 && bot.dashCooldown <= 0 && bot.stamina > 45 && this.rand() < 0.032 * skillMul) {
+      } else if (
+        d > 14 &&
+        bot.dashCooldown <= 0 &&
+        bot.stamina > 45 &&
+        this.rand() < 0.036 * skillMul
+      ) {
         out.dash = true;
       }
     } else {
-      out.aimAngle = Math.atan2(dx, dz);
-      if (isCombatTarget && bot.smashCooldown <= 0 && bot.stamina >= 35 && this.rand() < 0.1 * skillMul) {
+      out.aimAngle = Math.atan2(dx, dz) + aimJitter;
+      // Ranged bots gently kite/strafe if too close
+      if (botIsRanged && d < 5.5 && isCombatTarget) {
+        out.moveX = -(dx / Math.max(0.1, d)) * 0.5;
+        out.moveZ = -(dz / Math.max(0.1, d)) * 0.5;
+      }
+      if (
+        isCombatTarget &&
+        bot.mysticCooldown <= 0 &&
+        this.rand() < 0.024 * skillMul
+      ) {
+        out.mystic = true;
+      } else if (
+        isCombatTarget &&
+        bot.smashCooldown <= 0 &&
+        bot.stamina >= 35 &&
+        this.rand() < 0.11 * skillMul
+      ) {
         out.smash = true;
-      } else if (bot.swingCooldown <= 0 && this.rand() < 0.36 * skillMul) {
+      } else if (bot.swingCooldown <= 0 && this.rand() < 0.48 * skillMul) {
         out.swing = true;
       }
     }
@@ -2353,6 +3230,7 @@ export class GameSimulation {
       animals: this.animals.map((a) => ({ ...a })),
       traps: this.traps.map((t) => ({ ...t })),
       projectiles: this.projectiles.map((p) => ({ ...p })),
+      turret: this.turret ? { ...this.turret } : null,
       events,
     };
   }

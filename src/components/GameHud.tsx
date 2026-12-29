@@ -1,11 +1,13 @@
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Anchor,
   Coins,
+  Crosshair,
   Disc3,
   Flame,
   Heart,
   LifeBuoy,
+  Maximize2,
   Music,
   Pause,
   Smile,
@@ -16,9 +18,10 @@ import {
   Wind,
   Zap,
 } from 'lucide-react';
-import { FloatingCallout, HudUpdatePayload } from '../game/IceArenaEngine.ts';
+import { HudUpdatePayload, TrackedSpeechCloud } from '../game/IceArenaEngine.ts';
 import {
   ARENA_RADIUS,
+  GameSettings,
   HeroStyle,
   ROCK_TRACK_NAMES,
   SUDO_PER_LEVEL,
@@ -27,11 +30,16 @@ import {
   VoiceEmote,
   formatPersianNumber,
   getHeroPreset,
+  getHookUpgradePreset,
+  getMysticPowerPreset,
+  getSpecialWeaponPreset,
 } from '../shared/types.ts';
 
 interface GameHudProps {
   hud: HudUpdatePayload;
-  callouts: FloatingCallout[];
+  speechClouds: TrackedSpeechCloud[];
+  cloudElsRef: React.MutableRefObject<Map<number, HTMLDivElement>>;
+  settings: GameSettings;
   musicMuted: boolean;
   sfxMuted: boolean;
   rockTrackIndex: number;
@@ -41,7 +49,7 @@ interface GameHudProps {
   onPause: () => void;
   onTouchMove: (x: number, z: number) => void;
   onAimStick: (x: number, z: number, active: boolean, tapSwing?: boolean) => void;
-  onAction: (action: 'swing' | 'smash' | 'dash' | 'hook' | 'rally') => void;
+  onAction: (action: 'swing' | 'smash' | 'dash' | 'hook' | 'mystic' | 'rally') => void;
   onEmote: (emote: VoiceEmote) => void;
 }
 
@@ -52,19 +60,22 @@ function formatTimer(sec: number): string {
   return `${formatPersianNumber(m)}:${rem < 10 ? '۰' : ''}${formatPersianNumber(rem)}`;
 }
 
-function getSpecialShortLabel(style: HeroStyle): string {
-  if (style === 'viking') return 'آجر';
-  if (style === 'crown') return 'عقاب';
-  if (style === 'beanie') return 'تندباد';
-  if (style === 'commander') return 'چاقو';
-  if (style === 'butcher') return 'ساطور';
-  if (style === 'zoleikha') return 'قیچی';
+function getSpecialShortLabel(style: HeroStyle, customSpecial?: Exclude<HeroStyle, 'custom'>): string {
+  const eff = style === 'custom' ? customSpecial ?? 'viking' : style;
+  if (eff === 'viking') return 'آجر';
+  if (eff === 'crown') return 'عقاب';
+  if (eff === 'beanie') return 'تندباد';
+  if (eff === 'commander') return 'چاقو';
+  if (eff === 'butcher') return 'ساطور';
+  if (eff === 'zoleikha') return 'قیچی';
   return 'کبوتر';
 }
 
 export function GameHud({
   hud,
-  callouts,
+  speechClouds,
+  cloudElsRef,
+  settings,
   musicMuted,
   sfxMuted,
   rockTrackIndex,
@@ -77,9 +88,32 @@ export function GameHud({
   onAction,
   onEmote,
 }: GameHudProps) {
-  const { snapshot, localPlayerId, heartPulse, toast, levelUpBanner } = hud;
+  const { snapshot, localPlayerId, heartPulse, indicators } = hud;
   const me = snapshot.fighters.find((f) => f.id === localPlayerId);
-  const myPreset = me ? getHeroPreset(me.style) : null;
+  const myPreset = me ? getHeroPreset(me.style, me.customHero) : null;
+  const mySpecialWeapon = me ? getSpecialWeaponPreset(me.specialWeaponId) : null;
+  const myHookPreset = me ? getHookUpgradePreset(me.hookUpgrade) : null;
+  const myMysticPreset = me ? getMysticPowerPreset(me.mysticPower ?? myPreset?.mysticPower) : null;
+  const mountedTurret =
+    me?.mountedTurretId && snapshot.turret?.active && snapshot.turret.mountedById === me.id
+      ? snapshot.turret
+      : null;
+
+  const handleToggleLandscapeFullscreen = () => {
+    try {
+      const docEl = document.documentElement;
+      if (!document.fullscreenElement) {
+        void docEl.requestFullscreen?.().then(() => {
+          const orient = screen.orientation as unknown as { lock?: (o: string) => Promise<void> };
+          orient?.lock?.('landscape').catch(() => {});
+        }).catch(() => {});
+      } else {
+        void document.exitFullscreen?.().catch(() => {});
+      }
+    } catch {
+      // Orientation lock is optional on desktop/iOS
+    }
+  };
 
   const hpRatio = me ? Math.max(0, Math.min(1, me.hp / Math.max(1, me.maxHp))) : 1;
   const staRatio = me ? Math.max(0, Math.min(1, me.stamina / Math.max(1, me.maxStamina))) : 1;
@@ -87,16 +121,45 @@ export function GameHud({
   const sudoProgress = (sudoTowardNext / SUDO_PER_LEVEL) * 100;
   const isLowHp = me ? me.alive && hpRatio < 0.36 : false;
 
-  // Left Movement Joystick state
+  // Left Movement Joystick state + 3-second auto-hide inactivity timer
   const moveOrigin = useRef<{ x: number; y: number; pointerId: number } | null>(null);
   const [moveKnob, setMoveKnob] = useState({ x: 0, y: 0, active: false });
+  const [moveHidden, setMoveHidden] = useState(false);
+  const moveIdleTimer = useRef<number | null>(null);
 
-  // Right Directional Attack Joystick state
+  // Right Directional Attack Joystick state + 3-second auto-hide inactivity timer
   const aimOrigin = useRef<{ x: number; y: number; pointerId: number } | null>(null);
   const [aimKnob, setAimKnob] = useState({ x: 0, y: 0, active: false, angleDeg: 0 });
+  const [aimHidden, setAimHidden] = useState(false);
+  const aimIdleTimer = useRef<number | null>(null);
+
+  const scheduleMoveHide = useCallback(() => {
+    if (moveIdleTimer.current !== null) window.clearTimeout(moveIdleTimer.current);
+    moveIdleTimer.current = window.setTimeout(() => {
+      if (!moveOrigin.current) setMoveHidden(true);
+    }, 3000);
+  }, []);
+
+  const scheduleAimHide = useCallback(() => {
+    if (aimIdleTimer.current !== null) window.clearTimeout(aimIdleTimer.current);
+    aimIdleTimer.current = window.setTimeout(() => {
+      if (!aimOrigin.current) setAimHidden(true);
+    }, 3000);
+  }, []);
+
+  useEffect(() => {
+    scheduleMoveHide();
+    scheduleAimHide();
+    return () => {
+      if (moveIdleTimer.current !== null) window.clearTimeout(moveIdleTimer.current);
+      if (aimIdleTimer.current !== null) window.clearTimeout(aimIdleTimer.current);
+    };
+  }, [scheduleMoveHide, scheduleAimHide]);
 
   const handleMoveStart = (e: React.PointerEvent<HTMLDivElement>) => {
     e.stopPropagation();
+    if (moveIdleTimer.current !== null) window.clearTimeout(moveIdleTimer.current);
+    setMoveHidden(false);
     e.currentTarget.setPointerCapture(e.pointerId);
     const rect = e.currentTarget.getBoundingClientRect();
     moveOrigin.current = {
@@ -131,10 +194,13 @@ export function GameHud({
     moveOrigin.current = null;
     setMoveKnob({ x: 0, y: 0, active: false });
     onTouchMove(0, 0);
+    scheduleMoveHide();
   };
 
   const handleAimStart = (e: React.PointerEvent<HTMLDivElement>) => {
     e.stopPropagation();
+    if (aimIdleTimer.current !== null) window.clearTimeout(aimIdleTimer.current);
+    setAimHidden(false);
     e.currentTarget.setPointerCapture(e.pointerId);
     const rect = e.currentTarget.getBoundingClientRect();
     aimOrigin.current = {
@@ -170,6 +236,7 @@ export function GameHud({
     aimOrigin.current = null;
     setAimKnob({ x: 0, y: 0, active: false, angleDeg: 0 });
     onAimStick(0, 0, false, false);
+    scheduleAimHide();
   };
 
   return (
@@ -227,66 +294,103 @@ export function GameHud({
         />
       )}
 
-      {/* Low-HP Compact Warning */}
-      {isLowHp && (
-        <div
-          className="fixed top-20 left-1/2 -translate-x-1/2 flex items-center gap-1.5 rounded-lg bg-red-950/90 border border-red-400/55 px-3 py-1 text-xs font-bold text-red-100"
-          style={{ opacity: 0.72 + heartPulse * 0.28 }}
-        >
-          <Heart className="w-3.5 h-3.5 text-red-400 fill-red-500" />
-          <span>جان کم است! به کمپ عقب‌نشینی کن</span>
-        </div>
-      )}
+      {/* On-Screen Directional Tags & Arrows for Enemies, Teammates & Random Turret */}
+      {settings.showIndicators &&
+        !snapshot.winner &&
+        indicators.map((ind) => {
+          const deg = (ind.angleRad * 180) / Math.PI;
+          const isEnemy = ind.kind === 'enemy';
+          const isTurret = ind.kind === 'turret';
+          const badgeClass = isEnemy
+            ? 'bg-rose-950/90 border-rose-400/80 text-rose-100'
+            : isTurret
+              ? 'bg-amber-950/92 border-amber-300/90 text-amber-200'
+              : 'bg-teal-950/90 border-teal-300/80 text-teal-100';
+          const arrowColor = isEnemy ? '#fb7185' : isTurret ? '#fbbf24' : '#2dd4bf';
+          return (
+            <div
+              key={ind.id}
+              style={{
+                left: `${ind.xPct}%`,
+                top: `${ind.yPct}%`,
+                transform: 'translate(-50%, -50%)',
+              }}
+              className="pointer-events-none fixed z-20 flex flex-col items-center gap-0.5"
+            >
+              <div
+                className={`flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[10px] font-black shadow-[0_3px_10px_rgba(0,0,0,0.7)] whitespace-nowrap tabular-nums-fa ${badgeClass}`}
+              >
+                {isTurret && <Crosshair className="h-3 w-3 text-amber-300 shrink-0" />}
+                <span className="max-w-[74px] truncate">{ind.label}</span>
+                <span className="opacity-80">{formatPersianNumber(ind.distance)}م</span>
+              </div>
+              {/* Crisp Directional Pointer Triangle */}
+              <div
+                style={{ transform: `rotate(${deg}deg)` }}
+                className="flex items-center justify-center h-3.5 w-3.5"
+              >
+                <div
+                  style={{
+                    width: 0,
+                    height: 0,
+                    borderTop: '5px solid transparent',
+                    borderBottom: '5px solid transparent',
+                    borderLeft: `9px solid ${arrowColor}`,
+                  }}
+                />
+              </div>
+            </div>
+          );
+        })}
 
-      {/* Floating Comic Hit Words, Character Catchphrases & Sudo Splits (Crisp Text-Only) */}
-      {callouts.map((c) => (
+      {/* Head-Tracked Non-Overlapping Pixel-Art Speech Clouds (ONLY in-game notification style!) */}
+      {speechClouds.map((c) => (
         <div
           key={c.id}
-          className={`animate-float-comic fixed whitespace-nowrap font-black ${
-            c.big
-              ? 'rounded-xl bg-slate-950/82 border border-white/20 px-3 py-1 text-base sm:text-xl shadow-[0_4px_16px_rgba(0,0,0,0.75)]'
-              : 'text-sm sm:text-base drop-shadow-[0_2px_5px_rgba(0,0,0,0.95)]'
-          }`}
+          ref={(el) => {
+            if (el) cloudElsRef.current.set(c.id, el);
+            else cloudElsRef.current.delete(c.id);
+          }}
+          className="speech-cloud-tracked z-30 flex flex-col items-center"
           style={{
-            left: c.x,
-            top: c.y,
-            color: c.color,
-            textShadow: '0 2px 6px rgba(0,0,0,0.95), 0 0 2px rgba(0,0,0,0.95)',
+            transform: `translate3d(${c.sx}px, ${c.sy}px, 0) translate(-50%, -100%) scale(${c.scale})`,
+            opacity: c.visible ? c.opacity : 0,
           }}
         >
-          {c.text}
+          {/* Fluffy Pixel-Art Cloud Top Puffs */}
+          <div className="flex items-end justify-center gap-1 -mb-[2px]">
+            <span className="block h-[5px] w-3 bg-[#f8fbff] border-t-2 border-x-2 border-slate-900" />
+            <span className="block h-[8px] w-5 bg-[#f8fbff] border-t-2 border-x-2 border-slate-900" />
+            <span className="block h-[5px] w-3 bg-[#f8fbff] border-t-2 border-x-2 border-slate-900" />
+          </div>
+
+          {/* Crisp Stepped Pixel Cloud Body with Pixel Font */}
+          <div
+            className="relative flex items-center gap-1.5 bg-[#f8fbff] px-2.5 py-1 text-slate-950 whitespace-nowrap"
+            style={{
+              boxShadow:
+                '0 -2px 0 0 #0f172a, 0 2px 0 0 #0f172a, -2px 0 0 0 #0f172a, 2px 0 0 0 #0f172a, -4px 2px 0 0 #f8fbff, 4px 2px 0 0 #f8fbff, -6px 2px 0 0 #0f172a, 6px 2px 0 0 #0f172a, 0 5px 0 0 rgba(15,23,42,0.38)',
+            }}
+          >
+            <span
+              className="inline-block h-2 w-2 shrink-0 border border-slate-900"
+              style={{ backgroundColor: c.color }}
+            />
+            <span className="font-pixel-fa text-[17px] sm:text-[19px] font-bold leading-none text-slate-950">
+              {c.text}
+            </span>
+          </div>
+
+          {/* Pixel Cloud Tail Stepping Down to Speaker's Head */}
+          <div className="flex flex-col items-center mt-[2px]">
+            <span className="block h-[5px] w-[10px] bg-[#f8fbff] border-x-2 border-b-2 border-slate-900" />
+            <span className="block h-[4px] w-[5px] mt-[2px] bg-[#f8fbff] border-2 border-slate-900" />
+          </div>
         </div>
       ))}
 
-      {/* Level-Up Celebration Banner */}
-      {levelUpBanner && (
-        <div
-          key={levelUpBanner.id}
-          className="animate-level-pop fixed top-24 left-1/2 z-30 flex flex-col items-center rounded-xl bg-amber-950/95 border border-amber-400/70 px-5 py-2.5 shadow-2xl"
-        >
-          <div className="flex items-center gap-2 text-amber-300 font-black text-base">
-            <Sparkles className="w-4 h-4" />
-            <span>ارتقای سطح {formatPersianNumber(levelUpBanner.level)}!</span>
-          </div>
-          <div className="mt-0.5 flex items-center gap-2.5 text-[11px] font-bold text-amber-100 tabular-nums-fa">
-            <span>+۱۰ جان</span>
-            <span>·</span>
-            <span>+۱۰ استامینا</span>
-            <span>·</span>
-            <span>+۱۰ قدرت</span>
-          </div>
-        </div>
-      )}
-
-      {/* Event Toast */}
-      {toast && !levelUpBanner && (
-        <div className="fixed top-20 left-1/2 -translate-x-1/2 rounded-lg bg-slate-950/82 border border-sky-300/20 px-3.5 py-1 text-xs font-semibold text-sky-100 whitespace-nowrap">
-          {toast}
-        </div>
-      )}
-
       {/* TOP EDGE: Minimal Icon-Based Vitals (Right), Compact Scoreboard (Center), Mini-Radar (Left) */}
-      <div className="flex items-start justify-between gap-2 p-2.5 sm:p-3.5">
+      <div className="hud-top-bar flex items-start justify-between gap-2 p-2.5 sm:p-3.5">
         {/* Top-Right in RTL: Minimal Icon-Based Player Vitals + Tiny Menu/Audio Icons */}
         <div className="flex flex-col gap-1.5 items-start">
           <div className="pointer-events-auto flex items-center gap-1">
@@ -331,6 +435,15 @@ export function GameHud({
             >
               {sfxMuted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
             </button>
+            <button
+              type="button"
+              onClick={handleToggleLandscapeFullscreen}
+              aria-label="تمام‌صفحه و حالت افقی"
+              title="حالت تمام‌صفحه / افقی"
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-950/65 border border-sky-200/20 text-sky-200 hover:bg-sky-900/80 transition cursor-pointer"
+            >
+              <Maximize2 className="h-3.5 w-3.5" />
+            </button>
           </div>
 
           {me && myPreset && (
@@ -346,8 +459,13 @@ export function GameHud({
                   src={myPreset.portraitUrl}
                   alt={myPreset.titleFa}
                   referrerPolicy="no-referrer"
-                  className="h-full w-full object-cover object-top"
+                  className={`h-full w-full object-cover object-top ${!me.alive ? 'opacity-45 grayscale' : ''}`}
                 />
+                {!me.alive && !snapshot.winner && (
+                  <span className="absolute inset-0 flex items-center justify-center bg-slate-950/65 text-base font-black text-rose-300">
+                    {formatPersianNumber(Math.ceil(me.respawnTimer))}
+                  </span>
+                )}
                 <span className="absolute inset-x-0 bottom-0 bg-slate-950/80 text-[8px] font-black text-amber-200 leading-tight py-0.5 truncate px-0.5">
                   {myPreset.titleFa.split(' ')[0]}
                 </span>
@@ -439,35 +557,36 @@ export function GameHud({
           </div>
         </div>
 
-        {/* Top-Left in RTL: Upgraded Biome-Styled Circular Mini-Radar */}
-        <div className="hidden sm:block">
-          {(() => {
-            const bgFill =
-              snapshot.realm === 'volcano'
-                ? 'rgba(42, 17, 15, 0.88)'
-                : snapshot.realm === 'crystal_forest'
-                  ? 'rgba(20, 48, 28, 0.88)'
-                  : snapshot.realm === 'citadel'
-                    ? 'rgba(30, 41, 59, 0.88)'
-                    : 'rgba(10, 32, 54, 0.86)';
-            const rimStroke =
-              snapshot.realm === 'volcano'
-                ? 'rgba(249, 115, 22, 0.55)'
-                : snapshot.realm === 'crystal_forest'
-                  ? 'rgba(74, 222, 128, 0.5)'
-                  : snapshot.realm === 'citadel'
-                    ? 'rgba(251, 191, 36, 0.5)'
-                    : 'rgba(125, 211, 252, 0.45)';
-            const laneStroke =
-              snapshot.realm === 'volcano'
-                ? 'rgba(251, 146, 60, 0.25)'
-                : snapshot.realm === 'crystal_forest'
-                  ? 'rgba(180, 140, 80, 0.35)'
-                  : 'rgba(186, 230, 253, 0.22)';
-            return (
-              <div className="relative h-[104px] w-[104px] rounded-full bg-slate-950/78 border border-sky-200/25 p-1 shadow-[0_4px_16px_rgba(0,0,0,0.5)]">
-                <svg viewBox="-50 -50 100 100" className="h-full w-full">
-                  <circle cx="0" cy="0" r="46" fill={bgFill} stroke={rimStroke} strokeWidth="2" />
+        {/* Top-Left in RTL: Always-Visible Biome-Styled Circular Mini-Radar (Mobile + Desktop!) */}
+        {settings.showMinimap && (
+          <div className="shrink-0">
+            {(() => {
+              const bgFill =
+                snapshot.realm === 'volcano'
+                  ? 'rgba(42, 17, 15, 0.88)'
+                  : snapshot.realm === 'crystal_forest'
+                    ? 'rgba(20, 48, 28, 0.88)'
+                    : snapshot.realm === 'citadel'
+                      ? 'rgba(30, 41, 59, 0.88)'
+                      : 'rgba(10, 32, 54, 0.86)';
+              const rimStroke =
+                snapshot.realm === 'volcano'
+                  ? 'rgba(249, 115, 22, 0.55)'
+                  : snapshot.realm === 'crystal_forest'
+                    ? 'rgba(74, 222, 128, 0.5)'
+                    : snapshot.realm === 'citadel'
+                      ? 'rgba(251, 191, 36, 0.5)'
+                      : 'rgba(125, 211, 252, 0.45)';
+              const laneStroke =
+                snapshot.realm === 'volcano'
+                  ? 'rgba(251, 146, 60, 0.25)'
+                  : snapshot.realm === 'crystal_forest'
+                    ? 'rgba(180, 140, 80, 0.35)'
+                    : 'rgba(186, 230, 253, 0.22)';
+              return (
+                <div className="hud-minimap-box relative h-[78px] w-[78px] sm:h-[104px] sm:w-[104px] rounded-full bg-slate-950/82 border border-sky-200/30 p-1 shadow-[0_4px_16px_rgba(0,0,0,0.55)]">
+                  <svg viewBox="-50 -50 100 100" className="h-full w-full">
+                    <circle cx="0" cy="0" r="46" fill={bgFill} stroke={rimStroke} strokeWidth="2" />
                   {/* Causeway cross lanes */}
                   <line x1="-38" y1="0" x2="38" y2="0" stroke={laneStroke} strokeWidth="3.5" />
                   <line x1="0" y1="-38" x2="0" y2="38" stroke={laneStroke} strokeWidth="2.5" />
@@ -553,6 +672,22 @@ export function GameHud({
                         fill={n.kind === 'demon' ? '#ef4444' : '#fb923c'}
                       />
                     ))}
+                  {/* Active Stationary Random Machine Gun Turret Marker */}
+                  {snapshot.turret && snapshot.turret.active && (
+                    <g
+                      transform={`translate(${(snapshot.turret.x / ARENA_RADIUS) * 43} ${(snapshot.turret.z / ARENA_RADIUS) * 43})`}
+                    >
+                      <circle
+                        cx="0"
+                        cy="0"
+                        r="4.5"
+                        fill="rgba(251, 191, 36, 0.35)"
+                        stroke="#fbbf24"
+                        strokeWidth="1.4"
+                      />
+                      <circle cx="0" cy="0" r="1.8" fill="#fef08a" />
+                    </g>
+                  )}
                   {/* Fighters + Local Player Directional Arrow */}
                   {snapshot.fighters
                     .filter((f) => f.alive)
@@ -578,33 +713,26 @@ export function GameHud({
                           key={f.id}
                           cx={mx}
                           cy={mz}
-                          r={3.0}
+                          r={3.2}
                           fill={f.team === 'blue' ? '#2dd4bf' : '#fb7185'}
-                          stroke="rgba(15,23,42,0.85)"
+                          stroke="#ffffff"
                           strokeWidth="0.9"
                         />
                       );
                     })}
-                </svg>
-              </div>
-            );
-          })()}
-        </div>
+                  </svg>
+                </div>
+              );
+            })()}
+          </div>
+        )}
       </div>
 
-      {/* Respawn Countdown Banner when knocked out */}
-      {me && !me.alive && !snapshot.winner && (
-        <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-xl bg-slate-950/85 border border-rose-400/35 px-6 py-4 text-center">
-          <div className="text-lg font-black text-rose-300">ناک‌اوت شدی!</div>
-          <div className="mt-1 text-sm text-sky-100 tabular-nums-fa">
-            بازگشت به میدان تا {formatPersianNumber(Math.ceil(me.respawnTimer))} ثانیه دیگر...
-          </div>
-        </div>
-      )}
+      {/* Zero center/dark knockout notification boxes — respawn timer shows subtly on player portrait */}
 
-      {/* BOTTOM-LEFT (FAR EDGE): Quick Emotes + Hook directly ABOVE Left Movement Joystick */}
+      {/* BOTTOM-LEFT (FAR EDGE): Quick Emotes + Upgraded Hook directly ABOVE Left Movement Joystick */}
       {me && !snapshot.winner && (
-        <div className="pointer-events-auto fixed bottom-4 left-2 sm:left-4 flex flex-col items-center gap-2">
+        <div className="hud-bottom-dock pointer-events-auto fixed bottom-4 left-2 sm:left-4 flex flex-col items-center gap-2">
           {/* Quick Expressive Text Emote Icons */}
           <div className="flex items-center gap-1.5">
             <button
@@ -643,9 +771,17 @@ export function GameHud({
               e.stopPropagation();
               onAction('hook');
             }}
-            title="قلاب کشیدن حریف در حال فرار (Q)"
+            title={`${myHookPreset ? myHookPreset.titleFa : 'قلاب کشیدن حریف'} (Q)`}
             aria-label="قلاب"
-            className={`flex h-12 w-12 sm:h-14 sm:w-14 flex-col items-center justify-center rounded-full border-2 transition active:scale-90 cursor-pointer tabular-nums-fa ${
+            style={
+              me.hookCooldown <= 0 && myHookPreset
+                ? {
+                    borderColor: myHookPreset.badgeColor,
+                    boxShadow: `0 4px 16px ${myHookPreset.badgeColor}66`,
+                  }
+                : undefined
+            }
+            className={`hud-skill-btn flex h-12 w-12 sm:h-14 sm:w-14 flex-col items-center justify-center rounded-full border-2 transition active:scale-90 cursor-pointer tabular-nums-fa ${
               me.hookCooldown > 0
                 ? 'bg-slate-950/75 border-white/15 text-slate-400'
                 : 'bg-gradient-to-br from-emerald-500 to-teal-700 border-emerald-200/80 text-white shadow-[0_4px_16px_rgba(16,185,129,0.45)] hover:from-emerald-400'
@@ -658,19 +794,25 @@ export function GameHud({
             ) : (
               <>
                 <Anchor className="h-4 w-4 sm:h-5 sm:w-5" />
-                <span className="text-[9px] sm:text-[10px] font-black leading-none mt-0.5">قلاب</span>
+                <span className="text-[9px] sm:text-[10px] font-black leading-none mt-0.5">
+                  {myHookPreset ? myHookPreset.shortNameFa : 'قلاب'}
+                </span>
               </>
             )}
           </button>
 
-          {/* Left Movement Joystick */}
+          {/* Left Movement Joystick (Auto-hides slowly after 3s without touch; touch area remains live!) */}
           <div
             onPointerDown={handleMoveStart}
             onPointerMove={handleMoveMove}
             onPointerUp={handleMoveEnd}
             onPointerCancel={handleMoveEnd}
             style={{ touchAction: 'none' }}
-            className="relative flex h-24 w-24 sm:h-28 sm:w-28 items-center justify-center rounded-full border-2 border-sky-300/45 bg-slate-950/48 shadow-[0_6px_22px_rgba(0,0,0,0.45)] cursor-grab active:cursor-grabbing"
+            className={`hud-joystick-outer relative flex h-24 w-24 sm:h-28 sm:w-28 items-center justify-center rounded-full border-2 border-sky-300/45 bg-slate-950/48 shadow-[0_6px_22px_rgba(0,0,0,0.45)] cursor-grab active:cursor-grabbing ${
+              moveHidden
+                ? 'opacity-0 scale-90 transition-all duration-1000 ease-out'
+                : 'opacity-100 scale-100 transition-all duration-200 ease-out'
+            }`}
           >
             <span className="pointer-events-none absolute top-2 h-1.5 w-1.5 rounded-full bg-sky-200/40" />
             <span className="pointer-events-none absolute bottom-2 h-1.5 w-1.5 rounded-full bg-sky-200/40" />
@@ -678,7 +820,7 @@ export function GameHud({
             <span className="pointer-events-none absolute right-2 h-1.5 w-1.5 rounded-full bg-sky-200/40" />
 
             <div
-              className={`pointer-events-none flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-full border-2 transition-colors ${
+              className={`hud-joystick-knob pointer-events-none flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-full border-2 transition-colors ${
                 moveKnob.active
                   ? 'bg-sky-400/90 border-white shadow-[0_0_16px_rgba(56,189,248,0.75)]'
                   : 'bg-sky-300/70 border-white/70'
@@ -693,9 +835,10 @@ export function GameHud({
         </div>
       )}
 
-      {/* BOTTOM-CENTER: Clean Hero Magic Special (ضربه جادویی) keeping maximum width between joysticks */}
+      {/* BOTTOM-CENTER: Hero Magic Special (E) + Hero Mystical Power (R) side by side */}
       {me && !snapshot.winner && (
-        <div className="pointer-events-auto fixed bottom-4 left-1/2 -translate-x-1/2 flex items-center">
+        <div className="hud-bottom-dock pointer-events-auto fixed bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-2.5">
+          {/* Hero Magic Special (ضربه جادویی - E) */}
           <button
             type="button"
             onPointerDown={(e) => {
@@ -704,7 +847,7 @@ export function GameHud({
             }}
             title={`${myPreset?.specialNameFa ?? 'ضربه جادویی'} (E یا کلیک راست)`}
             aria-label={myPreset?.specialNameFa ?? 'ضربه جادویی'}
-            className={`flex h-13 w-13 sm:h-15 sm:w-15 flex-col items-center justify-center rounded-full border-2 transition active:scale-90 cursor-pointer tabular-nums-fa ${
+            className={`hud-skill-btn flex h-13 w-13 sm:h-15 sm:w-15 flex-col items-center justify-center rounded-full border-2 transition active:scale-90 cursor-pointer tabular-nums-fa ${
               me.smashCooldown > 0
                 ? 'bg-slate-950/75 border-white/15 text-slate-400'
                 : 'bg-gradient-to-br from-amber-500 to-orange-600 border-amber-200/85 text-white hover:from-amber-400 shadow-[0_4px_18px_rgba(245,158,11,0.45)]'
@@ -718,17 +861,62 @@ export function GameHud({
               <>
                 <Flame className="h-4 w-4 sm:h-5 sm:w-5" />
                 <span className="text-[9px] sm:text-[10px] font-black leading-none mt-0.5">
-                  {getSpecialShortLabel(me.style)}
+                  {getSpecialShortLabel(me.style, me.customHero?.specialStyle)}
                 </span>
               </>
             )}
           </button>
+
+          {/* Hero Mystical Arcane Power (قدرت اسرارآمیز - R) */}
+          {myMysticPreset && (
+            <button
+              type="button"
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                onAction('mystic');
+              }}
+              title={`${myMysticPreset.titleFa}: ${myMysticPreset.descFa} (کلید R)`}
+              aria-label={myMysticPreset.titleFa}
+              style={
+                (me.mysticCooldown ?? 0) <= 0
+                  ? {
+                      borderColor: myMysticPreset.badgeColor,
+                      boxShadow: `0 4px 20px ${myMysticPreset.badgeColor}77`,
+                    }
+                  : undefined
+              }
+              className={`hud-skill-btn flex h-13 w-13 sm:h-15 sm:w-15 flex-col items-center justify-center rounded-full border-2 transition active:scale-90 cursor-pointer tabular-nums-fa ${
+                (me.mysticActiveTimer ?? 0) > 0
+                  ? 'bg-gradient-to-br from-fuchsia-500 to-amber-400 border-white text-slate-950 animate-pulse'
+                  : (me.mysticCooldown ?? 0) > 0
+                    ? 'bg-slate-950/75 border-white/15 text-slate-400'
+                    : 'bg-gradient-to-br from-indigo-600 via-purple-600 to-fuchsia-600 text-white hover:brightness-110'
+              }`}
+            >
+              {(me.mysticActiveTimer ?? 0) > 0 ? (
+                <span className="text-xs font-black">
+                  {formatPersianNumber(Math.ceil(me.mysticActiveTimer))}ث
+                </span>
+              ) : (me.mysticCooldown ?? 0) > 0 ? (
+                <span className="text-sm font-black">
+                  {formatPersianNumber(Math.ceil(me.mysticCooldown))}
+                </span>
+              ) : (
+                <>
+                  <Sparkles className="h-4 w-4 sm:h-5 sm:w-5" />
+                  <span className="text-[8.5px] sm:text-[9.5px] font-black leading-none mt-0.5 max-w-[46px] truncate">
+                    {myMysticPreset.shortNameFa}
+                  </span>
+                </>
+              )}
+            </button>
+          )}
         </div>
       )}
 
-      {/* BOTTOM-RIGHT (FAR EDGE): Dash directly ABOVE Right Directional Attack Joystick */}
+      {/* BOTTOM-RIGHT (FAR EDGE): Dash directly ABOVE Right Directional Attack Joystick (Auto-Attack Active!) */}
       {me && !snapshot.winner && (
-        <div className="pointer-events-auto fixed bottom-4 right-2 sm:right-4 flex flex-col items-center gap-2">
+        <div className="hud-bottom-dock pointer-events-auto fixed bottom-4 right-2 sm:right-4 flex flex-col items-center gap-2">
           {/* Dash (دَش) — Positioned directly ABOVE Right Attack Joystick */}
           <button
             type="button"
@@ -736,15 +924,24 @@ export function GameHud({
               e.stopPropagation();
               onAction('dash');
             }}
-            title="دَش سریع (Shift)"
+            title={mountedTurret ? 'خروج سریع از پشت تیربار (Shift)' : 'دَش سریع (Shift)'}
             aria-label="دش"
-            className={`flex h-12 w-12 sm:h-14 sm:w-14 flex-col items-center justify-center rounded-full border-2 transition active:scale-90 cursor-pointer tabular-nums-fa ${
-              me.dashCooldown > 0
-                ? 'bg-slate-950/75 border-white/15 text-slate-400'
-                : 'bg-cyan-950/90 border-cyan-300/70 text-cyan-200 hover:bg-cyan-800/90 shadow-[0_4px_16px_rgba(34,211,238,0.35)]'
+            className={`hud-skill-btn flex h-12 w-12 sm:h-14 sm:w-14 flex-col items-center justify-center rounded-full border-2 transition active:scale-90 cursor-pointer tabular-nums-fa ${
+              mountedTurret
+                ? 'bg-amber-500 border-white text-slate-950 shadow-[0_4px_18px_rgba(251,191,36,0.55)]'
+                : me.dashCooldown > 0
+                  ? 'bg-slate-950/75 border-white/15 text-slate-400'
+                  : 'bg-cyan-950/90 border-cyan-300/70 text-cyan-200 hover:bg-cyan-800/90 shadow-[0_4px_16px_rgba(34,211,238,0.35)]'
             }`}
           >
-            {me.dashCooldown > 0 ? (
+            {mountedTurret ? (
+              <>
+                <Wind className="h-4 w-4 sm:h-5 sm:w-5" />
+                <span className="text-[9px] sm:text-[10px] font-black leading-none mt-0.5">
+                  خروج {formatPersianNumber(Math.ceil(mountedTurret.remainingTime))}ث
+                </span>
+              </>
+            ) : me.dashCooldown > 0 ? (
               <span className="text-sm font-black">
                 {formatPersianNumber(Math.ceil(me.dashCooldown))}
               </span>
@@ -756,16 +953,23 @@ export function GameHud({
             )}
           </button>
 
-          {/* Right Directional Attack Joystick */}
+          {/* Right Directional Attack Joystick (Auto-hides slowly after 3s without touch; auto-attacks in range!) */}
           <div
             onPointerDown={handleAimStart}
             onPointerMove={handleAimMove}
             onPointerUp={handleAimEnd}
             onPointerCancel={handleAimEnd}
             style={{ touchAction: 'none' }}
-            title={`بکش برای جهت‌گیری و حمله با ${myPreset?.weaponNameFa ?? 'اسلحه'} (یا کلیک/Space)`}
-            className="relative flex h-24 w-24 sm:h-28 sm:w-28 items-center justify-center rounded-full border-2 border-rose-300/60 bg-slate-950/52 shadow-[0_6px_24px_rgba(244,63,94,0.3)] cursor-crosshair"
+            title={`حمله خودکار در برد مؤثر فعال است · برای هدف‌گیری دستی بکش`}
+            className={`hud-joystick-outer relative flex h-24 w-24 sm:h-28 sm:w-28 items-center justify-center rounded-full border-2 border-rose-300/60 bg-slate-950/52 shadow-[0_6px_24px_rgba(244,63,94,0.3)] cursor-crosshair ${
+              aimHidden
+                ? 'opacity-0 scale-90 transition-all duration-1000 ease-out'
+                : 'opacity-100 scale-100 transition-all duration-200 ease-out'
+            }`}
           >
+            <span className="pointer-events-none absolute -top-2.5 rounded-full bg-emerald-500/90 px-1.5 py-0.2 text-[8px] font-black text-slate-950 shadow">
+              خودکار
+            </span>
             {aimKnob.active && (
               <div
                 className="pointer-events-none absolute inset-0 flex items-center justify-end pr-0.5"
@@ -776,7 +980,7 @@ export function GameHud({
             )}
 
             <div
-              className={`pointer-events-none flex h-12 w-12 sm:h-14 sm:w-14 flex-col items-center justify-center rounded-full border-2 transition-colors ${
+              className={`hud-joystick-knob pointer-events-none flex h-12 w-12 sm:h-14 sm:w-14 flex-col items-center justify-center rounded-full border-2 transition-colors ${
                 aimKnob.active
                   ? 'bg-gradient-to-br from-rose-400 to-red-600 border-amber-200 text-white shadow-[0_0_20px_rgba(244,63,94,0.85)]'
                   : 'bg-gradient-to-br from-sky-400 to-rose-500 border-white/80 text-slate-950'
@@ -785,9 +989,13 @@ export function GameHud({
                 transform: `translate(${aimKnob.x}px, ${aimKnob.y}px)`,
               }}
             >
-              <Swords className="h-4 w-4 sm:h-5 sm:w-5 stroke-[2.5]" />
+              {mountedTurret ? (
+                <Crosshair className="h-4 w-4 sm:h-5 sm:w-5 stroke-[2.5]" />
+              ) : (
+                <Swords className="h-4 w-4 sm:h-5 sm:w-5 stroke-[2.5]" />
+              )}
               <span className="text-[9px] sm:text-[10px] font-black leading-none mt-0.5">
-                {myPreset?.weaponNameFa ?? 'ضربه'}
+                {mountedTurret ? 'رگبار' : mySpecialWeapon?.shortNameFa ?? myPreset?.weaponNameFa ?? 'ضربه'}
               </span>
             </div>
           </div>

@@ -24,18 +24,48 @@ export class MultiplayerClient {
   public playerId: string | null = null;
   public connected = false;
 
-  public connect(callbacks: NetworkCallbacks): Promise<string> {
+  private currentUrl: string | null = null;
+
+  public connect(callbacks: NetworkCallbacks, customHostOrUrl?: string): Promise<string> {
     this.callbacks = callbacks;
 
-    if (this.ws && this.ws.readyState === WebSocket.OPEN && this.playerId) {
+    if (
+      !customHostOrUrl &&
+      this.ws &&
+      this.ws.readyState === WebSocket.OPEN &&
+      this.playerId
+    ) {
+      return Promise.resolve(this.playerId);
+    }
+
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    let url = `${protocol}//${window.location.host}/ws`;
+    if (customHostOrUrl && customHostOrUrl.trim()) {
+      const cleaned = customHostOrUrl.trim().replace(/\/+$/, '');
+      if (cleaned.startsWith('ws://') || cleaned.startsWith('wss://')) {
+        url = cleaned.endsWith('/ws') ? cleaned : `${cleaned}/ws`;
+      } else if (cleaned.startsWith('http://') || cleaned.startsWith('https://')) {
+        const wsPref = cleaned.startsWith('https://') ? 'wss://' : 'ws://';
+        const bare = cleaned.replace(/^https?:\/\//, '');
+        url = bare.endsWith('/ws') ? `${wsPref}${bare}` : `${wsPref}${bare}/ws`;
+      } else {
+        url = `ws://${cleaned}/ws`;
+      }
+    }
+
+    if (
+      this.ws &&
+      this.ws.readyState === WebSocket.OPEN &&
+      this.playerId &&
+      this.currentUrl === url
+    ) {
       return Promise.resolve(this.playerId);
     }
 
     this.disconnect();
+    this.currentUrl = url;
 
     return new Promise((resolve, reject) => {
-      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const url = `${protocol}//${window.location.host}/ws`;
       const ws = new WebSocket(url);
       this.ws = ws;
 
@@ -101,8 +131,13 @@ export class MultiplayerClient {
     }
   }
 
-  public createRoom(name: string, style: HeroStyle, realm: RealmId): void {
-    this.send({ type: 'create_room', name, style, realm });
+  public createRoom(
+    name: string,
+    style: HeroStyle,
+    realm: RealmId,
+    teamSize = 2
+  ): void {
+    this.send({ type: 'create_room', name, style, realm, teamSize });
   }
 
   public joinRoom(code: string, name: string, style: HeroStyle): void {
@@ -121,6 +156,10 @@ export class MultiplayerClient {
     this.send({ type: 'change_realm', realm });
   }
 
+  public changeTeamSize(teamSize: number): void {
+    this.send({ type: 'change_team_size', teamSize });
+  }
+
   public startMatch(): void {
     this.send({ type: 'start_match' });
   }
@@ -135,15 +174,20 @@ export class MultiplayerClient {
 
   public disconnect(): void {
     if (this.ws) {
+      const oldWs = this.ws;
+      this.ws = null;
+      oldWs.onmessage = null;
+      oldWs.onerror = null;
+      oldWs.onclose = null;
       try {
-        this.ws.close();
+        oldWs.close();
       } catch {
         // ignore
       }
-      this.ws = null;
     }
     this.connected = false;
     this.playerId = null;
+    this.currentUrl = null;
   }
 }
 

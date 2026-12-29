@@ -1,10 +1,12 @@
 import express from 'express';
 import fs from 'fs';
 import http from 'http';
+import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { WebSocket, WebSocketServer } from 'ws';
 import { GameSimulation } from './src/shared/simulation.ts';
+import { MAX_PLAYERS_PER_TEAM } from './src/shared/types.ts';
 import type {
   ClientMessage,
   HeroStyle,
@@ -28,6 +30,7 @@ interface MultiplayerRoom {
   code: string;
   status: 'lobby' | 'playing';
   realm: RealmId;
+  teamSize: number; // 1..5 players per team
   hostId: string;
   players: Map<string, LobbyPlayer>;
   clients: Map<string, ConnectedClient>;
@@ -62,6 +65,7 @@ function getRoomState(room: MultiplayerRoom): RoomState {
     code: room.code,
     status: room.status,
     realm: room.realm,
+    teamSize: room.teamSize,
     hostId: room.hostId,
     players: Array.from(room.players.values()),
   };
@@ -125,7 +129,7 @@ function startRoomMatch(room: MultiplayerRoom): void {
   }
   room.status = 'playing';
   const sim = new GameSimulation('normal');
-  sim.initMatch(Array.from(room.players.values()), room.realm);
+  sim.initMatch(Array.from(room.players.values()), room.realm, room.teamSize);
   room.simulation = sim;
   room.lastStepTime = Date.now();
 
@@ -174,6 +178,34 @@ async function bootstrap(): Promise<void> {
     res.json({ ok: true, activeRooms: rooms.size });
   });
 
+  app.get('/api/lan-info', (_req, res) => {
+    const port = Number(process.env.PORT) || 3000;
+    const allIps: string[] = [];
+    const nets = os.networkInterfaces();
+    for (const ifaces of Object.values(nets)) {
+      if (!ifaces) continue;
+      for (const addr of ifaces) {
+        if (addr.family === 'IPv4' && !addr.internal) {
+          allIps.push(addr.address);
+        }
+      }
+    }
+    const isLanPrivate = (ip: string) =>
+      ip.startsWith('192.168.') ||
+      ip.startsWith('10.') ||
+      /^172\.(1[6-9]|2\d|3[0-1])\./.test(ip);
+    const preferred = allIps.filter(isLanPrivate);
+    const nonLinkLocal = allIps.filter((ip) => !ip.startsWith('169.254.'));
+    const ips =
+      preferred.length > 0 ? preferred : nonLinkLocal.length > 0 ? nonLinkLocal : allIps;
+    res.json({
+      port,
+      ips,
+      addresses: ips,
+      urls: ips.map((ip) => `http://${ip}:${port}`),
+    });
+  });
+
   const server = http.createServer(app);
   const wss = new WebSocketServer({ server, path: '/ws' });
 
@@ -198,10 +230,15 @@ async function bootstrap(): Promise<void> {
         const code = generateRoomCode();
         const safeName = (msg.name || 'پهلوان یخی').trim().slice(0, 18) || 'پهلوان یخی';
         const style: HeroStyle = msg.style || 'viking';
+        const requestedSize = Math.max(
+          1,
+          Math.min(MAX_PLAYERS_PER_TEAM, Math.round(msg.teamSize ?? 2))
+        );
         const room: MultiplayerRoom = {
           code,
           status: 'lobby',
           realm: msg.realm || 'glacier',
+          teamSize: requestedSize,
           hostId: client.id,
           players: new Map([
             [
@@ -231,8 +268,12 @@ async function bootstrap(): Promise<void> {
           sendMsg(ws, { type: 'error', message: 'مسابقه در این اتاق شروع شده است!' });
           return;
         }
-        if (room.players.size >= 4) {
-          sendMsg(ws, { type: 'error', message: 'ظرفیت اتاق (۴ نفر) تکمیل است!' });
+        const maxRoomCap = room.teamSize * 2;
+        if (room.players.size >= maxRoomCap) {
+          sendMsg(ws, {
+            type: 'error',
+            message: `ظرفیت اتاق (${maxRoomCap} نفر) تکمیل است!`,
+          });
           return;
         }
 
@@ -264,8 +305,11 @@ async function bootstrap(): Promise<void> {
         const targetCount = Array.from(room.players.values()).filter(
           (p) => p.team === msg.team
         ).length;
-        if (targetCount >= 2) {
-          sendMsg(ws, { type: 'error', message: 'این تیم دو نفره تکمیل است!' });
+        if (targetCount >= room.teamSize) {
+          sendMsg(ws, {
+            type: 'error',
+            message: `ظرفیت این تیم (${room.teamSize} نفر) تکمیل است!`,
+          });
           return;
         }
         player.team = msg.team;
@@ -296,6 +340,25 @@ async function bootstrap(): Promise<void> {
         return;
       }
 
+      if (msg.type === 'change_team_size') {
+        if (!client.roomCode) return;
+        const room = rooms.get(client.roomCode);
+        if (!room || room.status !== 'lobby' || room.hostId !== client.id) return;
+        const nextSize = Math.max(
+          1,
+          Math.min(MAX_PLAYERS_PER_TEAM, Math.round(msg.teamSize))
+        );
+        const blueCount = Array.from(room.players.values()).filter((p) => p.team === 'blue').length;
+        const redCount = Array.from(room.players.values()).filter((p) => p.team === 'red').length;
+        if (nextSize < Math.max(blueCount, redCount)) {
+          sendMsg(ws, { type: 'error', message: 'تعداد نفرات حاضر در تیم بیشتر از این ظرفیت است!' });
+          return;
+        }
+        room.teamSize = nextSize;
+        broadcastRoomState(room);
+        return;
+      }
+
       if (msg.type === 'start_match') {
         if (!client.roomCode) return;
         const room = rooms.get(client.roomCode);
@@ -322,12 +385,19 @@ async function bootstrap(): Promise<void> {
     });
   });
 
+  app.use(
+    '/src/assets/images',
+    express.static(path.resolve(__dirname, 'src', 'assets', 'images'), {
+      maxAge: '7d',
+      immutable: true,
+    })
+  );
+
   const distDir = path.resolve(__dirname, 'dist');
-  const hasDistBuild = fs.existsSync(path.join(distDir, 'index.html'));
-  const isProd =
-    process.env.NODE_ENV === 'production' ||
-    (Boolean(process.env.K_SERVICE) && hasDistBuild);
-  if (!isProd) {
+  const distIndex = path.join(distDir, 'index.html');
+  const serveBuiltDist =
+    process.env.NODE_ENV !== 'development' && fs.existsSync(distIndex);
+  if (!serveBuiltDist) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true, hmr: false },
@@ -335,13 +405,9 @@ async function bootstrap(): Promise<void> {
     });
     app.use(vite.middlewares);
   } else {
-    app.use(
-      '/src/assets/images',
-      express.static(path.resolve(__dirname, 'src', 'assets', 'images'))
-    );
-    app.use(express.static(distDir));
+    app.use(express.static(distDir, { maxAge: '1h' }));
     app.get('*', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
+      res.sendFile(distIndex);
     });
   }
 

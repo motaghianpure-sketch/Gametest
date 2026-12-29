@@ -1,0 +1,93 @@
+{
+  "entities": {
+    "PlayerAccount": {
+      "title": "PlayerAccount",
+      "description": "Private player account profile storing Bank Sudo currency, unlocked skins, special weapons, permanent upgrades, custom hero design, game settings, tutorial state, and career statistics.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the account owner (immutable)."
+        },
+        "username": {
+          "type": "string",
+          "description": "Display name shown in-game (1 to 24 characters)."
+        },
+        "bankSudo": {
+          "type": "integer",
+          "description": "Persistent Bank Sudo currency earned from matches and spent in the shop."
+        },
+        "unlockedSkins": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "List of unlocked shop skin IDs (max 16)."
+        },
+        "equippedSkin": {
+          "type": "string",
+          "description": "Currently equipped skin ID or 'none'."
+        },
+        "unlockedWeapons": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "List of unlocked special weapon IDs (max 12)."
+        },
+        "equippedWeapon": {
+          "type": "string",
+          "description": "Currently equipped special weapon ID or 'none'."
+        },
+        "upgrades": {
+          "type": "object",
+          "description": "Permanent character stat upgrade levels (0-10 each): hp, stamina, attack, speed, cooldown."
+        },
+        "customHero": {
+          "type": "object",
+          "description": "Fully customized player hero appearance and loadout configuration."
+        },
+        "settings": {
+          "type": "object",
+          "description": "Graphics, audio, camera zoom, vibration, minimap, and indicator preferences."
+        },
+        "tutorialDismissed": {
+          "type": "boolean",
+          "description": "Whether the player clicked 'متوجه شدم. دیگر نمایش نده' on the tutorial slides."
+        },
+        "stats": {
+          "type": "object",
+          "description": "Career match counts: matches, wins, kills."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of account creation (immutable)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "username",
+        "bankSudo",
+        "unlockedSkins",
+        "equippedSkin",
+        "unlockedWeapons",
+        "equippedWeapon",
+        "upgrades",
+        "customHero",
+        "settings",
+        "tutorialDismissed",
+        "stats",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/players/{userId}": {
+      "schema": { "$ref": "#/entities/PlayerAccount" },
+      "description": "Private per-user game profile document keyed by Firebase Auth UID. Strictly owner-only read/write."
+    }
+  }
+}
