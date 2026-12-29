@@ -107,6 +107,9 @@ export class GameSimulation {
   private upgradeAttackBonus = new Map<string, number>();
   private upgradeHpBonus = new Map<string, number>();
   private botActionPause = new Map<string, number>();
+  private hazardTickAccum = new Map<string, number>();
+  private skeletonWander = new Map<string, { angle: number; timer: number }>();
+  private dashPrime = new Map<string, { timer: number; targetId: string | null }>();
   private difficulty: Difficulty = 'normal';
   private centerTickAccum = 0;
   private rallyPoints: Record<TeamId, { x: number; z: number; timer: number }> = {
@@ -179,6 +182,9 @@ export class GameSimulation {
     this.upgradeAttackBonus.clear();
     this.upgradeHpBonus.clear();
     this.botActionPause.clear();
+    this.hazardTickAccum.clear();
+    this.skeletonWander.clear();
+    this.dashPrime.clear();
     this.centerTickAccum = 0;
     this.rngSeed = (Date.now() & 0xfffffff) || 4242;
 
@@ -411,6 +417,7 @@ export class GameSimulation {
       smashCooldown: 0,
       dashTimer: 0,
       dashCooldown: 0,
+      dashStrikeTimer: 0,
       hookCooldown: 0,
       mysticCooldown: 0,
       mysticActiveTimer: 0,
@@ -467,6 +474,50 @@ export class GameSimulation {
         { kind: 'grizzly', x: 24, z: -24 },
         { kind: 'grizzly', x: 0, z: -33 },
         { kind: 'grizzly', x: 0, z: 33 },
+      ];
+    } else if (this.realm === 'candy_land') {
+      // Candy Land: Festive Gingerbread Guardians patrolling the frosted plains!
+      spots = [
+        { kind: 'gingerbread', x: -26, z: -24 },
+        { kind: 'gingerbread', x: 26, z: 24 },
+        { kind: 'gingerbread', x: -24, z: 24 },
+        { kind: 'gingerbread', x: 24, z: -24 },
+        { kind: 'gingerbread', x: -16, z: 40 },
+        { kind: 'gingerbread', x: 16, z: -40 },
+        { kind: 'gingerbread', x: -36, z: 8 },
+        { kind: 'gingerbread', x: 36, z: -8 },
+        { kind: 'gingerbread', x: 0, z: -34 },
+        { kind: 'gingerbread', x: 0, z: 34 },
+      ];
+    } else if (this.realm === 'graveyard') {
+      // Graveyard: Wandering Skeletons roaming around the cursed tombs!
+      spots = [
+        { kind: 'skeleton', x: -24, z: -22 },
+        { kind: 'skeleton', x: 24, z: 22 },
+        { kind: 'skeleton', x: -24, z: 22 },
+        { kind: 'skeleton', x: 24, z: -22 },
+        { kind: 'skeleton', x: -14, z: -38 },
+        { kind: 'skeleton', x: 14, z: 38 },
+        { kind: 'skeleton', x: -36, z: -8 },
+        { kind: 'skeleton', x: 36, z: 8 },
+        { kind: 'skeleton', x: 0, z: -30 },
+        { kind: 'skeleton', x: 0, z: 30 },
+        { kind: 'skeleton', x: -10, z: 14 },
+        { kind: 'skeleton', x: 10, z: -14 },
+      ];
+    } else if (this.realm === 'desert') {
+      // Ancient Desert: Sandstone Golem Guardians!
+      spots = [
+        { kind: 'sand_golem', x: -26, z: -24 },
+        { kind: 'sand_golem', x: 26, z: 24 },
+        { kind: 'sand_golem', x: -26, z: 24 },
+        { kind: 'sand_golem', x: 26, z: -24 },
+        { kind: 'sand_golem', x: -18, z: 40 },
+        { kind: 'sand_golem', x: 18, z: -40 },
+        { kind: 'sand_golem', x: -36, z: 10 },
+        { kind: 'sand_golem', x: 36, z: -10 },
+        { kind: 'sand_golem', x: 0, z: -34 },
+        { kind: 'sand_golem', x: 0, z: 34 },
       ];
     } else {
       // Winter Realms (Glacier & Citadel): Polar Bears, Bully Penguins, Snowmen & Yetis!
@@ -566,6 +617,30 @@ export class GameSimulation {
           attackPower: 34,
           sudoReward: 74,
           radius: 1.35,
+        };
+      case 'skeleton':
+        return {
+          nameFa: 'اسکلت سرگردان',
+          maxHp: 260,
+          attackPower: 26,
+          sudoReward: 54,
+          radius: 1.15,
+        };
+      case 'gingerbread':
+        return {
+          nameFa: 'غول شیرینی',
+          maxHp: 340,
+          attackPower: 29,
+          sudoReward: 64,
+          radius: 1.38,
+        };
+      case 'sand_golem':
+        return {
+          nameFa: 'نگهبان شن',
+          maxHp: 470,
+          attackPower: 38,
+          sudoReward: 86,
+          radius: 1.62,
         };
       case 'yeti':
         return {
@@ -689,6 +764,40 @@ export class GameSimulation {
         { kind: 'rabbit', x: -8, z: -44 },
         { kind: 'rabbit', x: 8, z: 44 },
       ];
+    } else if (this.realm === 'candy_land') {
+      // Candy Land: Playful sweet-hopping bunnies & foxes
+      spots = [
+        { kind: 'rabbit', x: -24, z: -14 },
+        { kind: 'rabbit', x: 24, z: 14 },
+        { kind: 'rabbit', x: -12, z: 32 },
+        { kind: 'rabbit', x: 12, z: -32 },
+        { kind: 'fox', x: -38, z: -20 },
+        { kind: 'fox', x: 38, z: 20 },
+        { kind: 'deer', x: -42, z: 26 },
+        { kind: 'deer', x: 42, z: -26 },
+      ];
+    } else if (this.realm === 'graveyard') {
+      // Graveyard: Silent prowling foxes near outer tombstones
+      spots = [
+        { kind: 'fox', x: -34, z: -26 },
+        { kind: 'fox', x: 34, z: 26 },
+        { kind: 'fox', x: -38, z: 22 },
+        { kind: 'fox', x: 38, z: -22 },
+        { kind: 'rabbit', x: -16, z: -46 },
+        { kind: 'rabbit', x: 16, z: 46 },
+      ];
+    } else if (this.realm === 'desert') {
+      // Ancient Desert: Desert foxes, lions & darting hares
+      spots = [
+        { kind: 'fox', x: -26, z: -14 },
+        { kind: 'fox', x: 26, z: 14 },
+        { kind: 'fox', x: -14, z: 34 },
+        { kind: 'fox', x: 14, z: -34 },
+        { kind: 'lion', x: -40, z: -22 },
+        { kind: 'lion', x: 40, z: 22 },
+        { kind: 'rabbit', x: -36, z: 28 },
+        { kind: 'rabbit', x: 36, z: -28 },
+      ];
     } else {
       // Winter Realms (Glacier & Citadel): Polar Bears, Arctic Foxes, Snow Rabbits & Reindeer!
       spots = [
@@ -725,34 +834,109 @@ export class GameSimulation {
   }
 
   private spawnInitialTraps(): void {
-    // Explosive Lava Mines specifically in the Volcanic Realm!
-    if (this.realm !== 'volcano') return;
-    const trapCoords: Array<[number, number]> = [
-      [-14, -8],
-      [14, 8],
-      [-14, 8],
-      [14, -8],
-      [0, -16],
-      [0, 16],
-      [-32, -8],
-      [32, 8],
-      [-22, -32],
-      [22, 32],
-      [-22, 32],
-      [22, -32],
-      [-38, 0],
-      [38, 0],
-    ];
-    trapCoords.forEach(([x, z], idx) => {
+    let idx = 0;
+    const pushTrap = (kind: TrapState['kind'], x: number, z: number, radius: number) => {
       this.traps.push({
-        id: `trap_${idx}`,
+        id: `trap_${idx++}`,
+        kind,
         x,
         z,
         armed: true,
         cooldown: 0,
-        radius: 2.35,
+        radius,
       });
-    });
+    };
+
+    if (this.realm === 'volcano') {
+      // Flowing Molten Lava River cutting across Hell/Volcano (with safe center crossing!)
+      const lavaRiverCoords: Array<[number, number, number]> = [
+        // North volcanic river channel
+        [-13, -44, 4.1],
+        [-9, -37, 4.1],
+        [-6, -30, 4.1],
+        [-5, -22, 4.1],
+        [-6, -14, 4.0],
+        // South volcanic river channel
+        [6, 14, 4.0],
+        [5, 22, 4.1],
+        [6, 30, 4.1],
+        [9, 37, 4.1],
+        [13, 44, 4.1],
+        // Glowing magma tributaries on the flanks
+        [-25, -9, 3.7],
+        [-32, -13, 3.7],
+        [25, 9, 3.7],
+        [32, 13, 3.7],
+      ];
+      lavaRiverCoords.forEach(([x, z, r]) => pushTrap('lava_river', x, z, r));
+
+      // Explosive Volcano Mines
+      const mineCoords: Array<[number, number]> = [
+        [-16, 10],
+        [16, -10],
+        [-22, -32],
+        [22, 32],
+        [-22, 32],
+        [22, -32],
+        [-38, 4],
+        [38, -4],
+        [-14, -2],
+        [14, 2],
+      ];
+      mineCoords.forEach(([x, z]) => pushTrap('volcano_mine', x, z, 2.35));
+    } else if (this.realm === 'crystal_forest') {
+      // Bubbling murky Swamp Pools in the Natural Forest!
+      const swampCoords: Array<[number, number, number]> = [
+        [-22, -10, 4.8],
+        [22, 10, 4.8],
+        [-16, 26, 4.7],
+        [16, -26, 4.7],
+        [-38, 12, 4.5],
+        [38, -12, 4.5],
+        [0, -24, 4.4],
+      ];
+      swampCoords.forEach(([x, z, r]) => pushTrap('swamp', x, z, r));
+    } else if (this.realm === 'graveyard') {
+      // Cursed Grave-shaped Traps scattered throughout the Cemetery!
+      const graveCoords: Array<[number, number]> = [
+        [-16, -12],
+        [16, 12],
+        [-16, 12],
+        [16, -12],
+        [0, -18],
+        [0, 18],
+        [-30, -6],
+        [30, 6],
+        [-24, -30],
+        [24, 30],
+        [-24, 30],
+        [24, -30],
+      ];
+      graveCoords.forEach(([x, z]) => pushTrap('grave', x, z, 2.75));
+    } else if (this.realm === 'candy_land') {
+      // Sticky Golden Caramel Pools in Candy Land!
+      const caramelCoords: Array<[number, number, number]> = [
+        [-20, -12, 4.2],
+        [20, 12, 4.2],
+        [-14, 22, 4.0],
+        [14, -22, 4.0],
+        [-34, 4, 4.0],
+        [34, -4, 4.0],
+        [0, 26, 4.1],
+      ];
+      caramelCoords.forEach(([x, z, r]) => pushTrap('caramel', x, z, r));
+    } else if (this.realm === 'desert') {
+      // Swirling Quicksand Vortex Pits in the Ancient Desert!
+      const quicksandCoords: Array<[number, number, number]> = [
+        [-20, -14, 4.6],
+        [20, 14, 4.6],
+        [-18, 22, 4.5],
+        [18, -22, 4.5],
+        [0, -26, 4.4],
+        [0, 26, 4.4],
+      ];
+      quicksandCoords.forEach(([x, z, r]) => pushTrap('quicksand', x, z, r));
+    }
   }
 
   public setInput(fighterId: string, input: FighterInput): void {
@@ -978,6 +1162,7 @@ export class GameSimulation {
     f.smashCooldown = Math.max(0, f.smashCooldown - dt);
     f.dashTimer = Math.max(0, f.dashTimer - dt);
     f.dashCooldown = Math.max(0, f.dashCooldown - dt);
+    f.dashStrikeTimer = Math.max(0, (f.dashStrikeTimer ?? 0) - dt);
     f.hookCooldown = Math.max(0, f.hookCooldown - dt);
     f.mysticCooldown = Math.max(0, (f.mysticCooldown ?? 0) - dt);
     f.mysticActiveTimer = Math.max(0, (f.mysticActiveTimer ?? 0) - dt);
@@ -1003,6 +1188,8 @@ export class GameSimulation {
       f.burnTimer = 0;
       f.invisTimer = 0;
       f.flyTimer = 0;
+      f.dashStrikeTimer = 0;
+      this.dashPrime.delete(f.id);
       f.respawnTimer -= dt;
       if (f.respawnTimer <= 0) {
         const spawn = this.findSafeRespawnPoint(f.team);
@@ -1233,16 +1420,68 @@ export class GameSimulation {
         f.facing = normalizeAngle(f.facing + diff * Math.min(1, dt * 14));
       }
 
-      // Ice Dash (Shift)
+      // Ice Dash (Shift) — if an enemy is within dash-closing range, lunges straight toward them and primes Dash-Strike Super Attack!
       if (input.dash && f.dashCooldown <= 0 && f.stamina >= 20) {
         f.stamina -= 20;
         f.dashCooldown = 1.65 * cdMul;
-        f.dashTimer = 0.22;
-        f.invulnTimer = Math.max(f.invulnTimer, 0.2);
-        const dirX = moveLen > 0.15 ? mx : Math.sin(f.facing);
-        const dirZ = moveLen > 0.15 ? mz : Math.cos(f.facing);
-        f.vx = dirX * (26 * heroPreset.speedMultiplier * (f.speedBonusMult ?? 1));
-        f.vz = dirZ * (26 * heroPreset.speedMultiplier * (f.speedBonusMult ?? 1));
+        f.dashTimer = 0.25;
+        f.invulnTimer = Math.max(f.invulnTimer, 0.24);
+
+        let dirX = moveLen > 0.15 ? mx : Math.sin(f.facing);
+        let dirZ = moveLen > 0.15 ? mz : Math.cos(f.facing);
+
+        // Detect closest living enemy fighter or NPC within dash-closing sweet spot (3.0m .. 16.0m)
+        let lockTarget: { id: string; x: number; z: number } | null = null;
+        let bestScore = Infinity;
+        for (const other of this.fighters) {
+          if (!other.alive || other.team === f.team || other.invisTimer > 0) continue;
+          const dx = other.x - f.x;
+          const dz = other.z - f.z;
+          const d = Math.hypot(dx, dz);
+          if (d >= 2.8 && d <= 16.0) {
+            const dot = (dx * dirX + dz * dirZ) / Math.max(0.01, d);
+            // Favor enemies roughly in front, or any enemy within 11m for snappy mobile play
+            if (dot > -0.15 || d <= 11.0) {
+              const score = d - dot * 3.2;
+              if (score < bestScore) {
+                bestScore = score;
+                lockTarget = other;
+              }
+            }
+          }
+        }
+        if (!lockTarget) {
+          for (const npc of this.npcs) {
+            if (!npc.alive) continue;
+            const dx = npc.x - f.x;
+            const dz = npc.z - f.z;
+            const d = Math.hypot(dx, dz);
+            if (d >= 2.8 && d <= 14.5) {
+              const dot = (dx * dirX + dz * dirZ) / Math.max(0.01, d);
+              if (dot > 0.05 || d <= 9.5) {
+                const score = d - dot * 2.5;
+                if (score < bestScore) {
+                  bestScore = score;
+                  lockTarget = npc;
+                }
+              }
+            }
+          }
+        }
+
+        const dashSpeedBase = lockTarget ? 32 : 26;
+        if (lockTarget) {
+          const ldx = lockTarget.x - f.x;
+          const ldz = lockTarget.z - f.z;
+          const ld = Math.max(0.01, Math.hypot(ldx, ldz));
+          dirX = ldx / ld;
+          dirZ = ldz / ld;
+          f.facing = Math.atan2(dirX, dirZ);
+          this.dashPrime.set(f.id, { timer: 0.65, targetId: lockTarget.id });
+        }
+
+        f.vx = dirX * (dashSpeedBase * heroPreset.speedMultiplier * (f.speedBonusMult ?? 1));
+        f.vz = dirZ * (dashSpeedBase * heroPreset.speedMultiplier * (f.speedBonusMult ?? 1));
         this.emitEvent({
           type: 'dash',
           x: f.x,
@@ -1250,6 +1489,41 @@ export class GameSimulation {
           actorId: f.id,
           team: f.team,
         });
+      }
+
+      // Check active Dash-Strike Super Attack prime window!
+      let executedDashSuper = false;
+      const prime = this.dashPrime.get(f.id);
+      if (prime) {
+        prime.timer -= dt;
+        if (prime.timer <= 0) {
+          this.dashPrime.delete(f.id);
+        } else {
+          // Check if an enemy is now within super-strike impact reach (5.4m on active swing, or 3.7m during dash collision!)
+          const checkReach = input.swing ? 5.6 : 3.7;
+          let enemyInReach = false;
+          for (const other of this.fighters) {
+            if (!other.alive || other.team === f.team || other.invulnTimer > 0) continue;
+            if (distSq(f.x, f.z, other.x, other.z) <= checkReach * checkReach) {
+              enemyInReach = true;
+              break;
+            }
+          }
+          if (!enemyInReach) {
+            for (const npc of this.npcs) {
+              if (!npc.alive) continue;
+              if (distSq(f.x, f.z, npc.x, npc.z) <= (checkReach + npc.radius * 0.5) ** 2) {
+                enemyInReach = true;
+                break;
+              }
+            }
+          }
+          if (enemyInReach && (input.swing || f.dashTimer > 0)) {
+            this.dashPrime.delete(f.id);
+            this.executeDashSuperAttack(f);
+            executedDashSuper = true;
+          }
+        }
       }
 
       // Hero Unique Mystical Power (R / Mystic Button)
@@ -1299,7 +1573,7 @@ export class GameSimulation {
         this.performHeroSpecial(f);
       }
       // Basic Weapon / Special Shop Weapon Attack
-      else if (input.swing && f.swingCooldown <= 0 && f.stamina >= 9) {
+      else if (!executedDashSuper && input.swing && f.swingCooldown <= 0 && f.stamina >= 9) {
         const sw = getSpecialWeaponPreset(f.specialWeaponId);
         f.stamina -= sw ? 8 : 10;
         const weapon = heroPreset.weapon;
@@ -1833,6 +2107,83 @@ export class GameSimulation {
     }
   }
 
+  private executeDashSuperAttack(attacker: FighterState): void {
+    attacker.dashStrikeTimer = 0.58;
+    attacker.swingCooldown = Math.max(attacker.swingCooldown, 0.42);
+    attacker.invulnTimer = Math.max(attacker.invulnTimer, 0.35);
+
+    const fx = Math.sin(attacker.facing);
+    const fz = Math.cos(attacker.facing);
+    const hitX = attacker.x + fx * 1.5;
+    const hitZ = attacker.z + fz * 1.5;
+    const impactRadius = 5.4;
+    const dmg = Math.round(attacker.attackPower * 1.9 * (attacker.berserkTimer > 0 ? 1.45 : 1));
+
+    let primaryTargetId: string | undefined;
+    let bestTargetDistSq = Infinity;
+
+    for (const target of this.fighters) {
+      if (!target.alive || target.team === attacker.team || target.invulnTimer > 0) continue;
+      const dSq = distSq(hitX, hitZ, target.x, target.z);
+      if (dSq > impactRadius * impactRadius) continue;
+
+      target.hp -= dmg;
+      target.hitFlashTimer = 0.28;
+      target.stunTimer = Math.max(target.stunTimer, 0.6);
+
+      const dx = target.x - attacker.x;
+      const dz = target.z - attacker.z;
+      const d = Math.max(0.01, Math.hypot(dx, dz));
+      const kb = 23;
+      target.vx += (dx / d) * kb;
+      target.vz += (dz / d) * kb;
+
+      if (dSq < bestTargetDistSq) {
+        bestTargetDistSq = dSq;
+        primaryTargetId = target.id;
+      }
+
+      if (target.hp <= 0) {
+        this.handleFighterDefeated(attacker, target);
+      }
+    }
+
+    for (const npc of this.npcs) {
+      if (!npc.alive) continue;
+      const dSq = distSq(hitX, hitZ, npc.x, npc.z);
+      const r = impactRadius + npc.radius;
+      if (dSq > r * r) continue;
+
+      npc.hp -= dmg;
+      npc.hitFlashTimer = 0.26;
+
+      const dx = npc.x - attacker.x;
+      const dz = npc.z - attacker.z;
+      const d = Math.max(0.01, Math.hypot(dx, dz));
+      npc.vx += (dx / d) * 18;
+      npc.vz += (dz / d) * 18;
+
+      if (!primaryTargetId) {
+        primaryTargetId = npc.id;
+      }
+
+      if (npc.hp <= 0) {
+        this.handleNpcDefeated(attacker, npc);
+      }
+    }
+
+    this.emitEvent({
+      type: 'dash_super_attack',
+      x: hitX,
+      z: hitZ,
+      actorId: attacker.id,
+      targetId: primaryTargetId,
+      damage: dmg,
+      team: attacker.team,
+      comicWord: 'سوپر اتک! ⚡',
+    });
+  }
+
   private getTeammates(f: FighterState): FighterState[] {
     return this.fighters.filter((other) => other.team === f.team && other.id !== f.id);
   }
@@ -2137,18 +2488,19 @@ export class GameSimulation {
     }
 
     // Find closest living fighter within aggro range
+    const isHeavyNpc = npc.kind === 'yeti' || npc.kind === 'grizzly' || npc.kind === 'sand_golem';
     const aggroRange =
       npc.kind === 'demon'
         ? 18.5
-        : npc.kind === 'yeti' || npc.kind === 'grizzly'
+        : isHeavyNpc
           ? 13.5
-          : npc.kind === 'lion' || npc.kind === 'polar_bear'
-            ? 12.5
-            : 10.2;
+          : npc.kind === 'lion' || npc.kind === 'polar_bear' || npc.kind === 'skeleton'
+            ? 12.8
+            : 10.6;
     let target: FighterState | null = null;
     let bestD2 = aggroRange * aggroRange;
     for (const f of this.fighters) {
-      if (!f.alive) continue;
+      if (!f.alive || f.invisTimer > 0) continue;
       const d2 = distSq(npc.x, npc.z, f.x, f.z);
       if (d2 < bestD2) {
         bestD2 = d2;
@@ -2188,8 +2540,8 @@ export class GameSimulation {
           npc.attackCooldown = 2.5;
         } else {
           // Melee NPC strike!
-          const hitRadius = npc.kind === 'yeti' || npc.kind === 'grizzly' ? 4.8 : npc.radius + 2.2;
-          if (npc.kind === 'yeti' || npc.kind === 'grizzly') {
+          const hitRadius = isHeavyNpc ? 4.8 : npc.radius + 2.2;
+          if (isHeavyNpc) {
             this.emitEvent({ type: 'yeti_slam', x: npc.x, z: npc.z, actorId: npc.id });
           }
           for (const f of this.fighters) {
@@ -2202,9 +2554,9 @@ export class GameSimulation {
               f.hitFlashTimer = 0.22;
               const nx = d > 0.01 ? dx / d : Math.sin(npc.facing);
               const nz = d > 0.01 ? dz / d : Math.cos(npc.facing);
-              f.vx += nx * (npc.kind === 'yeti' || npc.kind === 'grizzly' ? 19 : 12);
-              f.vz += nz * (npc.kind === 'yeti' || npc.kind === 'grizzly' ? 19 : 12);
-              if (npc.kind === 'yeti' || npc.kind === 'grizzly') {
+              f.vx += nx * (isHeavyNpc ? 19 : 12);
+              f.vz += nz * (isHeavyNpc ? 19 : 12);
+              if (isHeavyNpc) {
                 f.stunTimer = Math.max(f.stunTimer, 0.4);
               }
               this.emitEvent({
@@ -2230,7 +2582,7 @@ export class GameSimulation {
               }
             }
           }
-          npc.attackCooldown = npc.kind === 'yeti' || npc.kind === 'grizzly' ? 2.65 : 1.85;
+          npc.attackCooldown = isHeavyNpc ? 2.65 : 1.85;
         }
       }
     } else if (target) {
@@ -2242,25 +2594,51 @@ export class GameSimulation {
       const attackRange =
         npc.kind === 'demon'
           ? 13.5
-          : npc.kind === 'yeti' || npc.kind === 'grizzly'
+          : isHeavyNpc
             ? 3.5
             : npc.radius + 1.6;
       if (d <= attackRange && npc.attackCooldown <= 0) {
-        npc.windupTimer = npc.kind === 'demon' ? 0.68 : npc.kind === 'yeti' ? 0.85 : 0.56;
+        npc.windupTimer = npc.kind === 'demon' ? 0.68 : isHeavyNpc ? 0.85 : 0.56;
       } else if (d > (npc.kind === 'demon' ? 9.5 : attackRange * 0.85)) {
         const speed =
           npc.kind === 'lion'
             ? 6.3
-            : npc.kind === 'penguin'
-              ? 5.3
-              : npc.kind === 'demon'
-                ? 4.9
-                : npc.kind === 'polar_bear'
+            : npc.kind === 'skeleton'
+              ? 5.6
+              : npc.kind === 'penguin'
+                ? 5.3
+                : npc.kind === 'gingerbread'
                   ? 5.1
-                  : 4.3;
+                  : npc.kind === 'demon'
+                    ? 4.9
+                    : npc.kind === 'polar_bear'
+                      ? 5.1
+                      : 4.3;
         npc.vx += ((dx / Math.max(0.1, d)) * speed - npc.vx) * Math.min(1, dt * 6);
         npc.vz += ((dz / Math.max(0.1, d)) * speed - npc.vz) * Math.min(1, dt * 6);
       }
+    } else if (npc.kind === 'skeleton') {
+      // Wandering Skeletons patrol continuously across the graveyard!
+      let w = this.skeletonWander.get(npc.id);
+      if (!w) {
+        w = { angle: this.rand() * Math.PI * 2, timer: 1.5 + this.rand() * 2.5 };
+        this.skeletonWander.set(npc.id, w);
+      }
+      w.timer -= dt;
+      const distHome = Math.hypot(npc.x - npc.homeX, npc.z - npc.homeZ);
+      if (distHome > 16) {
+        w.angle = Math.atan2(npc.homeX - npc.x, npc.homeZ - npc.z) + (this.rand() - 0.5) * 0.6;
+        w.timer = 2.0 + this.rand() * 2.0;
+      } else if (w.timer <= 0) {
+        w.angle = this.rand() * Math.PI * 2;
+        w.timer = 2.0 + this.rand() * 2.8;
+      }
+      const roamSpeed = 3.2;
+      const targetVx = Math.sin(w.angle) * roamSpeed;
+      const targetVz = Math.cos(w.angle) * roamSpeed;
+      npc.vx += (targetVx - npc.vx) * Math.min(1, dt * 4);
+      npc.vz += (targetVz - npc.vz) * Math.min(1, dt * 4);
+      npc.facing = w.angle;
     } else {
       // Return gently toward home camp
       const dx = npc.homeX - npc.x;
@@ -2279,11 +2657,12 @@ export class GameSimulation {
     npc.x += npc.vx * dt;
     npc.z += npc.vz * dt;
 
-    // Leash near home camp so NPCs don't wander into spawn
+    // Leash near home camp (wandering skeletons enjoy a wider graveyard patrol radius!)
+    const maxLeash = npc.kind === 'skeleton' ? 21 : 15;
     const hd = Math.hypot(npc.x - npc.homeX, npc.z - npc.homeZ);
-    if (hd > 15) {
-      npc.x = npc.homeX + ((npc.x - npc.homeX) / hd) * 15;
-      npc.z = npc.homeZ + ((npc.z - npc.homeZ) / hd) * 15;
+    if (hd > maxLeash) {
+      npc.x = npc.homeX + ((npc.x - npc.homeX) / hd) * maxLeash;
+      npc.z = npc.homeZ + ((npc.z - npc.homeZ) / hd) * maxLeash;
     }
   }
 
@@ -2871,7 +3250,151 @@ export class GameSimulation {
   }
 
   private updateTraps(dt: number): void {
+    // Decrement per-fighter continuous environmental hazard cooldowns
+    for (const [fid, rem] of this.hazardTickAccum.entries()) {
+      const next = rem - dt;
+      if (next <= 0) this.hazardTickAccum.delete(fid);
+      else this.hazardTickAccum.set(fid, next);
+    }
+
     for (const trap of this.traps) {
+      // Continuous Environmental Hazards: Lava River, Swamp, Caramel, Quicksand
+      if (
+        trap.kind === 'lava_river' ||
+        trap.kind === 'swamp' ||
+        trap.kind === 'caramel' ||
+        trap.kind === 'quicksand'
+      ) {
+        trap.armed = true;
+        const r2 = trap.radius * trap.radius;
+        for (const f of this.fighters) {
+          if (!f.alive || f.flyTimer > 0) continue;
+          const dx = f.x - trap.x;
+          const dz = f.z - trap.z;
+          const d2 = dx * dx + dz * dz;
+          if (d2 > r2) continue;
+
+          // Dashing lets players skim swiftly over continuous floor hazards!
+          if (f.dashTimer > 0) continue;
+
+          if (trap.kind === 'swamp') {
+            f.slowTimer = Math.max(f.slowTimer ?? 0, 0.55);
+            const drag = Math.exp(-5.0 * dt);
+            f.vx *= drag;
+            f.vz *= drag;
+            if (f.invulnTimer <= 0 && !this.hazardTickAccum.has(f.id)) {
+              this.hazardTickAccum.set(f.id, 0.95);
+              const dmg = 18;
+              f.hp -= dmg;
+              f.hitFlashTimer = 0.16;
+              this.emitEvent({
+                type: 'trap_explode',
+                trapKind: 'swamp',
+                x: f.x,
+                z: f.z,
+                targetId: f.id,
+                damage: dmg,
+                comicWord: 'مرداب!',
+              });
+              if (f.hp <= 0) {
+                f.alive = false;
+                f.hp = 0;
+                f.respawnTimer = 4.2;
+                this.emitEvent({ type: 'player_killed', x: f.x, z: f.z, targetId: f.id });
+              }
+            }
+          } else if (trap.kind === 'lava_river') {
+            f.burnTimer = Math.max(f.burnTimer ?? 0, 1.4);
+            if (f.invulnTimer <= 0 && !this.hazardTickAccum.has(f.id)) {
+              this.hazardTickAccum.set(f.id, 0.45);
+              const dmg = 34;
+              f.hp -= dmg;
+              f.hitFlashTimer = 0.22;
+              const d = Math.hypot(dx, dz);
+              const nx = d > 0.05 ? dx / d : 1;
+              const nz = d > 0.05 ? dz / d : 0;
+              f.vx += nx * 7.5;
+              f.vz += nz * 7.5;
+              this.emitEvent({
+                type: 'trap_explode',
+                trapKind: 'lava_river',
+                x: f.x,
+                z: f.z,
+                targetId: f.id,
+                damage: dmg,
+                comicWord: 'گدازه!',
+              });
+              if (f.hp <= 0) {
+                f.alive = false;
+                f.hp = 0;
+                f.respawnTimer = 4.2;
+                this.emitEvent({ type: 'player_killed', x: f.x, z: f.z, targetId: f.id });
+              }
+            }
+          } else if (trap.kind === 'caramel') {
+            f.slowTimer = Math.max(f.slowTimer ?? 0, 0.65);
+            const drag = Math.exp(-6.2 * dt);
+            f.vx *= drag;
+            f.vz *= drag;
+            if (f.invulnTimer <= 0 && !this.hazardTickAccum.has(f.id)) {
+              this.hazardTickAccum.set(f.id, 1.15);
+              const dmg = 12;
+              f.hp -= dmg;
+              f.hitFlashTimer = 0.14;
+              this.emitEvent({
+                type: 'trap_explode',
+                trapKind: 'caramel',
+                x: f.x,
+                z: f.z,
+                targetId: f.id,
+                damage: dmg,
+                comicWord: 'چسبناک!',
+              });
+              if (f.hp <= 0) {
+                f.alive = false;
+                f.hp = 0;
+                f.respawnTimer = 4.2;
+                this.emitEvent({ type: 'player_killed', x: f.x, z: f.z, targetId: f.id });
+              }
+            }
+          } else if (trap.kind === 'quicksand') {
+            f.slowTimer = Math.max(f.slowTimer ?? 0, 0.55);
+            const d = Math.hypot(dx, dz);
+            if (d > 0.35) {
+              // Gentle vortex pull toward center of quicksand pit
+              f.vx -= (dx / d) * 11 * dt;
+              f.vz -= (dz / d) * 11 * dt;
+            }
+            const drag = Math.exp(-4.2 * dt);
+            f.vx *= drag;
+            f.vz *= drag;
+            if (f.invulnTimer <= 0 && !this.hazardTickAccum.has(f.id)) {
+              this.hazardTickAccum.set(f.id, 1.0);
+              const dmg = 16;
+              f.hp -= dmg;
+              f.hitFlashTimer = 0.16;
+              this.emitEvent({
+                type: 'trap_explode',
+                trapKind: 'quicksand',
+                x: f.x,
+                z: f.z,
+                targetId: f.id,
+                damage: dmg,
+                comicWord: 'شن روان!',
+              });
+              if (f.hp <= 0) {
+                f.alive = false;
+                f.hp = 0;
+                f.respawnTimer = 4.2;
+                this.emitEvent({ type: 'player_killed', x: f.x, z: f.z, targetId: f.id });
+              }
+            }
+          }
+        }
+        continue;
+      }
+
+      // Triggered Traps: Volcano Explosive Mines & Cursed Grave Traps
       if (!trap.armed) {
         trap.cooldown -= dt;
         if (trap.cooldown <= 0) {
@@ -2880,7 +3403,6 @@ export class GameSimulation {
         continue;
       }
 
-      // Check if any living grounded fighter steps over this explosive volcano mine!
       let triggered = false;
       for (const f of this.fighters) {
         if (!f.alive || f.invulnTimer > 0 || f.flyTimer > 0) continue;
@@ -2891,30 +3413,36 @@ export class GameSimulation {
       }
 
       if (triggered) {
+        const isGrave = trap.kind === 'grave';
         trap.armed = false;
-        trap.cooldown = 14;
-        const blastR = 5.4;
+        trap.cooldown = isGrave ? 10 : 14;
+        const blastR = isGrave ? 4.4 : 5.4;
         for (const f of this.fighters) {
           if (!f.alive || f.invulnTimer > 0 || f.flyTimer > 0) continue;
           const dx = f.x - trap.x;
           const dz = f.z - trap.z;
           const d = Math.hypot(dx, dz);
           if (d <= blastR) {
-            const dmg = 120;
+            const dmg = isGrave ? 95 : 120;
             f.hp -= dmg;
             f.hitFlashTimer = 0.3;
-            f.stunTimer = Math.max(f.stunTimer, 0.45);
+            f.stunTimer = Math.max(f.stunTimer, isGrave ? 0.65 : 0.45);
+            if (isGrave) {
+              f.slowTimer = Math.max(f.slowTimer ?? 0, 1.8);
+              f.crippledTimer = Math.max(f.crippledTimer ?? 0, 1.8);
+            }
             const nx = d > 0.05 ? dx / d : 1;
             const nz = d > 0.05 ? dz / d : 0;
-            f.vx += nx * 21;
-            f.vz += nz * 21;
+            f.vx += nx * (isGrave ? 10 : 21);
+            f.vz += nz * (isGrave ? 10 : 21);
             this.emitEvent({
               type: 'trap_explode',
+              trapKind: trap.kind,
               x: trap.x,
               z: trap.z,
               targetId: f.id,
               damage: dmg,
-              comicWord: 'بووووم!',
+              comicWord: isGrave ? 'قبر نفرین!' : 'بووووم!',
             });
             if (f.hp <= 0) {
               f.alive = false;

@@ -174,7 +174,7 @@ export function GameHud({
     if (!moveOrigin.current) return;
     const dx = cx - moveOrigin.current.x;
     const dy = cy - moveOrigin.current.y;
-    const maxR = 38;
+    const maxR = 48;
     const dist = Math.hypot(dx, dy);
     const clamped = Math.min(dist, maxR);
     const kx = dist > 1 ? (dx / dist) * clamped : 0;
@@ -215,7 +215,7 @@ export function GameHud({
     if (!aimOrigin.current) return;
     const dx = cx - aimOrigin.current.x;
     const dy = cy - aimOrigin.current.y;
-    const maxR = 36;
+    const maxR = 46;
     const dist = Math.hypot(dx, dy);
     const clamped = Math.min(dist, maxR);
     const kx = dist > 1 ? (dx / dist) * clamped : 0;
@@ -250,7 +250,13 @@ export function GameHud({
               ? 'radial-gradient(ellipse at center, rgba(0,0,0,0) 64%, rgba(249,115,22,0.14) 92%, rgba(251,146,60,0.24) 100%)'
               : snapshot.realm === 'crystal_forest'
                 ? 'radial-gradient(ellipse at center, rgba(0,0,0,0) 64%, rgba(74,222,128,0.12) 92%, rgba(167,243,208,0.22) 100%)'
-                : 'radial-gradient(ellipse at center, rgba(0,0,0,0) 62%, rgba(125,211,252,0.16) 91%, rgba(186,230,253,0.3) 100%)',
+                : snapshot.realm === 'candy_land'
+                  ? 'radial-gradient(ellipse at center, rgba(0,0,0,0) 64%, rgba(244,114,182,0.14) 92%, rgba(251,207,232,0.24) 100%)'
+                  : snapshot.realm === 'graveyard'
+                    ? 'radial-gradient(ellipse at center, rgba(0,0,0,0) 60%, rgba(168,85,247,0.16) 91%, rgba(88,28,135,0.28) 100%)'
+                    : snapshot.realm === 'desert'
+                      ? 'radial-gradient(ellipse at center, rgba(0,0,0,0) 64%, rgba(234,179,8,0.14) 92%, rgba(253,224,71,0.24) 100%)'
+                      : 'radial-gradient(ellipse at center, rgba(0,0,0,0) 62%, rgba(125,211,252,0.16) 91%, rgba(186,230,253,0.3) 100%)',
         }}
       />
 
@@ -568,7 +574,13 @@ export function GameHud({
                     ? 'rgba(20, 48, 28, 0.88)'
                     : snapshot.realm === 'citadel'
                       ? 'rgba(30, 41, 59, 0.88)'
-                      : 'rgba(10, 32, 54, 0.86)';
+                      : snapshot.realm === 'candy_land'
+                        ? 'rgba(78, 26, 56, 0.88)'
+                        : snapshot.realm === 'graveyard'
+                          ? 'rgba(18, 16, 34, 0.92)'
+                          : snapshot.realm === 'desert'
+                            ? 'rgba(92, 52, 14, 0.88)'
+                            : 'rgba(10, 32, 54, 0.86)';
               const rimStroke =
                 snapshot.realm === 'volcano'
                   ? 'rgba(249, 115, 22, 0.55)'
@@ -576,13 +588,25 @@ export function GameHud({
                     ? 'rgba(74, 222, 128, 0.5)'
                     : snapshot.realm === 'citadel'
                       ? 'rgba(251, 191, 36, 0.5)'
-                      : 'rgba(125, 211, 252, 0.45)';
+                      : snapshot.realm === 'candy_land'
+                        ? 'rgba(244, 114, 182, 0.6)'
+                        : snapshot.realm === 'graveyard'
+                          ? 'rgba(168, 85, 247, 0.58)'
+                          : snapshot.realm === 'desert'
+                            ? 'rgba(250, 204, 21, 0.58)'
+                            : 'rgba(125, 211, 252, 0.45)';
               const laneStroke =
                 snapshot.realm === 'volcano'
                   ? 'rgba(251, 146, 60, 0.25)'
                   : snapshot.realm === 'crystal_forest'
                     ? 'rgba(180, 140, 80, 0.35)'
-                    : 'rgba(186, 230, 253, 0.22)';
+                    : snapshot.realm === 'candy_land'
+                      ? 'rgba(251, 207, 232, 0.28)'
+                      : snapshot.realm === 'graveyard'
+                        ? 'rgba(148, 163, 184, 0.22)'
+                        : snapshot.realm === 'desert'
+                          ? 'rgba(253, 224, 71, 0.28)'
+                          : 'rgba(186, 230, 253, 0.22)';
               return (
                 <div className="hud-minimap-box relative h-[78px] w-[78px] sm:h-[104px] sm:w-[104px] rounded-full bg-slate-950/82 border border-sky-200/30 p-1 shadow-[0_4px_16px_rgba(0,0,0,0.55)]">
                   <svg viewBox="-50 -50 100 100" className="h-full w-full">
@@ -590,6 +614,30 @@ export function GameHud({
                   {/* Causeway cross lanes */}
                   <line x1="-38" y1="0" x2="38" y2="0" stroke={laneStroke} strokeWidth="3.5" />
                   <line x1="0" y1="-38" x2="0" y2="38" stroke={laneStroke} strokeWidth="2.5" />
+                  {/* Environmental Hazards (Lava River, Swamp, Grave Traps, Caramel, Quicksand) */}
+                  {(snapshot.traps ?? []).map((t) => {
+                    const fill =
+                      t.kind === 'lava_river'
+                        ? 'rgba(249, 115, 22, 0.72)'
+                        : t.kind === 'swamp'
+                          ? 'rgba(132, 204, 22, 0.55)'
+                          : t.kind === 'grave'
+                            ? 'rgba(168, 85, 247, 0.62)'
+                            : t.kind === 'caramel'
+                              ? 'rgba(245, 158, 11, 0.55)'
+                              : t.kind === 'quicksand'
+                                ? 'rgba(217, 119, 6, 0.58)'
+                                : 'rgba(239, 68, 68, 0.45)';
+                    return (
+                      <circle
+                        key={t.id}
+                        cx={(t.x / ARENA_RADIUS) * 43}
+                        cy={(t.z / ARENA_RADIUS) * 43}
+                        r={Math.max(1.5, (t.radius / ARENA_RADIUS) * 43)}
+                        fill={fill}
+                      />
+                    );
+                  })}
                   {/* Team Base Camp Markers */}
                   <circle
                     cx={(TEAM_META.blue.baseX / ARENA_RADIUS) * 43}
@@ -732,7 +780,7 @@ export function GameHud({
 
       {/* BOTTOM-LEFT (FAR EDGE): Quick Emotes + Upgraded Hook directly ABOVE Left Movement Joystick */}
       {me && !snapshot.winner && (
-        <div className="hud-bottom-dock pointer-events-auto fixed bottom-4 left-2 sm:left-4 flex flex-col items-center gap-2">
+        <div className="hud-bottom-dock pointer-events-auto fixed bottom-5 left-4 sm:left-[12%] md:left-[16%] flex flex-col items-center gap-2">
           {/* Quick Expressive Text Emote Icons */}
           <div className="flex items-center gap-1.5">
             <button
@@ -808,28 +856,28 @@ export function GameHud({
             onPointerUp={handleMoveEnd}
             onPointerCancel={handleMoveEnd}
             style={{ touchAction: 'none' }}
-            className={`hud-joystick-outer relative flex h-24 w-24 sm:h-28 sm:w-28 items-center justify-center rounded-full border-2 border-sky-300/45 bg-slate-950/48 shadow-[0_6px_22px_rgba(0,0,0,0.45)] cursor-grab active:cursor-grabbing ${
+            className={`hud-joystick-outer relative flex h-[124px] w-[124px] sm:h-36 sm:w-36 items-center justify-center rounded-full border-2 border-sky-300/50 bg-slate-950/48 shadow-[0_6px_24px_rgba(0,0,0,0.48)] cursor-grab active:cursor-grabbing ${
               moveHidden
                 ? 'opacity-0 scale-90 transition-all duration-1000 ease-out'
                 : 'opacity-100 scale-100 transition-all duration-200 ease-out'
             }`}
           >
-            <span className="pointer-events-none absolute top-2 h-1.5 w-1.5 rounded-full bg-sky-200/40" />
-            <span className="pointer-events-none absolute bottom-2 h-1.5 w-1.5 rounded-full bg-sky-200/40" />
-            <span className="pointer-events-none absolute left-2 h-1.5 w-1.5 rounded-full bg-sky-200/40" />
-            <span className="pointer-events-none absolute right-2 h-1.5 w-1.5 rounded-full bg-sky-200/40" />
+            <span className="pointer-events-none absolute top-2.5 h-2 w-2 rounded-full bg-sky-200/45" />
+            <span className="pointer-events-none absolute bottom-2.5 h-2 w-2 rounded-full bg-sky-200/45" />
+            <span className="pointer-events-none absolute left-2.5 h-2 w-2 rounded-full bg-sky-200/45" />
+            <span className="pointer-events-none absolute right-2.5 h-2 w-2 rounded-full bg-sky-200/45" />
 
             <div
-              className={`hud-joystick-knob pointer-events-none flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-full border-2 transition-colors ${
+              className={`hud-joystick-knob pointer-events-none flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-full border-2 transition-colors ${
                 moveKnob.active
-                  ? 'bg-sky-400/90 border-white shadow-[0_0_16px_rgba(56,189,248,0.75)]'
-                  : 'bg-sky-300/70 border-white/70'
+                  ? 'bg-sky-400/90 border-white shadow-[0_0_18px_rgba(56,189,248,0.8)]'
+                  : 'bg-sky-300/72 border-white/75'
               }`}
               style={{
                 transform: `translate(${moveKnob.x}px, ${moveKnob.y}px)`,
               }}
             >
-              <span className="text-[10px] font-black text-slate-950">حرکت</span>
+              <span className="text-[11px] sm:text-xs font-black text-slate-950">حرکت</span>
             </div>
           </div>
         </div>
@@ -837,7 +885,7 @@ export function GameHud({
 
       {/* BOTTOM-CENTER: Hero Magic Special (E) + Hero Mystical Power (R) side by side */}
       {me && !snapshot.winner && (
-        <div className="hud-bottom-dock pointer-events-auto fixed bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-2.5">
+        <div className="hud-bottom-dock pointer-events-auto fixed bottom-5 left-1/2 -translate-x-1/2 flex items-center gap-1.5 sm:gap-2.5">
           {/* Hero Magic Special (ضربه جادویی - E) */}
           <button
             type="button"
@@ -847,7 +895,7 @@ export function GameHud({
             }}
             title={`${myPreset?.specialNameFa ?? 'ضربه جادویی'} (E یا کلیک راست)`}
             aria-label={myPreset?.specialNameFa ?? 'ضربه جادویی'}
-            className={`hud-skill-btn flex h-13 w-13 sm:h-15 sm:w-15 flex-col items-center justify-center rounded-full border-2 transition active:scale-90 cursor-pointer tabular-nums-fa ${
+            className={`hud-skill-btn flex h-11 w-11 sm:h-15 sm:w-15 flex-col items-center justify-center rounded-full border-2 transition active:scale-90 cursor-pointer tabular-nums-fa ${
               me.smashCooldown > 0
                 ? 'bg-slate-950/75 border-white/15 text-slate-400'
                 : 'bg-gradient-to-br from-amber-500 to-orange-600 border-amber-200/85 text-white hover:from-amber-400 shadow-[0_4px_18px_rgba(245,158,11,0.45)]'
@@ -885,7 +933,7 @@ export function GameHud({
                     }
                   : undefined
               }
-              className={`hud-skill-btn flex h-13 w-13 sm:h-15 sm:w-15 flex-col items-center justify-center rounded-full border-2 transition active:scale-90 cursor-pointer tabular-nums-fa ${
+              className={`hud-skill-btn flex h-11 w-11 sm:h-15 sm:w-15 flex-col items-center justify-center rounded-full border-2 transition active:scale-90 cursor-pointer tabular-nums-fa ${
                 (me.mysticActiveTimer ?? 0) > 0
                   ? 'bg-gradient-to-br from-fuchsia-500 to-amber-400 border-white text-slate-950 animate-pulse'
                   : (me.mysticCooldown ?? 0) > 0
@@ -916,7 +964,7 @@ export function GameHud({
 
       {/* BOTTOM-RIGHT (FAR EDGE): Dash directly ABOVE Right Directional Attack Joystick (Auto-Attack Active!) */}
       {me && !snapshot.winner && (
-        <div className="hud-bottom-dock pointer-events-auto fixed bottom-4 right-2 sm:right-4 flex flex-col items-center gap-2">
+        <div className="hud-bottom-dock pointer-events-auto fixed bottom-5 right-4 sm:right-[12%] md:right-[16%] flex flex-col items-center gap-2">
           {/* Dash (دَش) — Positioned directly ABOVE Right Attack Joystick */}
           <button
             type="button"
@@ -961,13 +1009,13 @@ export function GameHud({
             onPointerCancel={handleAimEnd}
             style={{ touchAction: 'none' }}
             title={`حمله خودکار در برد مؤثر فعال است · برای هدف‌گیری دستی بکش`}
-            className={`hud-joystick-outer relative flex h-24 w-24 sm:h-28 sm:w-28 items-center justify-center rounded-full border-2 border-rose-300/60 bg-slate-950/52 shadow-[0_6px_24px_rgba(244,63,94,0.3)] cursor-crosshair ${
+            className={`hud-joystick-outer relative flex h-[124px] w-[124px] sm:h-36 sm:w-36 items-center justify-center rounded-full border-2 border-rose-300/65 bg-slate-950/52 shadow-[0_6px_26px_rgba(244,63,94,0.34)] cursor-crosshair ${
               aimHidden
                 ? 'opacity-0 scale-90 transition-all duration-1000 ease-out'
                 : 'opacity-100 scale-100 transition-all duration-200 ease-out'
             }`}
           >
-            <span className="pointer-events-none absolute -top-2.5 rounded-full bg-emerald-500/90 px-1.5 py-0.2 text-[8px] font-black text-slate-950 shadow">
+            <span className="pointer-events-none absolute -top-2.5 rounded-full bg-emerald-500/90 px-2 py-0.5 text-[9px] font-black text-slate-950 shadow">
               خودکار
             </span>
             {aimKnob.active && (
@@ -975,14 +1023,14 @@ export function GameHud({
                 className="pointer-events-none absolute inset-0 flex items-center justify-end pr-0.5"
                 style={{ transform: `rotate(${aimKnob.angleDeg}deg)` }}
               >
-                <div className="h-0 w-0 border-y-[7px] border-l-[11px] border-y-transparent border-l-amber-300 drop-shadow-[0_0_6px_rgba(253,224,71,0.9)]" />
+                <div className="h-0 w-0 border-y-[8px] border-l-[12px] border-y-transparent border-l-amber-300 drop-shadow-[0_0_6px_rgba(253,224,71,0.9)]" />
               </div>
             )}
 
             <div
-              className={`hud-joystick-knob pointer-events-none flex h-12 w-12 sm:h-14 sm:w-14 flex-col items-center justify-center rounded-full border-2 transition-colors ${
+              className={`hud-joystick-knob pointer-events-none flex h-14 w-14 sm:h-16 sm:w-16 flex-col items-center justify-center rounded-full border-2 transition-colors ${
                 aimKnob.active
-                  ? 'bg-gradient-to-br from-rose-400 to-red-600 border-amber-200 text-white shadow-[0_0_20px_rgba(244,63,94,0.85)]'
+                  ? 'bg-gradient-to-br from-rose-400 to-red-600 border-amber-200 text-white shadow-[0_0_22px_rgba(244,63,94,0.88)]'
                   : 'bg-gradient-to-br from-sky-400 to-rose-500 border-white/80 text-slate-950'
               }`}
               style={{
@@ -990,9 +1038,9 @@ export function GameHud({
               }}
             >
               {mountedTurret ? (
-                <Crosshair className="h-4 w-4 sm:h-5 sm:w-5 stroke-[2.5]" />
+                <Crosshair className="h-5 w-5 sm:h-6 sm:w-6 stroke-[2.5]" />
               ) : (
-                <Swords className="h-4 w-4 sm:h-5 sm:w-5 stroke-[2.5]" />
+                <Swords className="h-5 w-5 sm:h-6 sm:w-6 stroke-[2.5]" />
               )}
               <span className="text-[9px] sm:text-[10px] font-black leading-none mt-0.5">
                 {mountedTurret ? 'رگبار' : mySpecialWeapon?.shortNameFa ?? myPreset?.weaponNameFa ?? 'ضربه'}

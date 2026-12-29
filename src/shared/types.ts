@@ -10,13 +10,30 @@ export type HeroStyle =
   | 'zoleikha'
   | 'custom';
 
-export type RealmId = 'glacier' | 'volcano' | 'crystal_forest' | 'citadel';
+export type RealmId =
+  | 'glacier'
+  | 'volcano'
+  | 'crystal_forest'
+  | 'citadel'
+  | 'candy_land'
+  | 'graveyard'
+  | 'desert';
 
 export type Difficulty = 'easy' | 'normal' | 'epic';
 
 export type GameMode = 'offline' | 'online';
 
-export type NpcKind = 'penguin' | 'snowman' | 'yeti' | 'demon' | 'lion' | 'grizzly' | 'polar_bear';
+export type NpcKind =
+  | 'penguin'
+  | 'snowman'
+  | 'yeti'
+  | 'demon'
+  | 'lion'
+  | 'grizzly'
+  | 'polar_bear'
+  | 'skeleton'
+  | 'gingerbread'
+  | 'sand_golem';
 
 export type ResourceKind = 'tree' | 'iron' | 'crystal';
 
@@ -692,7 +709,7 @@ export const REALM_PRESETS: RealmPreset[] = [
   {
     id: 'volcano',
     titleFa: 'آتشفشان یخ‌زده',
-    subtitleFa: 'یخ سیاه در محاصره گدازه‌ها',
+    subtitleFa: 'رود آتشفشانی و تله‌های گدازه',
     badgeColor: '#f97316',
     skyTopHex: 0x1b0b12,
     skyHorizonHex: 0x4c1d1b,
@@ -701,16 +718,16 @@ export const REALM_PRESETS: RealmPreset[] = [
     auroraHex2: 0xfacc15,
     seaHex: 0xb91c1c,
     cliffHex: 0x292524,
-    keyLightHex: 0xffd7b3,
-    hemiSkyHex: 0xfdba74,
-    hemiGroundHex: 0x451a03,
+    keyLightHex: 0xffe4c4,
+    hemiSkyHex: 0xfed7aa,
+    hemiGroundHex: 0x7c2d12,
     ambientParticleHex: 0xfb923c,
     isEmberRising: true,
   },
   {
     id: 'crystal_forest',
     titleFa: 'جنگل طبیعی',
-    subtitleFa: 'دشت سرسبز با شیر و خرس گریزلی',
+    subtitleFa: 'دشت سرسبز با مرداب، شیر و خرس',
     badgeColor: '#22c55e',
     skyTopHex: 0x1d6fa5,
     skyHorizonHex: 0x87ceeb,
@@ -740,6 +757,58 @@ export const REALM_PRESETS: RealmPreset[] = [
     hemiSkyHex: 0xbae6fd,
     hemiGroundHex: 0x334155,
     ambientParticleHex: 0xfffbeb,
+  },
+  {
+    id: 'candy_land',
+    titleFa: 'سرزمین شیرینی‌ها',
+    subtitleFa: 'دشت شکلاتی، تله کارامل و غول شیرینی',
+    badgeColor: '#f472b6',
+    skyTopHex: 0x3b1d5e,
+    skyHorizonHex: 0xf9a8d4,
+    fogHex: 0x8b4675,
+    auroraHex1: 0xfde047,
+    auroraHex2: 0x67e8f9,
+    seaHex: 0xdb2777,
+    cliffHex: 0xf472b6,
+    keyLightHex: 0xfff5e4,
+    hemiSkyHex: 0xfbcfe8,
+    hemiGroundHex: 0x6b2152,
+    ambientParticleHex: 0xfef08a,
+  },
+  {
+    id: 'graveyard',
+    titleFa: 'گورستان ارواح',
+    subtitleFa: 'تله‌های قبر نفرین‌شده و اسکلت سرگردان',
+    badgeColor: '#a855f7',
+    skyTopHex: 0x090814,
+    skyHorizonHex: 0x241d38,
+    fogHex: 0x1a162b,
+    auroraHex1: 0x34d399,
+    auroraHex2: 0xa855f7,
+    seaHex: 0x111827,
+    cliffHex: 0x475569,
+    keyLightHex: 0xf3e8ff,
+    hemiSkyHex: 0xc4b5fd,
+    hemiGroundHex: 0x334155,
+    ambientParticleHex: 0x6ee7b7,
+    isEmberRising: true,
+  },
+  {
+    id: 'desert',
+    titleFa: 'صحرای باستانی',
+    subtitleFa: 'شن‌های روان، ابلیسک طلایی و نگهبان شن',
+    badgeColor: '#eab308',
+    skyTopHex: 0x1d4ed8,
+    skyHorizonHex: 0xfde68a,
+    fogHex: 0xb45309,
+    auroraHex1: 0xfef08a,
+    auroraHex2: 0xfb923c,
+    seaHex: 0x92400e,
+    cliffHex: 0xd97706,
+    keyLightHex: 0xfff7cc,
+    hemiSkyHex: 0xfef3c7,
+    hemiGroundHex: 0x78350f,
+    ambientParticleHex: 0xfde68a,
   },
 ];
 
@@ -982,6 +1051,7 @@ export interface FighterState {
   smashCooldown: number;
   dashTimer: number;
   dashCooldown: number;
+  dashStrikeTimer?: number;
   hookCooldown: number;
   mysticCooldown: number;
   mysticActiveTimer: number;
@@ -1062,8 +1132,17 @@ export interface AnimalState {
   wanderTimer: number;
 }
 
+export type TrapKind =
+  | 'volcano_mine'
+  | 'lava_river'
+  | 'swamp'
+  | 'grave'
+  | 'caramel'
+  | 'quicksand';
+
 export interface TrapState {
   id: string;
+  kind: TrapKind;
   x: number;
   z: number;
   armed: boolean;
@@ -1144,6 +1223,7 @@ export type GameEventType =
   | 'brick_explode'
   | 'pigeon_hit'
   | 'dash'
+  | 'dash_super_attack'
   | 'hook_cast'
   | 'hook_hit'
   | 'fireball_cast'
@@ -1183,6 +1263,7 @@ export interface GameEvent {
   level?: number;
   resourceKind?: ResourceKind;
   npcKind?: NpcKind;
+  trapKind?: TrapKind;
   heroStyle?: HeroStyle;
   mysticPower?: MysticPowerId;
   hookKind?: HookUpgradeId;

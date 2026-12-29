@@ -307,11 +307,11 @@ export function MenuOverlays({
               </div>
             </div>
 
-            {/* 4 Playable Realms Selector (Live 3D Preview behind glass!) */}
+            {/* 7 Playable Realms Selector (Live 3D Preview behind glass!) */}
             <div>
               <div className="flex items-center gap-1.5 text-xs font-semibold text-sky-200/85 mb-1.5">
                 <MapIcon className="w-3.5 h-3.5 text-sky-300" />
-                <span>انتخاب سرزمین نبرد</span>
+                <span>انتخاب سرزمین نبرد ({formatPersianNumber(REALM_PRESETS.length)} سرزمین)</span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {REALM_PRESETS.map((r) => {

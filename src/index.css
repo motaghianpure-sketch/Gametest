@@ -118,20 +118,20 @@
     height: 74px !important;
   }
   .hud-joystick-outer {
-    width: 82px !important;
-    height: 82px !important;
+    width: 118px !important;
+    height: 118px !important;
   }
   .hud-joystick-knob {
-    width: 38px !important;
-    height: 38px !important;
+    width: 54px !important;
+    height: 54px !important;
   }
   .hud-bottom-dock {
-    bottom: 0.45rem !important;
-    gap: 0.35rem !important;
+    bottom: 0.65rem !important;
+    gap: 0.4rem !important;
   }
   .hud-skill-btn {
-    width: 44px !important;
-    height: 44px !important;
+    width: 46px !important;
+    height: 46px !important;
   }
 }
 

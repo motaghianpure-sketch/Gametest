@@ -13,6 +13,7 @@ import {
   SpecialWeaponId,
   TEAM_META,
   TeamId,
+  TrapKind,
   getHeroPreset,
   getSkinPreset,
 } from '../shared/types.ts';
@@ -458,11 +459,191 @@ export function createVoxelTexturePack(maxAnisotropy: number): VoxelTexturePack 
     maxAnisotropy
   );
 
+  // 5. 32-BIT HD PIXEL ART Candy Land Frosted Wafer, Chocolate Seams & Rainbow Sprinkles
+  const candyLandFloor = makePixelCanvasTexture(
+    512,
+    (ctx, s) => {
+      const ramp = [
+        '#8a3b64',
+        '#a84878',
+        '#c25b8d',
+        '#da71a3',
+        '#ec8ab8',
+        '#f7a6cc',
+        '#fbc2de',
+        '#fde0ee',
+      ];
+      const px = 2;
+      for (let by = 0; by < s; by += 128) {
+        for (let bx = 0; bx < s; bx += 128) {
+          const alt = ((bx + by) / 128) & 1;
+          for (let ly = 0; ly < 128; ly += px) {
+            for (let lx = 0; lx < 128; lx += px) {
+              const swirl =
+                Math.sin((lx + ly) * 0.07) * 0.1 +
+                Math.cos((lx - ly) * 0.05) * 0.08 +
+                (alt ? 0.08 : -0.04);
+              const t = Math.max(0.08, Math.min(0.95, 0.72 - (lx + ly) / 380 + swirl));
+              ctx.fillStyle = bayerPick((bx + lx) / px, (by + ly) / px, t, ramp);
+              ctx.fillRect(bx + lx, by + ly, px, px);
+            }
+          }
+          // Cream frosting bevels & milk-chocolate wafer grooves
+          ctx.fillStyle = '#fff5fa';
+          ctx.fillRect(bx, by, 126, 2);
+          ctx.fillRect(bx, by, 2, 126);
+          ctx.fillStyle = '#fbcfe8';
+          ctx.fillRect(bx + 2, by + 2, 122, 2);
+          ctx.fillRect(bx + 2, by + 2, 2, 122);
+          ctx.fillStyle = '#5b233f';
+          ctx.fillRect(bx, by + 126, 128, 2);
+          ctx.fillRect(bx + 126, by, 2, 128);
+          // Delicate wafer waffle cross-hatch
+          ctx.fillStyle = 'rgba(255, 245, 250, 0.22)';
+          for (let d = 24; d < 120; d += 32) {
+            ctx.fillRect(bx + 8, by + d, 112, 2);
+            ctx.fillRect(bx + d, by + 8, 2, 112);
+          }
+        }
+      }
+      // Crisp 32-bit colorful candy sprinkles scattered over frosting
+      const sprinkles = ['#fde047', '#38bdf8', '#4ade80', '#fb7185', '#c084fc', '#ffffff'];
+      for (let k = 0; k < 140; k++) {
+        const sx = ((k * 37 + 11) % 248) * 2;
+        const sy = ((k * 53 + 7) % 248) * 2;
+        ctx.fillStyle = 'rgba(88, 28, 60, 0.35)';
+        ctx.fillRect(sx + 2, sy + 2, k % 2 === 0 ? 8 : 4, k % 2 === 0 ? 4 : 8);
+        ctx.fillStyle = sprinkles[k % sprinkles.length];
+        ctx.fillRect(sx, sy, k % 2 === 0 ? 8 : 4, k % 2 === 0 ? 4 : 8);
+      }
+    },
+    14,
+    maxAnisotropy
+  );
+
+  // 6. 32-BIT HD PIXEL ART Haunted Graveyard Mossy Slate Flagstones & Cursed Soil
+  const graveyardFloor = makePixelCanvasTexture(
+    512,
+    (ctx, s) => {
+      const ramp = [
+        '#10121c',
+        '#161926',
+        '#1d2131',
+        '#252a3d',
+        '#2e344a',
+        '#384058',
+        '#434d68',
+        '#505c7a',
+      ];
+      const px = 2;
+      for (let by = 0; by < s; by += 128) {
+        for (let bx = 0; bx < s; bx += 128) {
+          for (let ly = 0; ly < 128; ly += px) {
+            for (let lx = 0; lx < 128; lx += px) {
+              const grain =
+                Math.sin(lx * 0.11 + by * 0.03) * 0.09 +
+                Math.cos(ly * 0.09 - bx * 0.04) * 0.08;
+              const t = Math.max(0.05, Math.min(0.92, 0.68 - (lx + ly) / 340 + grain));
+              ctx.fillStyle = bayerPick((bx + lx) / px, (by + ly) / px, t, ramp);
+              ctx.fillRect(bx + lx, by + ly, px, px);
+            }
+          }
+          // Weathered moonlit stone bevel & deep soil mortar
+          ctx.fillStyle = '#64748b';
+          ctx.fillRect(bx, by, 126, 2);
+          ctx.fillRect(bx, by, 2, 126);
+          ctx.fillStyle = '#07080d';
+          ctx.fillRect(bx, by + 126, 128, 2);
+          ctx.fillRect(bx + 126, by, 2, 128);
+          ctx.fillStyle = '#0d1018';
+          ctx.fillRect(bx + 2, by + 124, 124, 2);
+          ctx.fillRect(bx + 124, by + 2, 2, 124);
+        }
+      }
+      // Eerie mossy emerald-teal cracks & dark graveyard dirt patches
+      ctx.fillStyle = '#064e3b';
+      for (let k = 0; k < 56; k++) {
+        const mx = ((k * 43 + 9) % 244) * 2;
+        const my = ((k * 61 + 5) % 244) * 2;
+        ctx.fillRect(mx, my, 10, 6);
+        ctx.fillStyle = '#10b981';
+        ctx.fillRect(mx + 2, my + 2, 4, 2);
+        ctx.fillStyle = '#064e3b';
+      }
+      // Fractured stone lines with faint spectral purple mist sheen
+      ctx.fillStyle = 'rgba(7, 8, 13, 0.85)';
+      drawPixelLine(ctx, 28, 48, 178, 138, 2);
+      drawPixelLine(ctx, 310, 250, 466, 412, 2);
+      drawPixelLine(ctx, 74, 344, 220, 410, 2);
+      ctx.fillStyle = 'rgba(168, 85, 247, 0.32)';
+      drawPixelLine(ctx, 28, 46, 178, 136, 2);
+      drawPixelLine(ctx, 310, 248, 466, 410, 2);
+    },
+    14,
+    maxAnisotropy
+  );
+
+  // 7. 32-BIT HD PIXEL ART Ancient Desert Golden Sandstone & Wind-Carved Dunes
+  const desertFloor = makePixelCanvasTexture(
+    512,
+    (ctx, s) => {
+      const ramp = [
+        '#854d0e',
+        '#9a5b13',
+        '#b46918',
+        '#ca7a1e',
+        '#d98b26',
+        '#e5a035',
+        '#f0b94f',
+        '#f8d070',
+      ];
+      const px = 2;
+      for (let by = 0; by < s; by += 128) {
+        for (let bx = 0; bx < s; bx += 128) {
+          for (let ly = 0; ly < 128; ly += px) {
+            for (let lx = 0; lx < 128; lx += px) {
+              const ripple =
+                Math.sin((lx * 0.06 + ly * 0.14)) * 0.14 +
+                Math.cos((lx - ly) * 0.04) * 0.07;
+              const t = Math.max(0.08, Math.min(0.95, 0.62 - (lx + ly) / 420 + ripple));
+              ctx.fillStyle = bayerPick((bx + lx) / px, (by + ly) / px, t, ramp);
+              ctx.fillRect(bx + lx, by + ly, px, px);
+            }
+          }
+          // Sun-bleached sandstone bevels & warm ochre seams
+          ctx.fillStyle = '#fef3c7';
+          ctx.fillRect(bx, by, 126, 2);
+          ctx.fillRect(bx, by, 2, 126);
+          ctx.fillStyle = '#713f12';
+          ctx.fillRect(bx, by + 126, 128, 2);
+          ctx.fillRect(bx + 126, by, 2, 128);
+          // Subtle turquoise ancient desert corner jewel inlay
+          ctx.fillStyle = '#0f766e';
+          ctx.fillRect(bx + 10, by + 10, 8, 8);
+          ctx.fillStyle = '#2dd4bf';
+          ctx.fillRect(bx + 12, by + 12, 4, 4);
+        }
+      }
+      // Sparkling 2px sunlit quartz sand grains
+      ctx.fillStyle = '#fffbeb';
+      for (let k = 0; k < 96; k++) {
+        const gx = ((k * 37 + 13) % 256) * 2;
+        const gy = ((k * 59 + 17) % 256) * 2;
+        ctx.fillRect(gx, gy, 2, 2);
+      }
+    },
+    14,
+    maxAnisotropy
+  );
+
   const realmFloors: Record<RealmId, THREE.CanvasTexture> = {
     glacier: glacierFloor,
     volcano: volcanoFloor,
     crystal_forest: crystalForestFloor,
     citadel: citadelFloor,
+    candy_land: candyLandFloor,
+    graveyard: graveyardFloor,
+    desert: desertFloor,
   };
 
   // High-precision 32-bit 512x512 bump map aligned with the 128x128 beveled slabs + fine 2px micro-relief!
@@ -853,6 +1034,9 @@ export function createVoxelTexturePack(maxAnisotropy: number): VoxelTexturePack 
     volcanoFloor,
     crystalForestFloor,
     citadelFloor,
+    candyLandFloor,
+    graveyardFloor,
+    desertFloor,
     floorBump,
     snowBank,
     pineBark,
@@ -2547,6 +2731,194 @@ export function createNpcVoxelModel(kind: NpcKind, textures: VoxelTexturePack): 
     tuft.position.set(0, 1.18, -1.7);
 
     bodyGroup.add(body, mane, head, snout, nose, eL, eR, bL, bR, leftArm, rightArm, tail, tuft);
+  } else if (kind === 'skeleton') {
+    // Wandering Cemetery Skeleton (اسکلت سرگردان) with voxel skull, ribcage, glowing spirit eyes & rusty blade!
+    const boneMat = reg(new THREE.MeshStandardMaterial({ color: 0xe7e5e4, roughness: 0.65 }));
+    const boneDarkMat = reg(new THREE.MeshStandardMaterial({ color: 0xa8a29e, roughness: 0.72 }));
+    const socketMat = new THREE.MeshBasicMaterial({ color: 0x09090b });
+    const eyeGlow = new THREE.MeshBasicMaterial({ color: 0x34d399 });
+    const rustSwordMat = new THREE.MeshStandardMaterial({
+      color: 0x78716c,
+      roughness: 0.55,
+      metalness: 0.65,
+    });
+
+    // Thin bony legs & feet
+    const legL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.88, 0.18), boneMat);
+    legL.position.set(-0.22, 0.44, 0);
+    legL.castShadow = true;
+    const legR = legL.clone();
+    legR.position.x = 0.22;
+
+    // Pelvis & spine column
+    const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.24, 0.36), boneDarkMat);
+    pelvis.position.set(0, 0.94, 0);
+    const spine = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.96, 0.22), boneDarkMat);
+    spine.position.set(0, 1.48, -0.04);
+
+    // Sculpted voxel ribcage bars
+    const ribs = new THREE.Group();
+    for (let r = 0; r < 3; r++) {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.76 - r * 0.06, 0.14, 0.44), boneMat);
+      rib.position.set(0, 1.72 - r * 0.24, 0.02);
+      rib.castShadow = true;
+      ribs.add(rib);
+    }
+
+    // Skull with dark eye sockets, glowing emerald soul pupils & bony jaw
+    const skull = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.72, 0.72), boneMat);
+    skull.position.set(0, 2.34, 0.04);
+    skull.castShadow = true;
+    const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.22, 0.5), boneDarkMat);
+    jaw.position.set(0, 1.94, 0.1);
+    const sockL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.18, 0.08), socketMat);
+    sockL.position.set(-0.18, 2.38, 0.4);
+    const sockR = sockL.clone();
+    sockR.position.x = 0.18;
+    const eL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), eyeGlow);
+    eL.position.set(-0.18, 2.38, 0.42);
+    const eR = eL.clone();
+    eR.position.x = 0.18;
+    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 0.08), socketMat);
+    nose.position.set(0, 2.2, 0.4);
+
+    // Bony arms + rusty graveyard blade in right hand
+    leftArm.position.set(-0.54, 1.78, 0);
+    const armL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.86, 0.16), boneMat);
+    armL.position.y = -0.36;
+    armL.castShadow = true;
+    leftArm.add(armL);
+
+    rightArm.position.set(0.54, 1.78, 0);
+    const armR = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.86, 0.16), boneMat);
+    armR.position.y = -0.36;
+    armR.castShadow = true;
+    const swordBlade = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 1.25), rustSwordMat);
+    swordBlade.position.set(0, -0.74, 0.56);
+    const swordGuard = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.12), boneDarkMat);
+    swordGuard.position.set(0, -0.74, 0.04);
+    rightArm.add(armR, swordBlade, swordGuard);
+
+    bodyGroup.add(legL, legR, pelvis, spine, ribs, skull, jaw, sockL, sockR, eL, eR, nose, leftArm, rightArm);
+  } else if (kind === 'gingerbread') {
+    // Festive Candy Land Gingerbread Warrior (غول شیرینی) with icing trim, gumdrops & candy-cane club!
+    const cookieMat = reg(new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.78 }));
+    const icingMat = reg(new THREE.MeshStandardMaterial({ color: 0xfff7ed, roughness: 0.42 }));
+    const pinkCandy = new THREE.MeshStandardMaterial({
+      color: 0xf43f5e,
+      emissive: 0x9f1239,
+      emissiveIntensity: 0.25,
+      roughness: 0.28,
+    });
+    const cyanCandy = new THREE.MeshStandardMaterial({ color: 0x22d3ee, roughness: 0.25 });
+    const darkMat = new THREE.MeshBasicMaterial({ color: 0x291508 });
+
+    const legL = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.72, 0.44), cookieMat);
+    legL.position.set(-0.32, 0.36, 0);
+    legL.castShadow = true;
+    const legR = legL.clone();
+    legR.position.x = 0.32;
+
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(1.18, 1.15, 0.62), cookieMat);
+    torso.position.y = 1.28;
+    torso.castShadow = true;
+
+    const btn1 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.14), pinkCandy);
+    btn1.position.set(0, 1.5, 0.34);
+    const btn2 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.14), cyanCandy);
+    btn2.position.set(0, 1.16, 0.34);
+    const bowtie = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.2, 0.14), pinkCandy);
+    bowtie.position.set(0, 1.82, 0.34);
+
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.88, 0.68), cookieMat);
+    head.position.set(0, 2.32, 0.04);
+    head.castShadow = true;
+    const frostCap = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.22, 0.74), icingMat);
+    frostCap.position.set(0, 2.74, 0.04);
+    const eL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.08), darkMat);
+    eL.position.set(-0.22, 2.38, 0.4);
+    const eR = eL.clone();
+    eR.position.x = 0.22;
+    const smile = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.1, 0.08), icingMat);
+    smile.position.set(0, 2.1, 0.4);
+
+    leftArm.position.set(-0.78, 1.68, 0);
+    const armL = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.88, 0.38), cookieMat);
+    armL.position.y = -0.34;
+    armL.castShadow = true;
+    leftArm.add(armL);
+
+    rightArm.position.set(0.78, 1.68, 0);
+    const armR = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.88, 0.38), cookieMat);
+    armR.position.y = -0.34;
+    armR.castShadow = true;
+    // Candy-cane club
+    const caneShaft = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 1.32), icingMat);
+    caneShaft.position.set(0, -0.72, 0.56);
+    const caneStripe = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.46), pinkCandy);
+    caneStripe.position.set(0, -0.72, 0.82);
+    const caneHook = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.44, 0.24), pinkCandy);
+    caneHook.position.set(0, -0.52, 1.18);
+    rightArm.add(armR, caneShaft, caneStripe, caneHook);
+
+    bodyGroup.add(legL, legR, torso, btn1, btn2, bowtie, head, frostCap, eL, eR, smile, leftArm, rightArm);
+  } else if (kind === 'sand_golem') {
+    // Ancient Desert Sandstone Guardian (نگهبان شن) with golden pharaoh crest & glowing turquoise runes!
+    const sandMat = reg(new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.78 }));
+    const darkStone = reg(new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.82 }));
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: 0xfbbf24,
+      roughness: 0.25,
+      metalness: 0.8,
+    });
+    const runeMat = new THREE.MeshStandardMaterial({
+      color: 0x2dd4bf,
+      emissive: 0x14b8a6,
+      emissiveIntensity: 1.5,
+      roughness: 0.2,
+    });
+
+    const legL = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.88, 0.62), darkStone);
+    legL.position.set(-0.44, 0.44, 0);
+    legL.castShadow = true;
+    const legR = legL.clone();
+    legR.position.x = 0.44;
+
+    const chest = new THREE.Mesh(new THREE.BoxGeometry(1.78, 1.48, 1.16), sandMat);
+    chest.position.y = 1.56;
+    chest.castShadow = true;
+    const collar = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.26, 1.24), goldMat);
+    collar.position.y = 2.24;
+    const coreRune = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.56, 1.22), runeMat);
+    coreRune.position.y = 1.58;
+
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.88, 0.92), sandMat);
+    head.position.set(0, 2.74, 0.08);
+    head.castShadow = true;
+    const crest = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.3, 0.84), goldMat);
+    crest.position.set(0, 3.16, 0.06);
+    const eL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.14, 0.08), runeMat);
+    eL.position.set(-0.22, 2.78, 0.55);
+    const eR = eL.clone();
+    eR.position.x = 0.22;
+
+    leftArm.position.set(-1.16, 1.98, 0);
+    const armL = new THREE.Mesh(new THREE.BoxGeometry(0.56, 1.48, 0.58), sandMat);
+    armL.position.y = -0.62;
+    armL.castShadow = true;
+    const bandL = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.22, 0.64), goldMat);
+    bandL.position.y = -1.16;
+    leftArm.add(armL, bandL);
+
+    rightArm.position.set(1.16, 1.98, 0);
+    const armR = new THREE.Mesh(new THREE.BoxGeometry(0.56, 1.48, 0.58), sandMat);
+    armR.position.y = -0.62;
+    armR.castShadow = true;
+    const bandR = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.22, 0.64), goldMat);
+    bandR.position.y = -1.16;
+    rightArm.add(armR, bandR);
+
+    bodyGroup.add(legL, legR, chest, collar, coreRune, head, crest, eL, eR, leftArm, rightArm);
   } else {
     const furMat = reg(
       new THREE.MeshStandardMaterial({ color: 0xe2f3ff, roughness: 0.85, metalness: 0.05 })
@@ -2604,13 +2976,17 @@ export function createNpcVoxelModel(kind: NpcKind, textures: VoxelTexturePack): 
   labelSprite.position.y =
     kind === 'yeti'
       ? 4.3
-      : kind === 'demon'
-        ? 3.7
-        : kind === 'snowman'
-          ? 3.5
-          : kind === 'grizzly' || kind === 'polar_bear' || kind === 'lion'
-            ? 2.85
-            : 2.65;
+      : kind === 'sand_golem'
+        ? 4.0
+        : kind === 'demon'
+          ? 3.7
+          : kind === 'snowman' || kind === 'gingerbread'
+            ? 3.55
+            : kind === 'skeleton'
+              ? 3.35
+              : kind === 'grizzly' || kind === 'polar_bear' || kind === 'lion'
+                ? 2.85
+                : 2.65;
   root.add(labelSprite);
 
   return {
@@ -2650,71 +3026,184 @@ export function createResourceVoxelModel(
   group.add(shadow);
 
   if (kind === 'tree') {
-    const trunkMat = new THREE.MeshStandardMaterial({
-      map: textures.pineBark,
-      color: realm === 'volcano' ? 0x57534e : 0xffffff,
-      roughness: 0.88,
-    });
-    const leafColor =
-      realm === 'crystal_forest'
-        ? 0x22c55e
-        : realm === 'volcano'
-          ? 0x9a3412
-          : realm === 'citadel'
-            ? 0x0f766e
-            : 0xffffff;
-    const leafMat = new THREE.MeshStandardMaterial({
-      map: textures.pineFoliage,
-      color: leafColor,
-      emissive: realm === 'volcano' ? 0x431407 : 0x000000,
-      emissiveIntensity: realm === 'volcano' ? 0.25 : 0,
-      roughness: 0.78,
-    });
-    const capColor =
-      realm === 'volcano' ? 0xf97316 : realm === 'crystal_forest' ? 0x4ade80 : 0xffffff;
-    const snowMat = new THREE.MeshStandardMaterial({
-      map: realm === 'crystal_forest' ? textures.pineFoliage : textures.snowBank,
-      color: capColor,
-      emissive: realm === 'volcano' ? 0xea580c : 0x000000,
-      emissiveIntensity: realm === 'volcano' ? 0.4 : 0,
-      roughness: 0.72,
-    });
+    if (realm === 'candy_land') {
+      // Giant Swirled Candy-Cane Lollipop Tree!
+      const stickMat = new THREE.MeshStandardMaterial({ color: 0xfff5fa, roughness: 0.4 });
+      const stripeMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.35 });
+      const candyMat = new THREE.MeshStandardMaterial({
+        color: 0xf472b6,
+        emissive: 0x831843,
+        emissiveIntensity: 0.18,
+        roughness: 0.25,
+      });
+      const creamMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.3 });
 
-    const trunk = new THREE.Mesh(new THREE.BoxGeometry(0.64, 1.38, 0.64), trunkMat);
-    trunk.position.y = 0.69;
-    trunk.castShadow = true;
-    trunk.receiveShadow = true;
+      const trunk = new THREE.Mesh(new THREE.BoxGeometry(0.48, 2.1, 0.48), stickMat);
+      trunk.position.y = 1.05;
+      trunk.castShadow = true;
+      const stripe1 = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.28, 0.54), stripeMat);
+      stripe1.position.y = 0.72;
+      const stripe2 = stripe1.clone();
+      stripe2.position.y = 1.42;
 
-    const tier1 = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.96, 2.25), leafMat);
-    tier1.position.y = 1.66;
-    tier1.castShadow = true;
-    const snow1 = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.22, 2.3), snowMat);
-    snow1.position.y = 2.16;
+      const popBody = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.0, 0.88), candyMat);
+      popBody.position.y = 3.05;
+      popBody.castShadow = true;
+      const swirl = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.2, 0.96), creamMat);
+      swirl.position.y = 3.05;
+      const centerDot = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.56, 1.04), stripeMat);
+      centerDot.position.y = 3.05;
+      group.add(trunk, stripe1, stripe2, popBody, swirl, centerDot);
+    } else if (realm === 'graveyard') {
+      // Haunted Twisted Dead Cemetery Tree with eerie glowing mist moss!
+      const deadBark = new THREE.MeshStandardMaterial({
+        map: textures.pineBark,
+        color: 0x334155,
+        roughness: 0.92,
+      });
+      const ghostMoss = new THREE.MeshStandardMaterial({
+        color: 0x7e22ce,
+        emissive: 0x581c87,
+        emissiveIntensity: 0.48,
+        roughness: 0.6,
+      });
+      const trunk = new THREE.Mesh(new THREE.BoxGeometry(0.68, 2.6, 0.68), deadBark);
+      trunk.position.y = 1.3;
+      trunk.castShadow = true;
+      const branchL = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.34, 0.34), deadBark);
+      branchL.position.set(-0.85, 2.55, 0.12);
+      branchL.rotation.z = 0.42;
+      branchL.castShadow = true;
+      const branchR = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.32, 0.32), deadBark);
+      branchR.position.set(0.78, 2.85, -0.1);
+      branchR.rotation.z = -0.38;
+      branchR.castShadow = true;
+      const moss1 = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.55, 0.9), ghostMoss);
+      moss1.position.set(-1.35, 2.75, 0.12);
+      const moss2 = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.5, 0.85), ghostMoss);
+      moss2.position.set(1.25, 3.05, -0.1);
+      group.add(trunk, branchL, branchR, moss1, moss2);
+    } else if (realm === 'desert') {
+      // Desert Saguaro Voxel Cactus with sunny blossom!
+      const cactusMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.8 });
+      const blossomMat = new THREE.MeshStandardMaterial({
+        color: 0xfacc15,
+        emissive: 0xca8a04,
+        emissiveIntensity: 0.35,
+        roughness: 0.4,
+      });
+      const mainStem = new THREE.Mesh(new THREE.BoxGeometry(0.82, 3.4, 0.82), cactusMat);
+      mainStem.position.y = 1.7;
+      mainStem.castShadow = true;
+      const armLBase = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.52, 0.52), cactusMat);
+      armLBase.position.set(-0.76, 1.75, 0);
+      const armLUp = new THREE.Mesh(new THREE.BoxGeometry(0.52, 1.25, 0.52), cactusMat);
+      armLUp.position.set(-1.05, 2.38, 0);
+      armLUp.castShadow = true;
+      const armRBase = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.5, 0.5), cactusMat);
+      armRBase.position.set(0.74, 2.05, 0);
+      const armRUp = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.1, 0.5), cactusMat);
+      armRUp.position.set(1.02, 2.6, 0);
+      armRUp.castShadow = true;
+      const flower = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.34, 0.46), blossomMat);
+      flower.position.y = 3.56;
+      group.add(mainStem, armLBase, armLUp, armRBase, armRUp, flower);
+    } else {
+      const trunkMat = new THREE.MeshStandardMaterial({
+        map: textures.pineBark,
+        color: realm === 'volcano' ? 0x57534e : 0xffffff,
+        roughness: 0.88,
+      });
+      const leafColor =
+        realm === 'crystal_forest'
+          ? 0x22c55e
+          : realm === 'volcano'
+            ? 0x9a3412
+            : realm === 'citadel'
+              ? 0x0f766e
+              : 0xffffff;
+      const leafMat = new THREE.MeshStandardMaterial({
+        map: textures.pineFoliage,
+        color: leafColor,
+        emissive: realm === 'volcano' ? 0x431407 : 0x000000,
+        emissiveIntensity: realm === 'volcano' ? 0.25 : 0,
+        roughness: 0.78,
+      });
+      const capColor =
+        realm === 'volcano' ? 0xf97316 : realm === 'crystal_forest' ? 0x4ade80 : 0xffffff;
+      const snowMat = new THREE.MeshStandardMaterial({
+        map: realm === 'crystal_forest' ? textures.pineFoliage : textures.snowBank,
+        color: capColor,
+        emissive: realm === 'volcano' ? 0xea580c : 0x000000,
+        emissiveIntensity: realm === 'volcano' ? 0.4 : 0,
+        roughness: 0.72,
+      });
 
-    const tier2 = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.9, 1.66), leafMat);
-    tier2.position.y = 2.64;
-    tier2.castShadow = true;
-    const snow2 = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.22, 1.72), snowMat);
-    snow2.position.y = 3.12;
+      const trunk = new THREE.Mesh(new THREE.BoxGeometry(0.64, 1.38, 0.64), trunkMat);
+      trunk.position.y = 0.69;
+      trunk.castShadow = true;
+      trunk.receiveShadow = true;
 
-    const tier3 = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.86, 1.02), leafMat);
-    tier3.position.y = 3.56;
-    tier3.castShadow = true;
-    const snowTop = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.36, 0.68), snowMat);
-    snowTop.position.y = 4.12;
+      const tier1 = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.96, 2.25), leafMat);
+      tier1.position.y = 1.66;
+      tier1.castShadow = true;
+      const snow1 = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.22, 2.3), snowMat);
+      snow1.position.y = 2.16;
 
-    group.add(trunk, tier1, snow1, tier2, snow2, tier3, snowTop);
+      const tier2 = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.9, 1.66), leafMat);
+      tier2.position.y = 2.64;
+      tier2.castShadow = true;
+      const snow2 = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.22, 1.72), snowMat);
+      snow2.position.y = 3.12;
+
+      const tier3 = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.86, 1.02), leafMat);
+      tier3.position.y = 3.56;
+      tier3.castShadow = true;
+      const snowTop = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.36, 0.68), snowMat);
+      snowTop.position.y = 4.12;
+
+      group.add(trunk, tier1, snow1, tier2, snow2, tier3, snowTop);
+    }
   } else if (kind === 'iron') {
+    const rockColor =
+      realm === 'volcano'
+        ? 0x57534e
+        : realm === 'candy_land'
+          ? 0x5b233f
+          : realm === 'graveyard'
+            ? 0x334155
+            : realm === 'desert'
+              ? 0xd97706
+              : realm === 'citadel'
+                ? 0x94a3b8
+                : 0xffffff;
+    const oreColor =
+      realm === 'volcano'
+        ? 0xfdba74
+        : realm === 'candy_land'
+          ? 0xf472b6
+          : realm === 'graveyard'
+            ? 0x34d399
+            : realm === 'desert'
+              ? 0xfde047
+              : 0xe2e8f0;
     const rockMat = new THREE.MeshStandardMaterial({
       map: textures.ironRock,
-      color: realm === 'volcano' ? 0x57534e : realm === 'citadel' ? 0x94a3b8 : 0xffffff,
+      color: rockColor,
       roughness: 0.72,
       metalness: 0.32,
     });
     const oreMat = new THREE.MeshStandardMaterial({
-      color: realm === 'volcano' ? 0xfdba74 : 0xe2e8f0,
-      emissive: realm === 'volcano' ? 0xc2410c : 0x000000,
-      emissiveIntensity: realm === 'volcano' ? 0.35 : 0,
+      color: oreColor,
+      emissive:
+        realm === 'volcano'
+          ? 0xc2410c
+          : realm === 'graveyard'
+            ? 0x059669
+            : realm === 'candy_land'
+              ? 0xbe185d
+              : 0x000000,
+      emissiveIntensity: realm === 'volcano' || realm === 'graveyard' || realm === 'candy_land' ? 0.38 : 0,
       roughness: 0.18,
       metalness: 0.94,
     });
@@ -2748,7 +3237,18 @@ export function createResourceVoxelModel(
     group.add(mainRock, sideRock, capRock, nugget1, nugget2, nugget3);
   } else {
     const baseIceMat = new THREE.MeshStandardMaterial({
-      color: realm === 'volcano' ? 0x44403c : realm === 'crystal_forest' ? 0x6d28d9 : 0x38bdf8,
+      color:
+        realm === 'volcano'
+          ? 0x44403c
+          : realm === 'crystal_forest'
+            ? 0x6d28d9
+            : realm === 'candy_land'
+              ? 0xf472b6
+              : realm === 'graveyard'
+                ? 0x1e293b
+                : realm === 'desert'
+                  ? 0xb45309
+                  : 0x38bdf8,
       roughness: 0.24,
       metalness: 0.22,
     });
@@ -2805,7 +3305,13 @@ export function createRealmLandmarkPillar(
         ? 0x5c4033
         : realm === 'citadel'
           ? 0xd6d3d1
-          : 0x3b82c4;
+          : realm === 'candy_land'
+            ? 0xf9a8d4
+            : realm === 'graveyard'
+              ? 0x334155
+              : realm === 'desert'
+                ? 0xd97706
+                : 0x3b82c4;
   const glowCol =
     realm === 'volcano'
       ? 0xf97316
@@ -2813,7 +3319,13 @@ export function createRealmLandmarkPillar(
         ? 0xfacc15
         : realm === 'citadel'
           ? 0xfbbf24
-          : 0x7dd3fc;
+          : realm === 'candy_land'
+            ? 0x38bdf8
+            : realm === 'graveyard'
+              ? 0x34d399
+              : realm === 'desert'
+                ? 0xfde047
+                : 0x7dd3fc;
 
   const baseMat = new THREE.MeshStandardMaterial({
     map: textures.ironRock,
@@ -3095,10 +3607,300 @@ export function createAnimalVoxelModel(kind: AnimalKind, textures: VoxelTextureP
 }
 
 /**
- * Explosive Volcano Magma Trap (تله انفجاری آتشفشانی)
+ * Realm Environmental Hazards & Traps (Volcano Mines, Flowing Lava River, Forest Swamp, Graveyard Cursed Graves, Candy Caramel, Desert Quicksand)
  */
-export function createVolcanoTrapModel(): THREE.Group {
+export function createTrapVoxelModel(kind: TrapKind, radius = 2.35): THREE.Group {
   const group = new THREE.Group();
+
+  if (kind === 'grave') {
+    // Cursed Grave-Shaped Trap (تله قبر نفرین‌شده): stone curb + dirt mound + carved headstone + skeletal hands!
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.82 });
+    const stoneDarkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.88 });
+    const dirtMat = new THREE.MeshStandardMaterial({ color: 0x292524, roughness: 0.96 });
+    const runeMat = new THREE.MeshStandardMaterial({
+      color: 0xc084fc,
+      emissive: 0x9333ea,
+      emissiveIntensity: 1.5,
+      roughness: 0.25,
+    });
+    const boneMat = new THREE.MeshStandardMaterial({ color: 0xe7e5e4, roughness: 0.65 });
+
+    // Rectangular grave stone border & freshly dug dark cemetery dirt mound
+    const curb = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.22, 3.15), stoneDarkMat);
+    curb.position.y = 0.11;
+    curb.receiveShadow = true;
+
+    const dirt = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.34, 2.58), dirtMat);
+    dirt.position.set(0, 0.18, 0.18);
+    dirt.receiveShadow = true;
+
+    // Carved stepped voxel headstone at the north end of the grave
+    const headBase = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.32, 0.52), stoneMat);
+    headBase.position.set(0, 0.36, -1.24);
+    headBase.castShadow = true;
+
+    const headSlab = new THREE.Mesh(new THREE.BoxGeometry(1.24, 1.32, 0.34), stoneMat);
+    headSlab.position.set(0, 1.12, -1.24);
+    headSlab.castShadow = true;
+
+    const headCap = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.28, 0.34), stoneMat);
+    headCap.position.set(0, 1.9, -1.24);
+    headCap.castShadow = true;
+
+    // Glowing cursed epitaph rune on headstone
+    const runeCrossV = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.58, 0.38), runeMat);
+    runeCrossV.position.set(0, 1.18, -1.24);
+    const runeCrossH = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.38), runeMat);
+    runeCrossH.position.set(0, 1.32, -1.24);
+
+    // Rising Skeletal Trap Hands emerging from the grave dirt (animated via trapCore!)
+    const hands = new THREE.Group();
+    hands.name = 'trapCore';
+    hands.position.set(0, 0.34, 0.22);
+    const handL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.72, 0.22), boneMat);
+    handL.position.set(-0.38, 0.32, 0.15);
+    handL.rotation.z = 0.2;
+    const handR = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.76, 0.22), boneMat);
+    handR.position.set(0.38, 0.34, -0.15);
+    handR.rotation.z = -0.22;
+    const soulOrb = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), runeMat);
+    soulOrb.position.set(0, 0.62, 0);
+    hands.add(handL, handR, soulOrb);
+
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(radius - 0.35, radius, 24).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({
+        color: 0xa855f7,
+        transparent: true,
+        opacity: 0.48,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    ring.position.y = 0.04;
+    ring.name = 'trapRing';
+
+    group.add(curb, dirt, headBase, headSlab, headCap, runeCrossV, runeCrossH, hands, ring);
+    return group;
+  }
+
+  if (kind === 'swamp') {
+    // Natural Forest Murky Bubbling Swamp Pool (مرداب جنگل طبیعی)
+    const mudMat = new THREE.MeshStandardMaterial({ color: 0x3b2f1c, roughness: 0.95 });
+    const marshMat = new THREE.MeshStandardMaterial({
+      color: 0x1e4620,
+      emissive: 0x14532d,
+      emissiveIntensity: 0.35,
+      roughness: 0.24,
+      metalness: 0.15,
+    });
+    const lilyMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.65 });
+    const flowerMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.4 });
+    const bubbleMat = new THREE.MeshStandardMaterial({
+      color: 0x84cc16,
+      emissive: 0x4d7c0f,
+      emissiveIntensity: 0.95,
+      roughness: 0.2,
+    });
+
+    const bank = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.04, radius * 1.08, 0.1, 18), mudMat);
+    bank.position.y = 0.03;
+    bank.receiveShadow = true;
+
+    const water = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.93, radius * 0.95, 0.12, 18), marshMat);
+    water.position.y = 0.05;
+
+    // Floating pixel lily pads & flower
+    const pad1 = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.08, 0.95), lilyMat);
+    pad1.position.set(radius * 0.38, 0.14, -radius * 0.28);
+    pad1.rotation.y = 0.5;
+    const lotus = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, 0.32), flowerMat);
+    lotus.position.set(radius * 0.38, 0.24, -radius * 0.28);
+
+    const pad2 = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.08, 0.78), lilyMat);
+    pad2.position.set(-radius * 0.44, 0.14, radius * 0.32);
+    pad2.rotation.y = -0.35;
+
+    // Marsh reeds along rim
+    const reedMat = new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.85 });
+    const reed1 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.15, 0.14), reedMat);
+    reed1.position.set(-radius * 0.82, 0.58, -radius * 0.25);
+    const reed2 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.92, 0.14), reedMat);
+    reed2.position.set(-radius * 0.72, 0.46, -radius * 0.42);
+
+    // Rising toxic swamp bubbles animated via trapCore!
+    const bubbles = new THREE.Group();
+    bubbles.name = 'trapCore';
+    const bCoords = [
+      [0, 0.18, 0],
+      [-0.9, 0.16, -0.7],
+      [0.85, 0.17, 0.8],
+      [-0.4, 0.16, 1.1],
+    ];
+    bCoords.forEach(([bx, by, bz], idx) => {
+      const sz = idx === 0 ? 0.38 : 0.24;
+      const b = new THREE.Mesh(new THREE.BoxGeometry(sz, sz, sz), bubbleMat);
+      b.position.set(bx, by, bz);
+      bubbles.add(b);
+    });
+
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(radius * 0.92, radius * 1.02, 24).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({
+        color: 0x84cc16,
+        transparent: true,
+        opacity: 0.35,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    ring.position.y = 0.12;
+    ring.name = 'trapRing';
+
+    group.add(bank, water, pad1, lotus, pad2, reed1, reed2, bubbles, ring);
+    return group;
+  }
+
+  if (kind === 'lava_river') {
+    // Flowing Volcanic Molten Lava River Segment (رود آتشفشانی جهنم)
+    const crustMat = new THREE.MeshStandardMaterial({ color: 0x292524, roughness: 0.88 });
+    const lavaMat = new THREE.MeshStandardMaterial({
+      color: 0xf97316,
+      emissive: 0xea580c,
+      emissiveIntensity: 1.55,
+      roughness: 0.22,
+    });
+    const hotCoreMat = new THREE.MeshStandardMaterial({
+      color: 0xfde047,
+      emissive: 0xfacc15,
+      emissiveIntensity: 1.9,
+      roughness: 0.15,
+    });
+
+    const crust = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.06, radius * 1.1, 0.12, 16), crustMat);
+    crust.position.y = 0.04;
+
+    const magma = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.94, radius * 0.96, 0.14, 16), lavaMat);
+    magma.position.y = 0.06;
+
+    const core = new THREE.Group();
+    core.name = 'trapCore';
+    const hotStream = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.56, radius * 0.58, 0.16, 12), hotCoreMat);
+    hotStream.position.y = 0.08;
+    const ember1 = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.24, 0.45), hotCoreMat);
+    ember1.position.set(radius * 0.3, 0.16, -radius * 0.2);
+    const ember2 = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.22, 0.36), hotCoreMat);
+    ember2.position.set(-radius * 0.32, 0.16, radius * 0.25);
+    core.add(hotStream, ember1, ember2);
+
+    // Jagged basalt river bank rocks
+    const rock1 = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.46, 0.65), crustMat);
+    rock1.position.set(radius * 0.88, 0.22, 0.3);
+    rock1.rotation.y = 0.4;
+    const rock2 = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.38, 0.6), crustMat);
+    rock2.position.set(-radius * 0.86, 0.19, -0.35);
+    rock2.rotation.y = -0.5;
+
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(radius * 0.88, radius * 1.0, 20).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({
+        color: 0xfde047,
+        transparent: true,
+        opacity: 0.45,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    ring.position.y = 0.14;
+    ring.name = 'trapRing';
+
+    group.add(crust, magma, core, rock1, rock2, ring);
+    return group;
+  }
+
+  if (kind === 'caramel') {
+    // Sticky Golden Caramel Pool in Candy Land (تله کارامل چسبناک)
+    const rimMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.35 });
+    const caramelMat = new THREE.MeshStandardMaterial({
+      color: 0xf59e0b,
+      emissive: 0xb45309,
+      emissiveIntensity: 0.32,
+      roughness: 0.14,
+      metalness: 0.12,
+    });
+    const creamMat = new THREE.MeshStandardMaterial({ color: 0xfffbeb, roughness: 0.22 });
+
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.02, radius * 1.05, 0.08, 18), rimMat);
+    rim.position.y = 0.03;
+    const pool = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.94, radius * 0.96, 0.11, 18), caramelMat);
+    pool.position.y = 0.05;
+
+    const core = new THREE.Group();
+    core.name = 'trapCore';
+    const swirl1 = new THREE.Mesh(new THREE.BoxGeometry(radius * 0.72, 0.08, 0.38), creamMat);
+    swirl1.position.y = 0.12;
+    const swirl2 = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.08, radius * 0.72), creamMat);
+    swirl2.position.y = 0.12;
+    core.add(swirl1, swirl2);
+
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(radius * 0.88, radius * 0.98, 22).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({
+        color: 0xfde047,
+        transparent: true,
+        opacity: 0.42,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    ring.position.y = 0.12;
+    ring.name = 'trapRing';
+
+    group.add(rim, pool, core, ring);
+    return group;
+  }
+
+  if (kind === 'quicksand') {
+    // Swirling Ancient Desert Quicksand Pit (شن روان صحرا)
+    const outerSand = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.92 });
+    const midSand = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.95 });
+    const deepSand = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.98 });
+
+    const tier1 = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius * 1.04, 0.09, 18), outerSand);
+    tier1.position.y = 0.03;
+    const tier2 = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.68, radius * 0.72, 0.11, 16), midSand);
+    tier2.position.y = 0.04;
+    const pit = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.34, radius * 0.36, 0.13, 14), deepSand);
+    pit.position.y = 0.05;
+
+    const core = new THREE.Group();
+    core.name = 'trapCore';
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2;
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(radius * 0.62, 0.08, 0.24), outerSand);
+      bar.position.set(Math.cos(a) * radius * 0.44, 0.12, Math.sin(a) * radius * 0.44);
+      bar.rotation.y = a + 0.55;
+      core.add(bar);
+    }
+
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(radius * 0.85, radius * 0.98, 22).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({
+        color: 0xf59e0b,
+        transparent: true,
+        opacity: 0.4,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    ring.position.y = 0.12;
+    ring.name = 'trapRing';
+
+    group.add(tier1, tier2, pit, core, ring);
+    return group;
+  }
+
+  // Default: Explosive Volcano Magma Mine (تله انفجاری آتشفشانی)
   const baseMat = new THREE.MeshStandardMaterial({ color: 0x292524, roughness: 0.72, metalness: 0.35 });
   const coreMat = new THREE.MeshStandardMaterial({
     color: 0xf97316,
@@ -3128,6 +3930,10 @@ export function createVolcanoTrapModel(): THREE.Group {
 
   group.add(plate, core, ring);
   return group;
+}
+
+export function createVolcanoTrapModel(): THREE.Group {
+  return createTrapVoxelModel('volcano_mine', 2.35);
 }
 
 /**

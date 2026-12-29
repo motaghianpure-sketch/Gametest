@@ -48,8 +48,8 @@ import {
   createSkyDomeTexture,
   createSpecialProjectileModel,
   createTeamCampHearth,
+  createTrapVoxelModel,
   createTurretModel,
-  createVolcanoTrapModel,
   createVoxelTexturePack,
   getHeroVisualKey,
 } from './voxelModels.ts';
@@ -300,7 +300,7 @@ export class IceArenaEngine {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.13;
+    this.renderer.toneMappingExposure = 1.36;
     this.renderer.setPixelRatio(
       this.isSoftwareGl
         ? 1
@@ -318,11 +318,11 @@ export class IceArenaEngine {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x0c213c);
-    this.scene.fog = new THREE.FogExp2(0x123359, 0.0052);
+    this.scene.fog = new THREE.FogExp2(0x123359, 0.0026);
 
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.62;
+    this.scene.environmentIntensity = 0.98;
     pmrem.dispose();
 
     const aspect = initW / initH;
@@ -373,11 +373,11 @@ export class IceArenaEngine {
   }
 
   private setupLighting(): void {
-    this.hemiLight = new THREE.HemisphereLight(0xc7ebff, 0x1a365d, 0.96);
+    this.hemiLight = new THREE.HemisphereLight(0xd8f3ff, 0x33557a, 1.48);
     this.scene.add(this.hemiLight);
 
     // High-contrast golden key sun with tight dynamic shadow frustum tracking the action!
-    const key = new THREE.DirectionalLight(0xfff4dc, 1.56);
+    const key = new THREE.DirectionalLight(0xfff7e6, 1.98);
     key.position.set(30, 50, 24);
     key.castShadow = !this.isSoftwareGl;
     const shadowRes = this.isMobile ? 1024 : 2048;
@@ -397,12 +397,12 @@ export class IceArenaEngine {
     this.scene.add(key.target);
     this.keyLight = key;
 
-    // Cinematic 3-point separation: cool polar cyan rim + subtle warm back-fill so voxel heroes pop in 3D!
-    const rim = new THREE.DirectionalLight(0x38bdf8, 0.68);
+    // Cinematic 3-point separation: bright polar cyan rim + warm fill so every map detail & hero pops clearly!
+    const rim = new THREE.DirectionalLight(0x7dd3fc, 0.95);
     rim.position.set(-32, 26, -34);
     this.scene.add(rim);
 
-    const warmFill = new THREE.DirectionalLight(0xfde68a, 0.30);
+    const warmFill = new THREE.DirectionalLight(0xfef08a, 0.62);
     warmFill.position.set(-22, 18, 28);
     this.scene.add(warmFill);
 
@@ -474,7 +474,7 @@ export class IceArenaEngine {
       map: this.textures.realmFloors.glacier,
       bumpMap: this.textures.floorBump,
       bumpScale: 0.28,
-      color: 0xd4eaf7,
+      color: 0xf0f8ff,
       roughness: 0.28,
       metalness: 0.08,
       clearcoat: 0.52,
@@ -791,9 +791,9 @@ export class IceArenaEngine {
     this.skyDomeMat.map = this.skyTex;
     this.skyDomeMat.needsUpdate = true;
 
-    // Fog & Background
+    // Fog & Background (light haze so map landmarks & 32-bit details stay crystal clear!)
     this.scene.background = new THREE.Color(cfg.fogHex);
-    this.scene.fog = new THREE.FogExp2(cfg.fogHex, 0.0056);
+    this.scene.fog = new THREE.FogExp2(cfg.fogHex, 0.0026);
 
     // Aurora Ribbons
     this.auroraMeshes.forEach((m, i) => {
@@ -806,26 +806,60 @@ export class IceArenaEngine {
     this.hemiLight.color.setHex(cfg.hemiSkyHex);
     this.hemiLight.groundColor.setHex(cfg.hemiGroundHex);
 
-    // Floor & Surrounding Basin (rich bump relief & glacier gloss without white blowouts)
+    // Floor & Surrounding Basin (bright, high-clarity 32-bit voxel floor textures across every realm!)
     this.iceTopMat.map = this.textures.realmFloors[realm];
     this.iceTopMat.color.setHex(
       realm === 'volcano'
-        ? 0xd2ccc9
+        ? 0xf0eae6
         : realm === 'crystal_forest'
-          ? 0xd9f99d
+          ? 0xf0ffd6
           : realm === 'citadel'
-            ? 0xd4dde8
-            : 0xd6ebf8
+            ? 0xedf4fc
+            : realm === 'candy_land'
+              ? 0xfff0f7
+              : realm === 'graveyard'
+                ? 0xe2e8f8
+                : realm === 'desert'
+                  ? 0xfff7dc
+                  : 0xf0f8ff
     );
     this.iceTopMat.roughness =
-      realm === 'glacier' ? 0.28 : realm === 'crystal_forest' ? 0.78 : realm === 'volcano' ? 0.62 : 0.38;
+      realm === 'glacier'
+        ? 0.28
+        : realm === 'crystal_forest' || realm === 'desert'
+          ? 0.78
+          : realm === 'graveyard'
+            ? 0.74
+            : realm === 'candy_land'
+              ? 0.36
+              : realm === 'volcano'
+                ? 0.62
+                : 0.38;
     this.iceTopMat.clearcoat =
-      realm === 'glacier' ? 0.48 : realm === 'crystal_forest' ? 0.06 : realm === 'citadel' ? 0.32 : 0.14;
+      realm === 'glacier'
+        ? 0.48
+        : realm === 'candy_land'
+          ? 0.42
+          : realm === 'citadel'
+            ? 0.32
+            : realm === 'crystal_forest' || realm === 'desert'
+              ? 0.06
+              : 0.14;
     this.iceTopMat.needsUpdate = true;
 
     this.cliffSideMat.color.setHex(cfg.cliffHex);
     this.rimCliffMat.color.setHex(
-      realm === 'volcano' ? 0x57534e : realm === 'crystal_forest' ? 0x4d7c0f : 0xbfdcf0
+      realm === 'volcano'
+        ? 0x57534e
+        : realm === 'crystal_forest'
+          ? 0x4d7c0f
+          : realm === 'candy_land'
+            ? 0xfbcfe8
+            : realm === 'graveyard'
+              ? 0x334155
+              : realm === 'desert'
+                ? 0xf59e0b
+                : 0xbfdcf0
     );
     this.spireMat.color.setHex(cfg.cliffHex);
     if (this.mountainMat) {
@@ -836,7 +870,13 @@ export class IceArenaEngine {
             ? 0x14532d
             : realm === 'citadel'
               ? 0x334155
-              : 0x1e3a5f
+              : realm === 'candy_land'
+                ? 0x9d174d
+                : realm === 'graveyard'
+                  ? 0x1e1b4b
+                  : realm === 'desert'
+                    ? 0x92400e
+                    : 0x1e3a5f
       );
     }
     if (this.causewayMat) {
@@ -847,13 +887,21 @@ export class IceArenaEngine {
             ? 0x854d0e
             : realm === 'citadel'
               ? 0x94a3b8
-              : 0x5c85a8
+              : realm === 'candy_land'
+                ? 0xf472b6
+                : realm === 'graveyard'
+                  ? 0x334155
+                  : realm === 'desert'
+                    ? 0xd97706
+                    : 0x5c85a8
       );
     }
 
     this.seaMat.color.setHex(cfg.seaHex);
-    this.seaMat.emissive.setHex(realm === 'volcano' ? 0xea580c : 0x000000);
-    this.seaMat.emissiveIntensity = realm === 'volcano' ? 0.85 : 0;
+    this.seaMat.emissive.setHex(
+      realm === 'volcano' ? 0xea580c : realm === 'graveyard' ? 0x3b0764 : 0x000000
+    );
+    this.seaMat.emissiveIntensity = realm === 'volcano' ? 0.85 : realm === 'graveyard' ? 0.35 : 0;
 
     if (this.snowMat) {
       this.snowMat.color.setHex(cfg.ambientParticleHex);
@@ -874,7 +922,7 @@ export class IceArenaEngine {
       if (lantern) this.landmarkLanterns.push(lantern);
     }
 
-    // Rebuild 3D Biome Ground Scatter Details (ice shards, volcanic basalt/magma pebbles, forest wildflowers & grass, citadel flagstones!)
+    // Rebuild 3D Biome Ground Scatter Details
     while (this.scatterGroup.children.length > 0) {
       const child = this.scatterGroup.children[0];
       this.scatterGroup.remove(child);
@@ -891,6 +939,8 @@ export class IceArenaEngine {
     } else if (this.currentSnapshot) {
       for (const mesh of this.resourceMeshes.values()) this.scene.remove(mesh);
       this.resourceMeshes.clear();
+      for (const mesh of this.trapMeshes.values()) this.scene.remove(mesh);
+      this.trapMeshes.clear();
       this.syncVisualEntities(this.currentSnapshot, 0.016);
     }
   }
@@ -898,11 +948,13 @@ export class IceArenaEngine {
   private buildBiomeGroundScatter(realm: RealmId): void {
     const count = this.isMobile ? 112 : 184;
     const geo =
-      realm === 'glacier'
+      realm === 'glacier' || realm === 'candy_land'
         ? new THREE.OctahedronGeometry(0.45, 0)
         : realm === 'crystal_forest'
           ? new THREE.BoxGeometry(0.32, 0.52, 0.32)
-          : new THREE.BoxGeometry(0.55, 0.32, 0.55);
+          : realm === 'graveyard'
+            ? new THREE.BoxGeometry(0.38, 0.58, 0.24)
+            : new THREE.BoxGeometry(0.55, 0.32, 0.55);
 
     const mat =
       realm === 'volcano'
@@ -922,11 +974,18 @@ export class IceArenaEngine {
               emissive: 0x0c4a6e,
               emissiveIntensity: 0.25,
             })
-          : new THREE.MeshStandardMaterial({
-              color: 0xffffff,
-              roughness: 0.72,
-              metalness: 0.08,
-            });
+          : realm === 'candy_land'
+            ? new THREE.MeshPhysicalMaterial({
+                color: 0xffffff,
+                roughness: 0.22,
+                metalness: 0.05,
+                clearcoat: 0.85,
+              })
+            : new THREE.MeshStandardMaterial({
+                color: 0xffffff,
+                roughness: 0.72,
+                metalness: 0.08,
+              });
 
     const mesh = new THREE.InstancedMesh(geo, mat, count);
     mesh.receiveShadow = !this.isMobile;
@@ -937,7 +996,13 @@ export class IceArenaEngine {
           ? [0x292524, 0x44403c, 0xea580c, 0xf97316]
           : realm === 'crystal_forest'
             ? [0x22c55e, 0x4ade80, 0xfacc15, 0xf472b6, 0x16a34a]
-            : [0x94a3b8, 0xcbd5e1, 0xfbbf24, 0x64748b];
+            : realm === 'candy_land'
+              ? [0xf472b6, 0xfde047, 0x38bdf8, 0x4ade80, 0xc084fc]
+              : realm === 'graveyard'
+                ? [0x475569, 0x334155, 0xa8a29e, 0x7e22ce]
+                : realm === 'desert'
+                  ? [0xd97706, 0xf59e0b, 0xb45309, 0xfde68a]
+                  : [0x94a3b8, 0xcbd5e1, 0xfbbf24, 0x64748b];
     const tmpCol = new THREE.Color();
 
     for (let i = 0; i < count; i++) {
@@ -947,7 +1012,10 @@ export class IceArenaEngine {
       const x = Math.cos(goldenAngle) * dist;
       const z = Math.sin(goldenAngle) * dist;
       const sx = 0.55 + ((i * 19) % 10) * 0.11;
-      const sy = realm === 'crystal_forest' ? 0.5 + ((i * 13) % 7) * 0.14 : 0.4 + ((i * 11) % 8) * 0.12;
+      const sy =
+        realm === 'crystal_forest' || realm === 'graveyard'
+          ? 0.5 + ((i * 13) % 7) * 0.14
+          : 0.4 + ((i * 11) % 8) * 0.12;
       const sz = 0.55 + ((i * 23) % 10) * 0.11;
       _vec3.set(x, sy * 0.22, z);
       _euler.set((i % 3) * 0.12, goldenAngle, ((i + 1) % 3) * 0.1);
@@ -1798,13 +1866,53 @@ export class IceArenaEngine {
           this.spawnSpeechCloud(ev.comicWord || 'آخ سوختم!', '#fb923c', 1.8, ev.targetId, ev.x, 3.2, ev.z);
         }
       } else if (ev.type === 'trap_explode') {
-        this.spawnBurst(ev.x, 0.8, ev.z, 26, 0xf97316, 15, 1.35, 11);
-        this.spawnBloodSplash(ev.x, ev.z, true);
-        this.spawnShockwave(ev.x, ev.z, 0xef4444, 6.2, 0.5);
-        soundEngine.playTrapExplosion();
-        if (involvesLocal) {
-          this.shakeIntensity = Math.min(1.85, Math.max(this.shakeIntensity, 1.55));
-          this.spawnSpeechCloud('بووووم! تله! 💥', '#f97316', 1.9, ev.targetId, ev.x, 3.2, ev.z);
+        const tk = ev.trapKind ?? 'volcano_mine';
+        if (tk === 'grave') {
+          this.spawnBurst(ev.x, 0.9, ev.z, 22, 0xa855f7, 12, 1.15, 9);
+          this.spawnBurst(ev.x, 0.7, ev.z, 12, 0x34d399, 9, 0.95, 7);
+          this.spawnShockwave(ev.x, ev.z, 0xa855f7, 4.9, 0.48);
+          soundEngine.playTrapExplosion();
+          if (involvesLocal) {
+            this.shakeIntensity = Math.min(1.65, Math.max(this.shakeIntensity, 1.2));
+            this.spawnSpeechCloud(ev.comicWord || 'قبر نفرین‌شده! 🪦', '#c084fc', 1.9, ev.targetId, ev.x, 3.2, ev.z);
+          }
+        } else if (tk === 'swamp') {
+          this.spawnBurst(ev.x, 0.45, ev.z, 10, 0x84cc16, 6.5, 0.85, 5.5);
+          this.spawnShockwave(ev.x, ev.z, 0x4d7c0f, 2.8, 0.34);
+          if (involvesLocal) {
+            this.shakeIntensity = Math.min(1.0, Math.max(this.shakeIntensity, 0.45));
+            this.spawnSpeechCloud(ev.comicWord || 'مرداب! 🫧', '#84cc16', 1.4, ev.targetId, ev.x, 3.1, ev.z);
+          }
+        } else if (tk === 'lava_river') {
+          this.spawnBurst(ev.x, 0.65, ev.z, 14, 0xf97316, 9.5, 1.0, 7.5);
+          this.spawnBurst(ev.x, 0.65, ev.z, 6, 0xfde047, 8, 0.85, 6);
+          this.spawnShockwave(ev.x, ev.z, 0xf97316, 3.2, 0.36);
+          if (involvesLocal) {
+            soundEngine.playFireball();
+            this.shakeIntensity = Math.min(1.25, Math.max(this.shakeIntensity, 0.72));
+            this.spawnSpeechCloud(ev.comicWord || 'رود گدازه! 🔥', '#fb923c', 1.4, ev.targetId, ev.x, 3.1, ev.z);
+          }
+        } else if (tk === 'caramel') {
+          this.spawnBurst(ev.x, 0.45, ev.z, 10, 0xf59e0b, 6.0, 0.8, 5);
+          this.spawnShockwave(ev.x, ev.z, 0xfde047, 2.5, 0.32);
+          if (involvesLocal) {
+            this.spawnSpeechCloud(ev.comicWord || 'کارامل چسبناک! 🍯', '#fbbf24', 1.4, ev.targetId, ev.x, 3.1, ev.z);
+          }
+        } else if (tk === 'quicksand') {
+          this.spawnBurst(ev.x, 0.45, ev.z, 11, 0xd97706, 6.5, 0.85, 5.5);
+          this.spawnShockwave(ev.x, ev.z, 0xf59e0b, 2.8, 0.34);
+          if (involvesLocal) {
+            this.spawnSpeechCloud(ev.comicWord || 'شن روان! 🏜️', '#eab308', 1.4, ev.targetId, ev.x, 3.1, ev.z);
+          }
+        } else {
+          this.spawnBurst(ev.x, 0.8, ev.z, 26, 0xf97316, 15, 1.35, 11);
+          this.spawnBloodSplash(ev.x, ev.z, true);
+          this.spawnShockwave(ev.x, ev.z, 0xef4444, 6.2, 0.5);
+          soundEngine.playTrapExplosion();
+          if (involvesLocal) {
+            this.shakeIntensity = Math.min(1.85, Math.max(this.shakeIntensity, 1.55));
+            this.spawnSpeechCloud('بووووم! تله! 💥', '#f97316', 1.9, ev.targetId, ev.x, 3.2, ev.z);
+          }
         }
       } else if (ev.type === 'smash') {
         const col = ev.team === 'blue' ? 0x38bdf8 : 0xf43f5e;
@@ -1818,6 +1926,27 @@ export class IceArenaEngine {
       } else if (ev.type === 'dash') {
         this.spawnBurst(ev.x, 0.3, ev.z, 9, 0xe0f2fe, 6, 0.95, 3.8);
         if (ev.actorId === this.localPlayerId) soundEngine.playDash();
+      } else if (ev.type === 'dash_super_attack') {
+        this.spawnBurst(ev.x, 1.1, ev.z, 26, 0xfde047, 15.5, 1.35, 7.5);
+        this.spawnBurst(ev.x, 1.25, ev.z, 16, 0x38bdf8, 12.5, 1.15, 6.2);
+        this.spawnBloodSplash(ev.x, ev.z, true);
+        this.spawnShockwave(ev.x, ev.z, 0xfde047, 6.6, 0.52);
+        this.spawnShockwave(ev.x, ev.z, 0x38bdf8, 4.6, 0.38);
+        if (involvesLocal) {
+          soundEngine.playThunderStrike();
+          soundEngine.playSmash();
+          this.hitstopTimer = Math.max(this.hitstopTimer, 0.065);
+          this.shakeIntensity = Math.min(1.85, Math.max(this.shakeIntensity, 1.5));
+          this.spawnSpeechCloud(
+            ev.comicWord || 'سوپر اتک! ⚡',
+            '#fde047',
+            2.1,
+            ev.actorId,
+            ev.x,
+            3.6,
+            ev.z
+          );
+        }
       } else if (ev.type === 'npc_killed') {
         this.spawnBurst(ev.x, 1.3, ev.z, 18, 0xfbbf24, 10.5, 1.2, 8.5);
         this.spawnBloodSplash(ev.x, ev.z, true);
@@ -2228,7 +2357,11 @@ export class IceArenaEngine {
       rig.rightFoot.position.z = -stride * 0.26;
 
       // Carve crisp pixelated skate-scratch marks onto the dark ice while moving!
-      if (speed > 2.4 && this.skateTrailAccum >= 0.055 && this.currentRealm !== 'crystal_forest') {
+      if (
+        speed > 2.4 &&
+        this.skateTrailAccum >= 0.055 &&
+        (this.currentRealm === 'glacier' || this.currentRealm === 'citadel')
+      ) {
         const moveAng = Math.atan2(f.vx, f.vz);
         const perpX = Math.cos(moveAng) * 0.22;
         const perpZ = -Math.sin(moveAng) * 0.22;
@@ -2272,7 +2405,43 @@ export class IceArenaEngine {
         rig.windVortex.visible = false;
       }
 
-      if (f.smashTimer > 0) {
+      if ((f.dashStrikeTimer ?? 0) > 0) {
+        // DASH-STRIKE SUPER ATTACK! Airborne 360° corkscrew leap + glowing golden-cyan power slam!
+        const p = Math.max(0, Math.min(1, 1 - (f.dashStrikeTimer ?? 0) / 0.58));
+        const arcSine = Math.sin(p * Math.PI);
+        extraHopY = arcSine * 2.15;
+        const corkscrew = p * Math.PI * 2;
+        rig.bodyGroup.rotation.y = vp.facing + corkscrew;
+        leanX = 0.48 * arcSine;
+        rig.upperBody.rotation.set(-0.35 + arcSine * 0.95, 0, 0);
+        rig.rightArm.rotation.set(-2.5 + p * 3.7, 0.35, -0.95);
+        rig.leftArm.rotation.set(-1.1 + p * 1.8, -0.35, 0.95);
+        rig.malletPivot.rotation.set(0.35, 0.85, 0);
+        rig.malletGlowMat.emissiveIntensity = 2.4;
+
+        rig.swooshArc.rotation.y = vp.facing + corkscrew + this.elapsed * 24;
+        rig.swooshArc.scale.set(1.65, 1.1, 1.65);
+        swooshMat.opacity = arcSine * 0.95;
+
+        rig.slamArc.rotation.y = vp.facing;
+        rig.slamArc.scale.set(1.55, 1.55, 1.55);
+        slamMat.opacity = p > 0.32 ? Math.sin(((p - 0.32) / 0.68) * Math.PI) * 0.9 : 0;
+
+        // Blazing golden & electric cyan lightning sparks orbiting the airborne spin
+        if (Math.random() < 0.8) {
+          const trailAngle = vp.facing + corkscrew;
+          this.spawnBurst(
+            vp.x + Math.sin(trailAngle) * 2.2,
+            1.2 + extraHopY * 0.8,
+            vp.z + Math.cos(trailAngle) * 2.2,
+            2,
+            Math.random() < 0.55 ? 0xfde047 : 0x38bdf8,
+            6.5,
+            0.9,
+            4.0
+          );
+        }
+      } else if (f.smashTimer > 0) {
         const p = Math.max(0, Math.min(1, 1 - f.smashTimer / 0.55));
         if (f.style === 'beanie' || f.style === 'crown') {
           // Peter's Tornado Chogan Gale / Oghab-Ali's 360° Spinning Pistol Barrage!
@@ -2362,6 +2531,7 @@ export class IceArenaEngine {
             rig.malletPivot.rotation.set(-0.55 + snap * 0.85, 0, 0);
 
             rig.slamArc.rotation.y = vp.facing;
+            rig.slamArc.scale.set(1, 1, 1);
             slamMat.opacity = Math.sin(Math.min(1, down * 1.4) * Math.PI) * 0.9;
             swooshMat.opacity = 0;
 
@@ -2597,26 +2767,60 @@ export class IceArenaEngine {
       mesh.rotation.y = a.facing;
     }
 
-    // Sync Explosive Volcano Traps
+    // Sync All Realm Environmental Hazards & Traps (Volcano Mines, Lava River, Swamp, Grave Traps, Caramel, Quicksand)
+    const aliveTrapKeys = new Set<string>();
     for (const trap of snap.traps ?? []) {
-      let mesh = this.trapMeshes.get(trap.id);
+      const trapKey = `${trap.id}:${trap.kind}`;
+      aliveTrapKeys.add(trapKey);
+      let mesh = this.trapMeshes.get(trapKey);
       if (!mesh) {
-        mesh = createVolcanoTrapModel();
+        mesh = createTrapVoxelModel(trap.kind, trap.radius);
         mesh.position.set(trap.x, 0, trap.z);
         this.scene.add(mesh);
-        this.trapMeshes.set(trap.id, mesh);
+        this.trapMeshes.set(trapKey, mesh);
       }
       const core = mesh.getObjectByName('trapCore');
       const ring = mesh.getObjectByName('trapRing') as THREE.Mesh | undefined;
       if (core) {
         core.visible = trap.armed;
-        const p = 0.9 + Math.sin(this.elapsed * 9 + trap.x) * 0.15;
-        core.scale.set(p, p, p);
+        if (trap.kind === 'grave') {
+          core.position.y = 0.28 + Math.sin(this.elapsed * 5.2 + trap.x) * 0.14;
+          core.rotation.y = Math.sin(this.elapsed * 2.4 + trap.z) * 0.16;
+        } else if (trap.kind === 'swamp') {
+          const b = 0.85 + Math.sin(this.elapsed * 4.5 + trap.x * 0.7) * 0.24;
+          core.scale.set(b, 0.85 + Math.cos(this.elapsed * 6 + trap.z) * 0.35, b);
+          core.position.y = Math.abs(Math.sin(this.elapsed * 3.8 + trap.x)) * 0.18;
+        } else if (trap.kind === 'lava_river') {
+          const p = 0.94 + Math.sin(this.elapsed * 7.5 + trap.z * 0.4) * 0.09;
+          core.scale.set(p, 1, p);
+          core.rotation.y = this.elapsed * 0.35;
+        } else if (trap.kind === 'quicksand') {
+          core.rotation.y = this.elapsed * 2.4;
+          const p = 0.92 + Math.sin(this.elapsed * 4.5 + trap.x) * 0.08;
+          core.scale.set(p, 1, p);
+        } else if (trap.kind === 'caramel') {
+          core.rotation.y = Math.sin(this.elapsed * 1.6 + trap.x) * 0.3;
+          const p = 0.96 + Math.sin(this.elapsed * 3.6 + trap.z) * 0.07;
+          core.scale.set(p, 1, p);
+        } else {
+          const p = 0.9 + Math.sin(this.elapsed * 9 + trap.x) * 0.15;
+          core.scale.set(p, p, p);
+        }
       }
       if (ring) {
         ring.visible = trap.armed;
         (ring.material as THREE.MeshBasicMaterial).opacity =
-          0.35 + Math.sin(this.elapsed * 8 + trap.z) * 0.25;
+          trap.kind === 'grave'
+            ? 0.36 + Math.sin(this.elapsed * 6 + trap.z) * 0.22
+            : trap.kind === 'lava_river'
+              ? 0.42 + Math.sin(this.elapsed * 8 + trap.z) * 0.2
+              : 0.3 + Math.sin(this.elapsed * 5 + trap.z) * 0.16;
+      }
+    }
+    for (const [key, mesh] of this.trapMeshes.entries()) {
+      if (!aliveTrapKeys.has(key)) {
+        this.scene.remove(mesh);
+        this.trapMeshes.delete(key);
       }
     }
 
