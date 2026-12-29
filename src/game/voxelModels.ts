@@ -17,6 +17,23 @@ import {
   getSkinPreset,
 } from '../shared/types.ts';
 
+const BAYER_4X4 = [
+  [0, 8, 2, 10],
+  [12, 4, 14, 6],
+  [3, 11, 1, 9],
+  [15, 7, 13, 5],
+];
+
+function bayerPick(px: number, py: number, t: number, palette: string[]): string {
+  const maxIdx = palette.length - 1;
+  const scaled = Math.max(0, Math.min(maxIdx, t * maxIdx));
+  const lo = Math.floor(scaled);
+  const hi = Math.min(maxIdx, lo + 1);
+  const frac = scaled - lo;
+  const threshold = (BAYER_4X4[py & 3][px & 3] + 0.5) / 16;
+  return frac > threshold ? palette[hi] : palette[lo];
+}
+
 function makePixelCanvasTexture(
   size: number,
   draw: (ctx: CanvasRenderingContext2D, s: number) => void,
@@ -32,6 +49,7 @@ function makePixelCanvasTexture(
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  // 32-bit HD pixel-art filtering: razor-crisp pixel edges up close, silky anti-aliased mipmaps at distance
   tex.magFilter = THREE.NearestFilter;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.anisotropy = maxAnisotropy;
@@ -68,25 +86,52 @@ export function createSkyDomeTexture(topHex: number, horizonHex: number): THREE.
   canvas.width = 512;
   canvas.height = 512;
   const ctx = canvas.getContext('2d')!;
+  ctx.imageSmoothingEnabled = false;
+
+  // Rich 32-bit true-color smooth atmospheric twilight sky + crisp fine pixel starfield
   const topCol = `#${topHex.toString(16).padStart(6, '0')}`;
   const horCol = `#${horizonHex.toString(16).padStart(6, '0')}`;
   const grad = ctx.createLinearGradient(0, 0, 0, 512);
   grad.addColorStop(0, topCol);
-  grad.addColorStop(0.55, horCol);
+  grad.addColorStop(0.46, horCol);
+  grad.addColorStop(0.58, horCol);
   grad.addColorStop(1, topCol);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 512, 512);
 
-  for (let i = 0; i < 220; i++) {
-    const sx = (i * 137 + 19) % 512;
-    const sy = (i * 73 + 11) % 236;
-    ctx.fillStyle = i % 3 === 0 ? 'rgba(255,255,255,0.88)' : 'rgba(186,230,253,0.52)';
-    const sz = i % 7 === 0 ? 3 : i % 3 === 0 ? 2 : 1;
-    ctx.fillRect(sx, sy, sz, sz);
+  // Subtle 32-bit horizontal cloud wisps near the horizon
+  for (let i = 0; i < 18; i++) {
+    const cx = (i * 97 + 13) % 512;
+    const cy = 196 + ((i * 29) % 52);
+    const cw = 48 + (i % 4) * 24;
+    ctx.fillStyle = 'rgba(224, 242, 254, 0.08)';
+    ctx.fillRect(cx, cy, cw, 4);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+    ctx.fillRect(cx + 8, cy - 2, cw - 16, 2);
+  }
+
+  // Crisp 32-bit pixel stars (2px core + delicate 4-point star glints)
+  for (let i = 0; i < 240; i++) {
+    const sx = ((i * 137 + 19) % 256) * 2;
+    const sy = ((i * 73 + 11) % 112) * 2;
+    if (i % 11 === 0) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(sx, sy, 2, 2);
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.72)';
+      ctx.fillRect(sx - 2, sy, 2, 2);
+      ctx.fillRect(sx + 2, sy, 2, 2);
+      ctx.fillRect(sx, sy - 2, 2, 2);
+      ctx.fillRect(sx, sy + 2, 2, 2);
+    } else {
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(255,255,255,0.92)' : 'rgba(186,230,253,0.58)';
+      ctx.fillRect(sx, sy, 2, 2);
+    }
   }
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.needsUpdate = true;
   return tex;
 }
@@ -110,190 +155,303 @@ export interface VoxelTexturePack {
 }
 
 export function createVoxelTexturePack(maxAnisotropy: number): VoxelTexturePack {
-  // 1. ULTRA-HD 512x512 Frosted Glacier Ice Blocks (2x again: fine 2px micro-grain, 128x128 beveled slabs & crystalline fracture detail!)
+  // 1. 32-BIT HD PIXEL ART Frosted Glacier Ice Slabs (fine 2px micro-pixels, 10-tone 32-bit shading, luminous bevels & crystalline cracks!)
   const glacierFloor = makePixelCanvasTexture(
     512,
     (ctx, s) => {
-      const palette = ['#123045', '#173b56', '#0f283b', '#1c4666', '#15364e', '#205175', '#19405d'];
-      for (let y = 0; y < s; y += 2) {
-        for (let x = 0; x < s; x += 2) {
-          const h = ((x * 73 + y * 131) ^ (x * y + 17)) >>> 0;
-          ctx.fillStyle = palette[h % palette.length];
-          ctx.fillRect(x, y, 2, 2);
-        }
-      }
-      // Layered subsurface glacial depth strata & refractions
-      for (let i = 0; i < 64; i++) {
-        ctx.fillStyle = i % 2 === 0 ? 'rgba(125, 211, 252, 0.11)' : 'rgba(186, 230, 253, 0.08)';
-        ctx.fillRect((i * 59) % s, (i * 83) % s, 28 + (i % 4) * 14, 10 + (i % 3) * 8);
-      }
-      // Crisp 128x128 beveled ice blocks with double highlights & mortar grooves
+      const ramp = [
+        '#0c243b',
+        '#102e4a',
+        '#143959',
+        '#18456a',
+        '#1d527c',
+        '#24618f',
+        '#2c72a4',
+        '#3886ba',
+        '#4c9cd0',
+        '#6bb5e3',
+      ];
+      const px = 2;
       for (let by = 0; by < s; by += 128) {
         for (let bx = 0; bx < s; bx += 128) {
-          ctx.fillStyle = 'rgba(224, 242, 254, 0.24)';
-          ctx.fillRect(bx, by, 128, 3);
-          ctx.fillRect(bx, by, 3, 128);
-          ctx.fillStyle = 'rgba(186, 230, 253, 0.12)';
-          ctx.fillRect(bx + 3, by + 3, 122, 2);
-          ctx.fillRect(bx + 3, by + 3, 2, 122);
-          ctx.fillStyle = 'rgba(4, 14, 26, 0.42)';
-          ctx.fillRect(bx, by + 125, 128, 3);
-          ctx.fillRect(bx + 125, by, 3, 128);
-          // Fine corner frost detail
-          ctx.fillStyle = 'rgba(186, 230, 253, 0.34)';
-          ctx.fillRect(bx + 8, by + 8, 6, 6);
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+          const tileSeed = ((bx * 5 + by * 11) / 128) & 7;
+          for (let ly = 0; ly < 128; ly += px) {
+            for (let lx = 0; lx < 128; lx += px) {
+              const diag = 1 - (lx + ly) / 256;
+              const refraction =
+                Math.sin((lx + tileSeed * 14) * 0.085) * 0.09 +
+                Math.cos((ly - tileSeed * 9) * 0.075) * 0.07 +
+                Math.sin((lx - ly) * 0.05) * 0.05;
+              const t = Math.max(0.04, Math.min(0.96, diag * 0.58 + 0.22 + refraction));
+              ctx.fillStyle = bayerPick((bx + lx) / px, (by + ly) / px, t, ramp);
+              ctx.fillRect(bx + lx, by + ly, px, px);
+            }
+          }
+          // Subsurface 32-bit translucent frost veins
+          ctx.fillStyle = 'rgba(186, 230, 253, 0.16)';
+          ctx.fillRect(bx + 14, by + 18, 42, 4);
+          ctx.fillRect(bx + 18, by + 22, 26, 4);
+          ctx.fillStyle = 'rgba(224, 242, 254, 0.12)';
+          ctx.fillRect(bx + 62, by + 76, 36, 6);
+
+          // Multi-stepped 32-bit beveled ice edges (white highlight -> bright cyan -> deep sapphire mortar)
+          ctx.fillStyle = '#e0f2fe';
+          ctx.fillRect(bx, by, 126, 2);
+          ctx.fillRect(bx, by, 2, 126);
+          ctx.fillStyle = '#7dd3fc';
+          ctx.fillRect(bx + 2, by + 2, 122, 2);
+          ctx.fillRect(bx + 2, by + 2, 2, 122);
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+          ctx.fillRect(bx + 4, by + 4, 118, 2);
+          ctx.fillRect(bx + 4, by + 4, 2, 118);
+
+          ctx.fillStyle = '#061524';
+          ctx.fillRect(bx, by + 126, 128, 2);
+          ctx.fillRect(bx + 126, by, 2, 128);
+          ctx.fillStyle = '#0c233a';
+          ctx.fillRect(bx + 2, by + 124, 124, 2);
+          ctx.fillRect(bx + 124, by + 2, 2, 124);
+
+          // Razor-crisp 32-bit pixel corner frost star
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(bx + 8, by + 8, 6, 2);
+          ctx.fillRect(bx + 8, by + 10, 2, 4);
+          ctx.fillStyle = 'rgba(255,255,255,0.68)';
           ctx.fillRect(bx + 10, by + 10, 2, 2);
         }
       }
-      // Razor-sharp 2px stepped ice fracture network
-      ctx.fillStyle = 'rgba(224, 247, 255, 0.68)';
-      drawPixelLine(ctx, 24, 62, 162, 134, 2);
-      drawPixelLine(ctx, 162, 134, 256, 98, 2);
-      drawPixelLine(ctx, 324, 274, 476, 444, 2);
-      drawPixelLine(ctx, 82, 362, 218, 424, 2);
-      drawPixelLine(ctx, 288, 44, 396, 148, 2);
-      drawPixelLine(ctx, 36, 240, 148, 288, 2);
-      ctx.fillStyle = 'rgba(12, 36, 56, 0.55)';
+      // Fine 2px 32-bit crystalline fractures with deep shadow + cyan refraction + bright white rim
+      ctx.fillStyle = 'rgba(6, 22, 38, 0.72)';
       drawPixelLine(ctx, 24, 64, 162, 136, 2);
-      drawPixelLine(ctx, 324, 276, 476, 446, 2);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
-      for (let k = 0; k < 72; k++) {
-        ctx.fillRect((k * 53 + 11) % s, (k * 97 + 7) % s, 2, 2);
+      drawPixelLine(ctx, 162, 136, 258, 100, 2);
+      drawPixelLine(ctx, 324, 276, 476, 444, 2);
+      drawPixelLine(ctx, 82, 364, 218, 424, 2);
+      drawPixelLine(ctx, 288, 46, 396, 148, 2);
+      drawPixelLine(ctx, 42, 242, 146, 290, 2);
+      ctx.fillStyle = 'rgba(125, 211, 252, 0.65)';
+      drawPixelLine(ctx, 24, 62, 162, 134, 2);
+      drawPixelLine(ctx, 324, 274, 476, 442, 2);
+      drawPixelLine(ctx, 288, 44, 396, 146, 2);
+      ctx.fillStyle = 'rgba(240, 249, 255, 0.9)';
+      drawPixelLine(ctx, 24, 60, 162, 132, 2);
+      drawPixelLine(ctx, 162, 132, 258, 96, 2);
+      drawPixelLine(ctx, 324, 272, 476, 440, 2);
+      drawPixelLine(ctx, 82, 360, 218, 420, 2);
+      drawPixelLine(ctx, 42, 240, 146, 288, 2);
+      // Fine 2px diamond frost glints
+      ctx.fillStyle = '#ffffff';
+      for (let k = 0; k < 84; k++) {
+        const sx = ((k * 31 + 7) % 256) * 2;
+        const sy = ((k * 53 + 11) % 256) * 2;
+        ctx.fillRect(sx, sy, 2, 2);
       }
     },
     14,
     maxAnisotropy
   );
 
-  // 2. ULTRA-HD 512x512 Volcano Basalt & Deep Magma Fissures
+  // 2. 32-BIT HD PIXEL ART Volcano Basalt & Glowing Multi-Layered Magma Fissures
   const volcanoFloor = makePixelCanvasTexture(
     512,
     (ctx, s) => {
-      const palette = ['#17131a', '#211b25', '#120e14', '#2a222f', '#1c1720', '#251e29'];
-      for (let y = 0; y < s; y += 2) {
-        for (let x = 0; x < s; x += 2) {
-          const h = ((x * 59 + y * 97) ^ (x + y * 3)) >>> 0;
-          ctx.fillStyle = palette[h % palette.length];
-          ctx.fillRect(x, y, 2, 2);
-        }
-      }
-      // Layered volcanic ash & scorched obsidian tiles (128x128)
+      const ramp = [
+        '#0f0c14',
+        '#15111c',
+        '#1c1724',
+        '#241d2e',
+        '#2c2438',
+        '#362d42',
+        '#41374f',
+        '#4d425c',
+      ];
+      const px = 2;
       for (let by = 0; by < s; by += 128) {
         for (let bx = 0; bx < s; bx += 128) {
-          ctx.fillStyle = 'rgba(251, 146, 60, 0.09)';
-          ctx.fillRect(bx, by, 128, 3);
-          ctx.fillStyle = 'rgba(0, 0, 0, 0.52)';
-          ctx.fillRect(bx, by + 125, 128, 3);
-          ctx.fillRect(bx + 125, by, 3, 128);
-        }
-      }
-      // Detailed multi-layered molten fissures (dark crust -> crimson -> glowing orange -> bright core)
-      ctx.fillStyle = 'rgba(153, 27, 27, 0.7)';
-      drawPixelLine(ctx, 36, 56, 214, 170, 8);
-      drawPixelLine(ctx, 292, 266, 474, 434, 8);
-      drawPixelLine(ctx, 68, 392, 246, 338, 8);
-      drawPixelLine(ctx, 280, 62, 420, 148, 6);
-      ctx.fillStyle = 'rgba(234, 88, 12, 0.88)';
-      drawPixelLine(ctx, 38, 58, 212, 168, 4);
-      drawPixelLine(ctx, 294, 268, 472, 432, 4);
-      drawPixelLine(ctx, 70, 390, 244, 340, 4);
-      drawPixelLine(ctx, 282, 64, 418, 146, 3);
-      ctx.fillStyle = 'rgba(253, 224, 71, 0.9)';
-      drawPixelLine(ctx, 84, 86, 154, 130, 2);
-      drawPixelLine(ctx, 346, 308, 420, 378, 2);
-      drawPixelLine(ctx, 132, 372, 188, 356, 2);
-    },
-    14,
-    maxAnisotropy
-  );
-
-  // 3. ULTRA-HD 512x512 Lush Natural Forest Meadow (Fine Grass Blades, Clover, Moss & Wildflowers!)
-  const crystalForestFloor = makePixelCanvasTexture(
-    512,
-    (ctx, s) => {
-      const palette = ['#266130', '#2e7039', '#215429', '#368042', '#2a6834', '#3d8b4a'];
-      for (let y = 0; y < s; y += 2) {
-        for (let x = 0; x < s; x += 2) {
-          const h = ((x * 83 + y * 47) ^ (x * y)) >>> 0;
-          ctx.fillStyle = palette[h % palette.length];
-          ctx.fillRect(x, y, 2, 2);
-        }
-      }
-      // Fine individual grass blade highlights & shadows
-      for (let i = 0; i < 240; i++) {
-        const gx = (i * 47 + 9) % s;
-        const gy = (i * 71 + 13) % s;
-        ctx.fillStyle = i % 2 === 0 ? 'rgba(134, 239, 172, 0.24)' : 'rgba(14, 44, 20, 0.28)';
-        ctx.fillRect(gx, gy, 2, 6);
-      }
-      // Subtle 128x128 earthy meadow turf seams
-      for (let by = 0; by < s; by += 128) {
-        for (let bx = 0; bx < s; bx += 128) {
-          ctx.fillStyle = 'rgba(134, 239, 172, 0.12)';
-          ctx.fillRect(bx, by, 128, 2);
-          ctx.fillStyle = 'rgba(15, 42, 20, 0.22)';
+          for (let ly = 0; ly < 128; ly += px) {
+            for (let lx = 0; lx < 128; lx += px) {
+              const shade =
+                0.7 - (lx + ly) / 340 + Math.sin(lx * 0.12) * 0.08 + Math.cos(ly * 0.1) * 0.06;
+              ctx.fillStyle = bayerPick((bx + lx) / px, (by + ly) / px, shade, ramp);
+              ctx.fillRect(bx + lx, by + ly, px, px);
+            }
+          }
+          // Chiseled 32-bit obsidian tile edges with warm ember reflection
+          ctx.fillStyle = '#5c4c6b';
+          ctx.fillRect(bx, by, 126, 2);
+          ctx.fillRect(bx, by, 2, 126);
+          ctx.fillStyle = 'rgba(251, 146, 60, 0.16)';
+          ctx.fillRect(bx + 2, by + 2, 122, 2);
+          ctx.fillStyle = '#07050a';
           ctx.fillRect(bx, by + 126, 128, 2);
           ctx.fillRect(bx + 126, by, 2, 128);
         }
       }
-      // Forest soil patches & mossy pebbles
-      for (let k = 0; k < 56; k++) {
-        const px = (k * 61 + 14) % s;
-        const py = (k * 89 + 20) % s;
-        ctx.fillStyle = 'rgba(92, 61, 30, 0.45)';
-        ctx.fillRect(px, py, 14, 8);
-        ctx.fillStyle = 'rgba(120, 84, 46, 0.35)';
-        ctx.fillRect(px + 2, py + 2, 8, 4);
+      // 5-band 32-bit luminous magma veins (scorched rim -> dark crimson -> scarlet -> bright orange -> molten gold core!)
+      ctx.fillStyle = 'rgba(69, 10, 10, 0.9)';
+      drawPixelLine(ctx, 36, 56, 212, 168, 10);
+      drawPixelLine(ctx, 292, 268, 472, 432, 10);
+      drawPixelLine(ctx, 68, 392, 244, 340, 10);
+      drawPixelLine(ctx, 280, 64, 420, 148, 8);
+      ctx.fillStyle = '#b91c1c';
+      drawPixelLine(ctx, 36, 56, 212, 168, 6);
+      drawPixelLine(ctx, 292, 268, 472, 432, 6);
+      drawPixelLine(ctx, 68, 392, 244, 340, 6);
+      drawPixelLine(ctx, 280, 64, 420, 148, 4);
+      ctx.fillStyle = '#f97316';
+      drawPixelLine(ctx, 38, 58, 210, 166, 4);
+      drawPixelLine(ctx, 294, 270, 470, 430, 4);
+      drawPixelLine(ctx, 70, 390, 242, 342, 4);
+      drawPixelLine(ctx, 282, 66, 418, 146, 2);
+      ctx.fillStyle = '#fde047';
+      drawPixelLine(ctx, 78, 84, 158, 132, 2);
+      drawPixelLine(ctx, 344, 310, 424, 380, 2);
+      drawPixelLine(ctx, 128, 374, 192, 354, 2);
+      ctx.fillStyle = '#fefce8';
+      drawPixelLine(ctx, 104, 100, 134, 118, 2);
+      drawPixelLine(ctx, 372, 336, 398, 358, 2);
+    },
+    14,
+    maxAnisotropy
+  );
+
+  // 3. 32-BIT HD PIXEL ART Lush Natural Forest Meadow (fine 2px grass blades, clover, pebbles & detailed wildflowers!)
+  const crystalForestFloor = makePixelCanvasTexture(
+    512,
+    (ctx, s) => {
+      const ramp = [
+        '#164220',
+        '#1b5027',
+        '#215e2e',
+        '#276d36',
+        '#2e7d3f',
+        '#368e49',
+        '#409f53',
+        '#4eb160',
+      ];
+      const px = 2;
+      for (let y = 0; y < s; y += px) {
+        for (let x = 0; x < s; x += px) {
+          const patch =
+            0.5 +
+            Math.sin(x * 0.042) * 0.22 +
+            Math.cos(y * 0.042) * 0.2 +
+            Math.sin((x + y) * 0.028) * 0.14;
+          ctx.fillStyle = bayerPick(x / px, y / px, patch, ramp);
+          ctx.fillRect(x, y, px, px);
+        }
       }
-      // Crisp tiny pixel wildflowers with stems & petals
-      const flowerCols = ['#fde047', '#f8fafc', '#fb7185', '#fef08a', '#38bdf8'];
-      for (let k = 0; k < 76; k++) {
-        const fx = (k * 53 + 12) % s;
-        const fy = (k * 79 + 18) % s;
+      for (let by = 0; by < s; by += 128) {
+        for (let bx = 0; bx < s; bx += 128) {
+          ctx.fillStyle = 'rgba(134, 239, 172, 0.14)';
+          ctx.fillRect(bx, by, 128, 2);
+          ctx.fillStyle = 'rgba(12, 38, 18, 0.24)';
+          ctx.fillRect(bx, by + 126, 128, 2);
+          ctx.fillRect(bx + 126, by, 2, 128);
+        }
+      }
+      // Fine 2px 32-bit layered grass blade clusters
+      for (let i = 0; i < 180; i++) {
+        const gx = ((i * 29 + 5) % 250) * 2;
+        const gy = ((i * 43 + 7) % 250) * 2;
+        ctx.fillStyle = '#113419';
+        ctx.fillRect(gx, gy + 6, 8, 2);
+        ctx.fillStyle = '#4ade80';
+        ctx.fillRect(gx, gy + 2, 2, 4);
+        ctx.fillRect(gx + 2, gy, 2, 6);
+        ctx.fillRect(gx + 6, gy + 2, 2, 4);
+        ctx.fillStyle = '#bbf7d0';
+        ctx.fillRect(gx + 2, gy, 2, 2);
+      }
+      // Detailed 32-bit mossy forest pebbles & soil pockets
+      for (let k = 0; k < 44; k++) {
+        const ex = ((k * 37 + 9) % 246) * 2;
+        const ey = ((k * 59 + 13) % 246) * 2;
+        ctx.fillStyle = '#3d2412';
+        ctx.fillRect(ex, ey + 2, 12, 6);
+        ctx.fillStyle = '#6e4527';
+        ctx.fillRect(ex + 2, ey, 10, 6);
+        ctx.fillStyle = '#9c6841';
+        ctx.fillRect(ex + 2, ey, 6, 2);
+      }
+      // Crisp 32-bit 2px wildflowers with leaves, shading & golden pollen center
+      const flowerCols = ['#fde047', '#ffffff', '#fb7185', '#fef08a', '#38bdf8', '#c084fc'];
+      for (let k = 0; k < 68; k++) {
+        const fx = ((k * 31 + 6) % 248) * 2;
+        const fy = ((k * 47 + 10) % 248) * 2;
         ctx.fillStyle = '#14532d';
-        ctx.fillRect(fx - 2, fy + 2, 8, 4);
+        ctx.fillRect(fx, fy + 6, 8, 2);
         ctx.fillStyle = flowerCols[k % flowerCols.length];
-        ctx.fillRect(fx, fy, 4, 4);
+        ctx.fillRect(fx + 2, fy, 4, 8);
+        ctx.fillRect(fx, fy + 2, 8, 4);
         ctx.fillStyle = '#f59e0b';
-        ctx.fillRect(fx + 1, fy + 1, 2, 2);
+        ctx.fillRect(fx + 3, fy + 3, 2, 2);
       }
     },
     14,
     maxAnisotropy
   );
 
-  // 4. ULTRA-HD 512x512 Ancient Snow Citadel Carved Stone Bricks + Gold Medallions
+  // 4. 32-BIT HD PIXEL ART Ancient Snow Citadel Carved Flagstones & Royal Gold Medallions
   const citadelFloor = makePixelCanvasTexture(
     512,
     (ctx, s) => {
-      const palette = ['#25394d', '#2d455e', '#1e3041', '#344f6b', '#283f56', '#314b66'];
-      for (let y = 0; y < s; y += 2) {
-        for (let x = 0; x < s; x += 2) {
-          const h = ((x * 41 + y * 89) ^ (x + y)) >>> 0;
-          ctx.fillStyle = palette[h % palette.length];
-          ctx.fillRect(x, y, 2, 2);
+      const ramp = [
+        '#182738',
+        '#1f3247',
+        '#263d56',
+        '#2e4966',
+        '#365576',
+        '#3f6387',
+        '#4b739a',
+        '#5a84ac',
+      ];
+      const px = 2;
+      for (let by = 0; by < s; by += 128) {
+        for (let bx = 0; bx < s; bx += 128) {
+          for (let ly = 0; ly < 128; ly += px) {
+            for (let lx = 0; lx < 128; lx += px) {
+              const t = Math.max(
+                0.05,
+                Math.min(0.95, 0.84 - (lx + ly) / 285 + Math.sin(lx * 0.1) * 0.04)
+              );
+              ctx.fillStyle = bayerPick((bx + lx) / px, (by + ly) / px, t, ramp);
+              ctx.fillRect(bx + lx, by + ly, px, px);
+            }
+          }
+          // Chiseled 32-bit multi-bevel stonework
+          ctx.fillStyle = '#bae6fd';
+          ctx.fillRect(bx, by, 126, 2);
+          ctx.fillRect(bx, by, 2, 126);
+          ctx.fillStyle = '#7ea6cc';
+          ctx.fillRect(bx + 2, by + 2, 122, 2);
+          ctx.fillRect(bx + 2, by + 2, 2, 122);
+          ctx.fillStyle = '#09131f';
+          ctx.fillRect(bx, by + 126, 128, 2);
+          ctx.fillRect(bx + 126, by, 2, 128);
+          ctx.fillStyle = '#122133';
+          ctx.fillRect(bx + 2, by + 124, 124, 2);
+          ctx.fillRect(bx + 124, by + 2, 2, 124);
+          // Recessed inner royal filigree border
+          ctx.fillStyle = '#122233';
+          ctx.fillRect(bx + 10, by + 10, 108, 2);
+          ctx.fillRect(bx + 10, by + 10, 2, 108);
+          ctx.fillStyle = '#6c95bc';
+          ctx.fillRect(bx + 10, by + 116, 108, 2);
+          ctx.fillRect(bx + 116, by + 10, 2, 108);
+          // Detailed 32-bit Royal Gold Emblem Inlay
+          ctx.fillStyle = '#451a03';
+          ctx.fillRect(bx + 48, by + 48, 32, 32);
+          ctx.fillStyle = '#b45309';
+          ctx.fillRect(bx + 50, by + 50, 28, 28);
+          ctx.fillStyle = '#f59e0b';
+          ctx.fillRect(bx + 54, by + 54, 20, 20);
+          ctx.fillStyle = '#fcd34d';
+          ctx.fillRect(bx + 56, by + 56, 14, 14);
+          ctx.fillStyle = '#fef9c3';
+          ctx.fillRect(bx + 56, by + 56, 6, 6);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(bx + 56, by + 56, 2, 2);
         }
-      }
-      for (let i = 0; i < s; i += 128) {
-        // Beveled carved stone borders
-        ctx.fillStyle = 'rgba(186, 230, 253, 0.24)';
-        ctx.fillRect(i, 0, 4, s);
-        ctx.fillRect(0, i, s, 4);
-        ctx.fillStyle = 'rgba(10, 20, 32, 0.48)';
-        ctx.fillRect(i + 124, 0, 4, s);
-        ctx.fillRect(0, i + 124, s, 4);
-        // Inner stone frame trim
-        ctx.fillStyle = 'rgba(148, 197, 235, 0.14)';
-        ctx.fillRect(i + 10, i + 10, 108, 2);
-        ctx.fillRect(i + 10, i + 10, 2, 108);
-        // Ornate gold medallion inlay
-        ctx.fillStyle = 'rgba(180, 120, 20, 0.65)';
-        ctx.fillRect(i + 54, i + 54, 20, 20);
-        ctx.fillStyle = 'rgba(245, 185, 36, 0.72)';
-        ctx.fillRect(i + 58, i + 58, 12, 12);
-        ctx.fillStyle = 'rgba(254, 240, 138, 0.85)';
-        ctx.fillRect(i + 61, i + 61, 6, 6);
       }
     },
     14,
@@ -307,39 +465,38 @@ export function createVoxelTexturePack(maxAnisotropy: number): VoxelTexturePack 
     citadel: citadelFloor,
   };
 
-  // ULTRA-HD 512x512 bump map matching 128x128 beveled tiles + 2px fine micro-relief!
+  // High-precision 32-bit 512x512 bump map aligned with the 128x128 beveled slabs + fine 2px micro-relief!
   const floorBump = makePixelCanvasTexture(
     512,
     (ctx, s) => {
-      ctx.fillStyle = '#808080';
+      ctx.fillStyle = '#828282';
       ctx.fillRect(0, 0, s, s);
       for (let y = 0; y < s; y += 2) {
         for (let x = 0; x < s; x += 2) {
-          const h = (((x * 41 + y * 97) ^ (x * y * 7)) >>> 0) % 34;
-          const v = 110 + h;
+          const h = (((x * 41 + y * 97) ^ (x * y * 7)) >>> 0) % 24;
+          const v = 116 + h;
           ctx.fillStyle = `rgb(${v},${v},${v})`;
           ctx.fillRect(x, y, 2, 2);
         }
       }
-      ctx.fillStyle = '#4a4a4a';
-      for (let i = 0; i < 64; i++) {
-        const cx = (i * 67 + 14) % s;
-        const cy = (i * 91 + 22) % s;
-        ctx.fillRect(cx, cy, 14, 2);
-        ctx.fillRect((cx + 10) % s, (cy + 2) % s, 10, 2);
-      }
+      ctx.fillStyle = '#383838';
+      drawPixelLine(ctx, 24, 62, 162, 134, 2);
+      drawPixelLine(ctx, 162, 134, 258, 98, 2);
+      drawPixelLine(ctx, 324, 274, 476, 442, 2);
       for (let by = 0; by < s; by += 128) {
         for (let bx = 0; bx < s; bx += 128) {
-          ctx.fillStyle = '#e2e2e2';
-          ctx.fillRect(bx + 2, by + 2, 124, 3);
-          ctx.fillRect(bx + 2, by + 2, 3, 124);
-          ctx.fillStyle = '#b4b4b4';
-          ctx.fillRect(bx + 6, by + 6, 116, 2);
-          ctx.fillStyle = '#282828';
-          ctx.fillRect(bx, by + 125, 128, 3);
-          ctx.fillRect(bx + 125, by, 3, 128);
-          ctx.fillStyle = '#4e4e4e';
-          ctx.fillRect(bx + 3, by + 122, 122, 2);
+          ctx.fillStyle = '#f0f0f0';
+          ctx.fillRect(bx, by, 126, 2);
+          ctx.fillRect(bx, by, 2, 126);
+          ctx.fillStyle = '#c2c2c2';
+          ctx.fillRect(bx + 2, by + 2, 122, 2);
+          ctx.fillRect(bx + 2, by + 2, 2, 122);
+          ctx.fillStyle = '#1c1c1c';
+          ctx.fillRect(bx, by + 126, 128, 2);
+          ctx.fillRect(bx + 126, by, 2, 128);
+          ctx.fillStyle = '#4a4a4a';
+          ctx.fillRect(bx + 2, by + 124, 124, 2);
+          ctx.fillRect(bx + 124, by + 2, 2, 124);
         }
       }
     },
@@ -351,23 +508,19 @@ export function createVoxelTexturePack(maxAnisotropy: number): VoxelTexturePack 
   const snowBank = makePixelCanvasTexture(
     128,
     (ctx, s) => {
-      const tones = ['#cfe3f5', '#b9d8ef', '#dceefa', '#a6cbe6', '#e6f4ff', '#95bedc'];
+      const ramp = ['#84b0d4', '#9ec4e3', '#b8d7f0', '#d0e8fa', '#e6f4ff', '#f5fbff', '#ffffff'];
       for (let y = 0; y < s; y += 2) {
         for (let x = 0; x < s; x += 2) {
-          const idx = (((x * 37 + y * 59) ^ (x * 13)) >>> 0) % tones.length;
-          ctx.fillStyle = tones[idx];
+          const drift = 0.54 + Math.sin(x * 0.08 + y * 0.04) * 0.24 + (1 - y / s) * 0.22;
+          ctx.fillStyle = bayerPick(x / 2, y / 2, drift, ramp);
           ctx.fillRect(x, y, 2, 2);
         }
       }
       for (let y = 0; y < s; y += 24) {
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
+        ctx.fillStyle = 'rgba(255,255,255,0.65)';
         ctx.fillRect(0, y, s, 2);
-        ctx.fillStyle = 'rgba(56, 112, 168, 0.22)';
+        ctx.fillStyle = 'rgba(78, 128, 178, 0.35)';
         ctx.fillRect(0, y + 22, s, 2);
-      }
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-      for (let i = 0; i < 64; i++) {
-        ctx.fillRect((i * 23 + 5) % s, (i * 37 + 3) % s, 2, 2);
       }
     },
     8,
@@ -377,24 +530,26 @@ export function createVoxelTexturePack(maxAnisotropy: number): VoxelTexturePack 
   const pineBark = makePixelCanvasTexture(
     128,
     (ctx, s) => {
-      const tones = ['#5c3a21', '#4a2e1a', '#6d472b', '#3b2212', '#7a5233', '#2e1a0d'];
+      const ramp = ['#241208', '#381e0f', '#4d2b16', '#63391f', '#784829', '#8f5a37', '#a66d46'];
       for (let y = 0; y < s; y += 2) {
         for (let x = 0; x < s; x += 2) {
-          const ridge = (x * 7 + Math.floor(y / 8) * 3) ^ (x * 11);
-          ctx.fillStyle = tones[(ridge >>> 0) % tones.length];
+          const ridge = 0.48 + Math.sin(x * 0.34 + Math.floor(y / 12) * 0.5) * 0.36;
+          ctx.fillStyle = bayerPick(x / 2, y / 2, ridge, ramp);
           ctx.fillRect(x, y, 2, 2);
         }
       }
       for (let x = 6; x < s; x += 12) {
-        ctx.fillStyle = 'rgba(24, 12, 5, 0.5)';
-        ctx.fillRect(x, 0, 3, s);
-        ctx.fillStyle = 'rgba(180, 125, 76, 0.24)';
-        ctx.fillRect(x + 3, 0, 2, s);
+        ctx.fillStyle = 'rgba(22, 10, 4, 0.58)';
+        ctx.fillRect(x, 0, 2, s);
+        ctx.fillStyle = 'rgba(190, 134, 86, 0.32)';
+        ctx.fillRect(x + 2, 0, 2, s);
       }
-      ctx.fillStyle = 'rgba(74, 150, 74, 0.42)';
-      ctx.fillRect(18, 84, 8, 12);
-      ctx.fillRect(82, 68, 8, 16);
-      ctx.fillRect(50, 96, 6, 10);
+      ctx.fillStyle = '#14532d';
+      ctx.fillRect(16, 84, 10, 14);
+      ctx.fillRect(80, 64, 10, 18);
+      ctx.fillStyle = '#4ade80';
+      ctx.fillRect(16, 84, 6, 6);
+      ctx.fillRect(80, 64, 6, 6);
     },
     1,
     maxAnisotropy
@@ -403,30 +558,30 @@ export function createVoxelTexturePack(maxAnisotropy: number): VoxelTexturePack 
   const pineFoliage = makePixelCanvasTexture(
     128,
     (ctx, s) => {
-      const tones = ['#14533c', '#1b6b4c', '#0e3c2b', '#227c5a', '#2b8f68', '#104734'];
+      const ramp = ['#092b1e', '#0f3f2c', '#16563d', '#1e6e4f', '#288862', '#35a377', '#48bd8d'];
       for (let y = 0; y < s; y += 2) {
         for (let x = 0; x < s; x += 2) {
-          const h = ((x * 13 + y * 19) ^ (x * 5 + y * 3)) >>> 0;
-          ctx.fillStyle = tones[h % tones.length];
+          const tuft = 0.5 + Math.sin(x * 0.22) * 0.22 + Math.cos(y * 0.26) * 0.2;
+          ctx.fillStyle = bayerPick(x / 2, y / 2, tuft, ramp);
           ctx.fillRect(x, y, 2, 2);
         }
       }
-      for (let y = 8; y < s; y += 14) {
-        for (let x = 4; x < s; x += 16) {
-          ctx.fillStyle = 'rgba(52, 211, 153, 0.22)';
-          ctx.fillRect(x, y, 8, 3);
-          ctx.fillStyle = 'rgba(6, 40, 28, 0.45)';
-          ctx.fillRect(x + 3, y + 5, 8, 3);
+      for (let y = 10; y < s; y += 14) {
+        for (let x = 2; x < s; x += 14) {
+          ctx.fillStyle = 'rgba(5, 32, 22, 0.55)';
+          ctx.fillRect(x + 2, y + 6, 8, 2);
+          ctx.fillStyle = 'rgba(74, 222, 128, 0.36)';
+          ctx.fillRect(x + 2, y, 8, 2);
         }
       }
-      ctx.fillStyle = '#dbeeff';
+      ctx.fillStyle = '#bae6fd';
       for (let x = 0; x < s; x += 12) {
         ctx.fillRect(x, 0, 10, 6);
         ctx.fillRect((x + 6) % s, 6, 6, 6);
       }
-      ctx.fillStyle = '#f8fafc';
-      for (let x = 4; x < s; x += 18) {
-        ctx.fillRect(x, 0, 6, 3);
+      ctx.fillStyle = '#ffffff';
+      for (let x = 0; x < s; x += 12) {
+        ctx.fillRect(x, 0, 6, 2);
       }
     },
     1,
@@ -436,37 +591,38 @@ export function createVoxelTexturePack(maxAnisotropy: number): VoxelTexturePack 
   const ironRock = makePixelCanvasTexture(
     128,
     (ctx, s) => {
-      const tones = ['#475569', '#334155', '#526074', '#3b485b', '#273244', '#64748b'];
+      const ramp = ['#1a2436', '#283549', '#37465c', '#475770', '#5a6b85', '#70829c'];
       for (let y = 0; y < s; y += 2) {
         for (let x = 0; x < s; x += 2) {
-          ctx.fillStyle = tones[(((x * 11 + y * 17) ^ (x * 3)) >>> 0) % tones.length];
+          const shade = 0.65 - (x + y) / 290 + Math.sin(x * 0.16) * 0.1;
+          ctx.fillStyle = bayerPick(x / 2, y / 2, shade, ramp);
           ctx.fillRect(x, y, 2, 2);
         }
       }
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.58)';
-      ctx.fillRect(0, 44, 68, 3);
-      ctx.fillRect(64, 47, 3, 36);
-      ctx.fillRect(52, 84, 76, 3);
-      ctx.fillRect(24, 14, 3, 28);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 44, 68, 2);
+      ctx.fillRect(64, 46, 2, 38);
+      ctx.fillRect(52, 84, 76, 2);
       const veins: Array<[number, number, number, number]> = [
-        [16, 22, 24, 12],
-        [78, 74, 28, 14],
-        [28, 88, 22, 12],
-        [86, 18, 22, 12],
+        [16, 20, 24, 12],
+        [76, 72, 28, 14],
+        [28, 88, 24, 12],
+        [84, 16, 24, 12],
       ];
       for (const [vx, vy, vw, vh] of veins) {
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(vx - 2, vy - 2, vw + 4, vh + 4);
         ctx.fillStyle = '#94a3b8';
-        ctx.fillRect(vx - 3, vy - 3, vw + 6, vh + 6);
-        ctx.fillStyle = '#cbd5e1';
         ctx.fillRect(vx, vy, vw, vh);
-        ctx.fillStyle = '#f1f5f9';
-        ctx.fillRect(vx + 3, vy + 2, vw - 10, 3);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(vx, vy, vw - 2, 4);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(vx + 2, vy, 8, 2);
       }
-      ctx.fillStyle = '#d97706';
-      ctx.fillRect(58, 16, 12, 8);
-      ctx.fillRect(56, 60, 8, 8);
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(56, 16, 12, 8);
       ctx.fillStyle = '#fde047';
-      ctx.fillRect(62, 18, 4, 4);
+      ctx.fillRect(60, 18, 4, 4);
     },
     1,
     maxAnisotropy
@@ -475,65 +631,73 @@ export function createVoxelTexturePack(maxAnisotropy: number): VoxelTexturePack 
   const sudoCrystal = makePixelCanvasTexture(
     128,
     (ctx, s) => {
-      const tones = ['#d97706', '#f59e0b', '#fbbf24', '#b45309', '#92400e', '#fcd34d'];
+      const ramp = ['#6b2d0c', '#92400e', '#b45309', '#d97706', '#f59e0b', '#fbbf24', '#fde047', '#fef9c3'];
       for (let y = 0; y < s; y += 2) {
         for (let x = 0; x < s; x += 2) {
-          ctx.fillStyle = tones[(((x * 7 + y * 13) ^ (y * 5)) >>> 0) % tones.length];
+          const facet = Math.abs(((x % 32) / 16) - 1) * 0.52 + (1 - y / s) * 0.48;
+          ctx.fillStyle = bayerPick(x / 2, y / 2, facet, ramp);
           ctx.fillRect(x, y, 2, 2);
         }
       }
-      ctx.fillStyle = 'rgba(255, 251, 235, 0.56)';
-      ctx.fillRect(16, 12, 14, 88);
-      ctx.fillRect(80, 28, 12, 60);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-      ctx.fillRect(20, 20, 6, 56);
-      ctx.fillRect(84, 36, 4, 28);
-      ctx.fillStyle = 'rgba(120, 53, 15, 0.48)';
-      ctx.fillRect(52, 0, 6, s);
-      ctx.fillRect(112, 0, 6, s);
+      ctx.fillStyle = 'rgba(107, 45, 12, 0.72)';
+      ctx.fillRect(52, 0, 2, s);
+      ctx.fillRect(112, 0, 2, s);
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.85)';
+      ctx.fillRect(16, 12, 12, 88);
+      ctx.fillRect(80, 28, 10, 60);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(20, 16, 4, 56);
+      ctx.fillRect(82, 32, 4, 28);
     },
     1,
     maxAnisotropy
   );
 
+  // Smooth 32-bit true-color soft ambient contact shadow
   const contactCanvas = document.createElement('canvas');
   contactCanvas.width = 128;
   contactCanvas.height = 128;
   const cctx = contactCanvas.getContext('2d')!;
   const grad = cctx.createRadialGradient(64, 64, 8, 64, 64, 60);
-  grad.addColorStop(0, 'rgba(3, 10, 18, 0.78)');
-  grad.addColorStop(0.62, 'rgba(3, 10, 18, 0.32)');
+  grad.addColorStop(0, 'rgba(3, 10, 18, 0.76)');
+  grad.addColorStop(0.62, 'rgba(3, 10, 18, 0.30)');
   grad.addColorStop(1, 'rgba(3, 10, 18, 0)');
   cctx.fillStyle = grad;
   cctx.fillRect(0, 0, 128, 128);
   const contactShadow = new THREE.CanvasTexture(contactCanvas);
 
-  // ULTRA-HD 128x128 Woven Fabric Striped Team Jerseys!
+  // 32-BIT HD PIXEL ART Woven Hero Tunics / Armor with fine 2px shading, dark stitching & gleaming crest!
   const blueArmor = makePixelCanvasTexture(
     128,
     (ctx, s) => {
-      ctx.fillStyle = '#1b5e63';
-      ctx.fillRect(0, 0, s, s);
-      for (let y = 0; y < s; y += 4) {
-        ctx.fillStyle = y % 8 === 0 ? '#154b4f' : '#206c72';
-        ctx.fillRect(0, y, s, 2);
+      const ramp = ['#0e383e', '#13484f', '#195a63', '#206e78', '#28828d', '#3396a2'];
+      for (let y = 0; y < s; y += 2) {
+        for (let x = 0; x < s; x += 2) {
+          const weave = 0.65 - (y / s) * 0.4 + ((x % 6 === 0) ? 0.08 : 0);
+          ctx.fillStyle = bayerPick(x / 2, y / 2, weave, ramp);
+          ctx.fillRect(x, y, 2, 2);
+        }
       }
-      for (let x = 0; x < s; x += 6) {
-        ctx.fillStyle = 'rgba(255,255,255,0.05)';
-        ctx.fillRect(x, 0, 2, s);
-      }
-      ctx.fillStyle = '#0f383b';
+      ctx.fillStyle = '#071f24';
       ctx.fillRect(0, 16, s, 28);
       ctx.fillRect(0, 88, s, 20);
       ctx.fillStyle = '#e2e8f0';
-      ctx.fillRect(0, 20, s, 20);
-      ctx.fillRect(0, 92, s, 12);
-      ctx.fillStyle = '#0c4a6e';
+      ctx.fillRect(0, 18, s, 24);
+      ctx.fillRect(0, 90, s, 16);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 18, s, 4);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(0, 38, s, 4);
+      ctx.fillStyle = '#082f49';
       ctx.fillRect(44, 48, 40, 32);
+      ctx.fillStyle = '#0284c7';
+      ctx.fillRect(46, 50, 36, 28);
       ctx.fillStyle = '#38bdf8';
-      ctx.fillRect(48, 52, 32, 24);
+      ctx.fillRect(48, 52, 32, 22);
       ctx.fillStyle = '#e0f2fe';
-      ctx.fillRect(56, 56, 16, 8);
+      ctx.fillRect(52, 54, 22, 8);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(54, 54, 8, 4);
     },
     1,
     maxAnisotropy
@@ -542,22 +706,32 @@ export function createVoxelTexturePack(maxAnisotropy: number): VoxelTexturePack 
   const redArmor = makePixelCanvasTexture(
     128,
     (ctx, s) => {
-      ctx.fillStyle = '#e2e8f0';
-      ctx.fillRect(0, 0, s, s);
-      for (let y = 0; y < s; y += 4) {
-        ctx.fillStyle = y % 8 === 0 ? '#cbd5e1' : '#f1f5f9';
-        ctx.fillRect(0, y, s, 2);
+      const ramp = ['#bcc8d6', '#cfd9e4', '#e2e8f0', '#eff4f8', '#f8fafc', '#ffffff'];
+      for (let y = 0; y < s; y += 2) {
+        for (let x = 0; x < s; x += 2) {
+          const weave = 0.72 - (y / s) * 0.35 + ((x % 6 === 0) ? 0.06 : 0);
+          ctx.fillStyle = bayerPick(x / 2, y / 2, weave, ramp);
+          ctx.fillRect(x, y, 2, 2);
+        }
       }
-      ctx.fillStyle = '#7f1d1d';
+      ctx.fillStyle = '#450a0a';
       ctx.fillRect(0, 16, s, 28);
       ctx.fillRect(0, 80, s, 28);
-      ctx.fillStyle = '#c83333';
-      ctx.fillRect(0, 20, s, 20);
-      ctx.fillRect(0, 84, s, 20);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(0, 18, s, 24);
+      ctx.fillRect(0, 82, s, 24);
+      ctx.fillStyle = '#f87171';
+      ctx.fillRect(0, 18, s, 4);
       ctx.fillStyle = '#991b1b';
-      ctx.fillRect(48, 50, 32, 24);
+      ctx.fillRect(0, 38, s, 4);
+      ctx.fillStyle = '#7f1d1d';
+      ctx.fillRect(48, 48, 32, 28);
       ctx.fillStyle = '#f59e0b';
-      ctx.fillRect(56, 56, 16, 12);
+      ctx.fillRect(50, 50, 28, 24);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(54, 54, 16, 10);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(56, 54, 6, 4);
     },
     1,
     maxAnisotropy
@@ -566,19 +740,19 @@ export function createVoxelTexturePack(maxAnisotropy: number): VoxelTexturePack 
   const woodMallet = makePixelCanvasTexture(
     128,
     (ctx, s) => {
-      const tones = ['#a46e3c', '#8c582b', '#b8824c', '#724621', '#c6925a', '#613818'];
+      const ramp = ['#4a270f', '#643717', '#7f4921', '#9a5d2d', '#b5743b', '#ce8c4e', '#e0a466'];
       for (let y = 0; y < s; y += 2) {
         for (let x = 0; x < s; x += 2) {
-          const grain = (y * 5 + Math.floor(x / 6) * 3) ^ y;
-          ctx.fillStyle = tones[(grain >>> 0) % tones.length];
+          const grain = 0.52 + Math.sin(y * 0.28 + Math.floor(x / 10) * 0.45) * 0.34;
+          ctx.fillStyle = bayerPick(x / 2, y / 2, grain, ramp);
           ctx.fillRect(x, y, 2, 2);
         }
       }
       for (let y = 10; y < s; y += 18) {
-        ctx.fillStyle = 'rgba(54, 28, 10, 0.38)';
-        ctx.fillRect(0, y, s, 3);
-        ctx.fillStyle = 'rgba(235, 190, 130, 0.18)';
-        ctx.fillRect(0, y + 3, s, 2);
+        ctx.fillStyle = 'rgba(48, 22, 6, 0.52)';
+        ctx.fillRect(0, y, s, 2);
+        ctx.fillStyle = 'rgba(240, 194, 134, 0.3)';
+        ctx.fillRect(0, y + 2, s, 2);
       }
     },
     1,
@@ -593,16 +767,20 @@ export function createVoxelTexturePack(maxAnisotropy: number): VoxelTexturePack 
           for (let x = 0; x < s; x += 8) {
             ctx.fillStyle = (x + y) % 16 === 0 ? '#e2e8f0' : '#1e293b';
             ctx.fillRect(x, y, 8, 8);
-            ctx.fillStyle = 'rgba(255,255,255,0.14)';
+            ctx.fillStyle = (x + y) % 16 === 0 ? '#ffffff' : '#0f172a';
             ctx.fillRect(x, y, 8, 2);
           }
         }
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, s, 12);
+        ctx.fillRect(0, 0, 12, s);
+        ctx.fillRect(s - 12, 0, 12, s);
         ctx.fillStyle = frameHex;
-        ctx.fillRect(0, 0, s, 10);
-        ctx.fillRect(0, 0, 10, s);
-        ctx.fillRect(s - 10, 0, 10, s);
-        ctx.fillStyle = 'rgba(255,255,255,0.28)';
-        ctx.fillRect(4, 4, s - 8, 2);
+        ctx.fillRect(0, 0, s, 8);
+        ctx.fillRect(0, 0, 8, s);
+        ctx.fillRect(s - 8, 0, 8, s);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(4, 2, s - 8, 2);
       },
       1,
       maxAnisotropy
@@ -611,77 +789,62 @@ export function createVoxelTexturePack(maxAnisotropy: number): VoxelTexturePack 
   const goalNetBlue = makeGoalNet('#0ea5e9');
   const goalNetRed = makeGoalNet('#dc2626');
 
-  // Realistic Organic Liquid Crimson Blood Splatter Texture (smooth fluid pools + coagulated center + fine splatter!)
+  // Rich 32-bit HD Pixel-Art Liquid Crimson Blood Splatter (256x256, fine 2px stepped organic shading + wet specular!)
   const bloodCanvas = document.createElement('canvas');
   bloodCanvas.width = 256;
   bloodCanvas.height = 256;
   const bctx = bloodCanvas.getContext('2d')!;
+  bctx.imageSmoothingEnabled = false;
   bctx.clearRect(0, 0, 256, 256);
 
-  // Main organic irregular fluid pool using overlapping soft radial gradients
-  const lobes: Array<[number, number, number, string, string]> = [
-    [128, 128, 66, 'rgba(105, 8, 12, 0.94)', 'rgba(153, 18, 22, 0.0)'],
-    [108, 118, 46, 'rgba(128, 12, 16, 0.88)', 'rgba(165, 22, 26, 0.0)'],
-    [152, 134, 42, 'rgba(115, 10, 14, 0.86)', 'rgba(160, 20, 24, 0.0)'],
-    [126, 152, 38, 'rgba(138, 16, 20, 0.82)', 'rgba(168, 24, 28, 0.0)'],
-    [136, 104, 34, 'rgba(122, 11, 16, 0.82)', 'rgba(155, 18, 22, 0.0)'],
+  const bloodLobes: Array<[number, number, number]> = [
+    [128, 128, 56],
+    [104, 116, 38],
+    [152, 136, 36],
+    [124, 152, 32],
+    [136, 104, 30],
   ];
-  for (const [cx, cy, r, c0, c1] of lobes) {
-    const grad = bctx.createRadialGradient(cx, cy, r * 0.12, cx, cy, r);
-    grad.addColorStop(0, c0);
-    grad.addColorStop(0.68, 'rgba(148, 16, 20, 0.72)');
-    grad.addColorStop(1, c1);
-    bctx.fillStyle = grad;
-    bctx.beginPath();
-    bctx.arc(cx, cy, r, 0, Math.PI * 2);
-    bctx.fill();
+  const bloodRamp = ['#450408', '#68070d', '#8c0e14', '#b0151b', '#d11d24', '#e53238'];
+  for (let y = 0; y < 256; y += 2) {
+    for (let x = 0; x < 256; x += 2) {
+      let minRatio = 9;
+      for (const [cx, cy, r] of bloodLobes) {
+        const ratio = Math.hypot(x + 1 - cx, y + 1 - cy) / r;
+        if (ratio < minRatio) minRatio = ratio;
+      }
+      if (minRatio < 1.0) {
+        bctx.fillStyle = bayerPick(x / 2, y / 2, minRatio, bloodRamp);
+        bctx.fillRect(x, y, 2, 2);
+      }
+    }
   }
-
-  // Natural radial fluid streaks & realistic crimson droplets
-  const drops: Array<[number, number, number, number]> = [
-    [54, 102, 15, 11],
-    [198, 86, 16, 12],
-    [182, 190, 14, 10],
-    [66, 182, 12, 9],
-    [128, 42, 11, 15],
-    [214, 144, 9, 7],
-    [40, 148, 8, 7],
-    [90, 212, 9, 6],
-    [164, 52, 7, 8],
-    [76, 60, 8, 6],
-    [206, 178, 6, 5],
-    [48, 74, 5, 5],
-    [146, 218, 6, 5],
-    [104, 40, 5, 4],
+  bctx.fillStyle = 'rgba(255, 204, 208, 0.42)';
+  bctx.fillRect(104, 106, 16, 4);
+  bctx.fillRect(108, 102, 10, 4);
+  const pixelDrops: Array<[number, number, number]> = [
+    [48, 96, 12],
+    [192, 80, 12],
+    [176, 184, 10],
+    [64, 176, 10],
+    [120, 40, 10],
+    [208, 144, 6],
+    [40, 144, 6],
+    [88, 208, 6],
+    [160, 48, 6],
+    [76, 62, 6],
   ];
-  for (const [dx, dy, rx, ry] of drops) {
-    const dg = bctx.createRadialGradient(dx - rx * 0.2, dy - ry * 0.2, 1, dx, dy, Math.max(rx, ry));
-    dg.addColorStop(0, 'rgba(165, 18, 22, 0.92)');
-    dg.addColorStop(0.75, 'rgba(110, 10, 14, 0.8)');
-    dg.addColorStop(1, 'rgba(110, 10, 14, 0)');
-    bctx.fillStyle = dg;
-    bctx.beginPath();
-    bctx.ellipse(dx, dy, rx, ry, Math.atan2(dy - 128, dx - 128), 0, Math.PI * 2);
-    bctx.fill();
+  for (const [dx, dy, sz] of pixelDrops) {
+    bctx.fillStyle = '#7f0c12';
+    bctx.fillRect(dx, dy, sz, sz);
+    bctx.fillStyle = '#dc2626';
+    bctx.fillRect(dx + 2, dy + 2, Math.max(2, sz - 4), Math.max(2, sz - 4));
+    bctx.fillStyle = '#fca5a5';
+    bctx.fillRect(dx + 2, dy + 2, 2, 2);
   }
-
-  // Deep coagulated core + subtle realistic wet specular highlight
-  const coreGrad = bctx.createRadialGradient(128, 128, 4, 128, 128, 42);
-  coreGrad.addColorStop(0, 'rgba(68, 4, 8, 0.85)');
-  coreGrad.addColorStop(1, 'rgba(110, 10, 14, 0)');
-  bctx.fillStyle = coreGrad;
-  bctx.beginPath();
-  bctx.arc(128, 128, 42, 0, Math.PI * 2);
-  bctx.fill();
-
-  bctx.fillStyle = 'rgba(255, 190, 195, 0.24)';
-  bctx.beginPath();
-  bctx.ellipse(115, 114, 14, 6, -0.5, 0, Math.PI * 2);
-  bctx.fill();
 
   const bloodSplatter = new THREE.CanvasTexture(bloodCanvas);
   bloodSplatter.colorSpace = THREE.SRGBColorSpace;
-  bloodSplatter.magFilter = THREE.LinearFilter;
+  bloodSplatter.magFilter = THREE.NearestFilter;
   bloodSplatter.minFilter = THREE.LinearMipmapLinearFilter;
   bloodSplatter.anisotropy = maxAnisotropy;
 
@@ -798,31 +961,41 @@ function createOverheadLabel(): {
     lastKey = key;
 
     ctx.clearRect(0, 0, 256, 84);
+    ctx.imageSmoothingEnabled = false;
 
-    ctx.fillStyle = isLocal ? 'rgba(14, 165, 233, 0.85)' : 'rgba(9, 20, 34, 0.78)';
-    ctx.beginPath();
-    ctx.roundRect(18, 6, 220, 32, 7);
-    ctx.fill();
-
-    ctx.font = 'bold 19px Yekan, Vazirmatn, Tahoma, sans-serif';
+    // Plain unboxed crisp 16-bit outlined player name (no dark frame!)
+    ctx.font = 'bold 21px Handjet, Yekan, Vazirmatn, Tahoma, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#ffffff';
     const label = team === 'npc' ? name : `${name} · س${level}`;
-    ctx.fillText(label, 128, 22, 206);
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = '#06111e';
+    ctx.strokeText(label, 128, 24, 236);
+    ctx.fillStyle = isLocal
+      ? '#7dd3fc'
+      : team === 'blue'
+        ? '#ccfbf1'
+        : team === 'red'
+          ? '#fecdd3'
+          : '#fde68a';
+    ctx.fillText(label, 128, 24, 236);
 
-    ctx.fillStyle = 'rgba(7, 16, 28, 0.88)';
-    ctx.beginPath();
-    ctx.roundRect(30, 44, 196, 15, 4);
-    ctx.fill();
+    // Crisp 16-bit stepped pixel HP bar with 2px pixel outline
+    ctx.fillStyle = '#06111e';
+    ctx.fillRect(34, 44, 188, 14);
+    ctx.fillStyle = '#14263d';
+    ctx.fillRect(36, 46, 184, 10);
 
     const ratio = Math.max(0, Math.min(1, hp / Math.max(1, maxHp)));
     const barColor =
       team === 'blue' ? '#2dd4bf' : team === 'red' ? '#f87171' : '#f59e0b';
+    const fillW = Math.max(4, Math.round((184 * ratio) / 4) * 4);
     ctx.fillStyle = ratio < 0.3 ? '#ef4444' : barColor;
-    ctx.beginPath();
-    ctx.roundRect(33, 47, Math.max(4, Math.round(190 * ratio)), 9, 2);
-    ctx.fill();
+    ctx.fillRect(36, 46, fillW, 10);
+    // 16-bit top highlight pixel strip inside HP bar
+    ctx.fillStyle = 'rgba(255,255,255,0.42)';
+    ctx.fillRect(36, 46, fillW, 3);
 
     tex.needsUpdate = true;
   };

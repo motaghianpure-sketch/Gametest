@@ -294,18 +294,18 @@ export function GameHud({
         />
       )}
 
-      {/* On-Screen Directional Tags & Arrows for Enemies, Teammates & Random Turret */}
+      {/* On-Screen Plain Name & Distance Indicators (No Box/Frame) */}
       {settings.showIndicators &&
         !snapshot.winner &&
         indicators.map((ind) => {
           const deg = (ind.angleRad * 180) / Math.PI;
           const isEnemy = ind.kind === 'enemy';
           const isTurret = ind.kind === 'turret';
-          const badgeClass = isEnemy
-            ? 'bg-rose-950/90 border-rose-400/80 text-rose-100'
+          const textClass = isEnemy
+            ? 'text-rose-200'
             : isTurret
-              ? 'bg-amber-950/92 border-amber-300/90 text-amber-200'
-              : 'bg-teal-950/90 border-teal-300/80 text-teal-100';
+              ? 'text-amber-200'
+              : 'text-teal-200';
           const arrowColor = isEnemy ? '#fb7185' : isTurret ? '#fbbf24' : '#2dd4bf';
           return (
             <div
@@ -318,24 +318,24 @@ export function GameHud({
               className="pointer-events-none fixed z-20 flex flex-col items-center gap-0.5"
             >
               <div
-                className={`flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[10px] font-black shadow-[0_3px_10px_rgba(0,0,0,0.7)] whitespace-nowrap tabular-nums-fa ${badgeClass}`}
+                className={`flex items-center gap-1 text-[11px] font-black whitespace-nowrap tabular-nums-fa [text-shadow:0_1px_0_#000,0_-1px_0_#000,1px_0_0_#000,-1px_0_0_#000,0_2px_4px_rgba(0,0,0,0.95)] ${textClass}`}
               >
-                {isTurret && <Crosshair className="h-3 w-3 text-amber-300 shrink-0" />}
-                <span className="max-w-[74px] truncate">{ind.label}</span>
-                <span className="opacity-80">{formatPersianNumber(ind.distance)}م</span>
+                {isTurret && <Crosshair className="h-3 w-3 text-amber-300 shrink-0 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]" />}
+                <span className="max-w-[82px] truncate">{ind.label}</span>
+                <span className="opacity-90">{formatPersianNumber(ind.distance)}م</span>
               </div>
               {/* Crisp Directional Pointer Triangle */}
               <div
                 style={{ transform: `rotate(${deg}deg)` }}
-                className="flex items-center justify-center h-3.5 w-3.5"
+                className="flex items-center justify-center h-3 w-3 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]"
               >
                 <div
                   style={{
                     width: 0,
                     height: 0,
-                    borderTop: '5px solid transparent',
-                    borderBottom: '5px solid transparent',
-                    borderLeft: `9px solid ${arrowColor}`,
+                    borderTop: '4px solid transparent',
+                    borderBottom: '4px solid transparent',
+                    borderLeft: `8px solid ${arrowColor}`,
                   }}
                 />
               </div>

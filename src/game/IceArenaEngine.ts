@@ -174,9 +174,14 @@ export class IceArenaEngine {
   private activeClouds: ActiveSpeechCloud[] = [];
   private processedEventIds = new Set<number>();
 
-  // Camera follow & juice
+  // Active dynamic camera follow, combat framing, 32m turret zoom & impact juice
   private camTarget = new THREE.Vector3(0, 0, 0);
   private camZoomHeight = DEFAULT_GAME_SETTINGS.cameraZoom;
+  private camCurrentDist = DEFAULT_GAME_SETTINGS.cameraZoom * Math.hypot(1, 0.72);
+  private camAimLeadX = 0;
+  private camAimLeadZ = 0;
+  private camCurrentBank = 0;
+  private camCurrentFov = 46;
   private shakeIntensity = 0;
   private hitstopTimer = 0;
 
@@ -295,11 +300,11 @@ export class IceArenaEngine {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.13;
     this.renderer.setPixelRatio(
       this.isSoftwareGl
         ? 1
-        : Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.15 : 1.55)
+        : Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.25 : 1.75)
     );
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = this.isMobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
@@ -3111,20 +3116,116 @@ export class IceArenaEngine {
       return;
     }
 
+    const ANGLE_RATIO_Z = 0.72;
+    const DIST_NORM = Math.hypot(1, ANGLE_RATIO_Z); // ~1.232234
+    const TURRET_CAMERA_DIST = 32; // Exact 32-meter tactical camera distance while mounted on turret!
+
     const me = this.heroVisualPos.get(this.localPlayerId);
     const meState = this.currentSnapshot?.fighters.find((f) => f.id === this.localPlayerId);
+    const onTurret = Boolean(meState?.mountedTurretId);
+
+    let targetDist = this.camZoomHeight * DIST_NORM;
+    let targetFov = 46;
+    let targetBank = 0;
+
     if (me && meState) {
-      const leadX = meState.vx * 0.16;
-      const leadZ = meState.vz * 0.16;
-      this.camTarget.x = THREE.MathUtils.damp(this.camTarget.x, me.x + leadX, 6.5, dt);
-      this.camTarget.z = THREE.MathUtils.damp(this.camTarget.z, me.z + leadZ, 6.5, dt);
+      const speed = Math.hypot(meState.vx, meState.vz);
+      const isAiming =
+        this.aimStick.active ||
+        onTurret ||
+        meState.swingTimer > 0 ||
+        meState.smashTimer > 0;
+
+      // 1. Active directional look-ahead (velocity + aim/facing vector)
+      let desiredLeadX = 0;
+      let desiredLeadZ = 0;
+
+      if (onTurret) {
+        // Pull back to exact 32 meters and pan actively along the turret line of fire!
+        targetDist = TURRET_CAMERA_DIST;
+        targetFov = 50;
+        desiredLeadX = Math.sin(me.facing) * 4.6;
+        desiredLeadZ = Math.cos(me.facing) * 4.6;
+      } else {
+        const aimWeight = isAiming ? 2.6 : 1.35;
+        desiredLeadX = meState.vx * 0.24 + Math.sin(me.facing) * aimWeight;
+        desiredLeadZ = meState.vz * 0.24 + Math.cos(me.facing) * aimWeight;
+
+        // 2. Dynamic duel/combat opponent framing bias (gently frames nearby enemies in melee!)
+        if (this.currentSnapshot) {
+          let nearestEnemy: { x: number; z: number } | null = null;
+          let nearestD2 = 13.5 * 13.5;
+          for (const other of this.currentSnapshot.fighters) {
+            if (
+              !other.alive ||
+              other.id === meState.id ||
+              other.team === meState.team ||
+              other.invisTimer > 0
+            ) {
+              continue;
+            }
+            const dx = other.x - me.x;
+            const dz = other.z - me.z;
+            const d2 = dx * dx + dz * dz;
+            if (d2 < nearestD2) {
+              nearestD2 = d2;
+              nearestEnemy = other;
+            }
+          }
+          if (nearestEnemy) {
+            const bx = (nearestEnemy.x - me.x) * 0.16;
+            const bz = (nearestEnemy.z - me.z) * 0.16;
+            const bLen = Math.hypot(bx, bz);
+            const clampScale = bLen > 2.4 ? 2.4 / bLen : 1;
+            desiredLeadX += bx * clampScale;
+            desiredLeadZ += bz * clampScale;
+          }
+        }
+
+        // 3. Action-responsive zoom & FOV breathing (dash/flight widens, heavy swing tightens)
+        if (meState.flyTimer > 0) {
+          targetDist += 3.6;
+          targetFov = 50;
+        } else if (meState.dashTimer > 0) {
+          targetDist += 2.3;
+          targetFov = 49.5;
+        } else if (meState.smashTimer > 0 || meState.swingTimer > 0) {
+          targetDist -= 1.15;
+          targetFov = 44.5;
+        } else if (speed > 7.5) {
+          targetDist += Math.min(2.0, (speed - 7.5) * 0.22);
+          targetFov = 47.8;
+        }
+
+        // 4. Subtle kinetic banking tilt on sharp horizontal ice turns
+        targetBank = THREE.MathUtils.clamp(-meState.vx * 0.0014, -0.022, 0.022);
+      }
+
+      const leadLambda = onTurret ? 5.2 : 6.2;
+      this.camAimLeadX = THREE.MathUtils.damp(this.camAimLeadX, desiredLeadX, leadLambda, dt);
+      this.camAimLeadZ = THREE.MathUtils.damp(this.camAimLeadZ, desiredLeadZ, leadLambda, dt);
+
+      const followLambda = onTurret ? 6.5 : 8.2;
+      this.camTarget.x = THREE.MathUtils.damp(this.camTarget.x, me.x + this.camAimLeadX, followLambda, dt);
+      this.camTarget.z = THREE.MathUtils.damp(this.camTarget.z, me.z + this.camAimLeadZ, followLambda, dt);
     }
 
-    const desiredY = this.camZoomHeight;
-    const desiredZ = this.camTarget.z + this.camZoomHeight * 0.72;
-    this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, this.camTarget.x, 7.5, dt);
-    this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, desiredY, 7.5, dt);
-    this.camera.position.z = THREE.MathUtils.damp(this.camera.position.z, desiredZ, 7.5, dt);
+    const zoomLambda = onTurret ? 4.8 : 5.6;
+    this.camCurrentDist = THREE.MathUtils.damp(this.camCurrentDist, targetDist, zoomLambda, dt);
+    this.camCurrentBank = THREE.MathUtils.damp(this.camCurrentBank, targetBank, 6.0, dt);
+    this.camCurrentFov = THREE.MathUtils.damp(this.camCurrentFov, targetFov, 5.4, dt);
+    if (Math.abs(this.camera.fov - this.camCurrentFov) > 0.04) {
+      this.camera.fov = this.camCurrentFov;
+      this.camera.updateProjectionMatrix();
+    }
+
+    // Derive Y and Z offset from exact Euclidean distance (guarantees exact 32.0m when on turret!)
+    const desiredY = this.camCurrentDist / DIST_NORM;
+    const desiredZ = this.camTarget.z + desiredY * ANGLE_RATIO_Z;
+    const posLambda = onTurret ? 6.2 : 8.5;
+    this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, this.camTarget.x, posLambda, dt);
+    this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, desiredY, posLambda, dt);
+    this.camera.position.z = THREE.MathUtils.damp(this.camera.position.z, desiredZ, posLambda, dt);
 
     let shakeLookX = 0;
     let shakeLookZ = 0;
@@ -3146,9 +3247,10 @@ export class IceArenaEngine {
       this.shakeIntensity = Math.max(0, this.shakeIntensity - dt * 3.9);
     }
 
-    this.camera.lookAt(this.camTarget.x + shakeLookX, 0.4, this.camTarget.z + shakeLookZ);
-    if (shakeRoll !== 0) {
-      this.camera.rotation.z += shakeRoll;
+    this.camera.lookAt(this.camTarget.x + shakeLookX, 0.45, this.camTarget.z + shakeLookZ);
+    const totalRoll = this.camCurrentBank + shakeRoll;
+    if (Math.abs(totalRoll) > 0.0005) {
+      this.camera.rotation.z += totalRoll;
     }
 
     this.keyLight.position.set(this.camTarget.x + 24, 46, this.camTarget.z + 20);

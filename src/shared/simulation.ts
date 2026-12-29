@@ -105,6 +105,8 @@ export class GameSimulation {
   private bleedState = new Map<string, { ownerId: string; accum: number }>();
   private burnState = new Map<string, { ownerId: string; accum: number }>();
   private upgradeAttackBonus = new Map<string, number>();
+  private upgradeHpBonus = new Map<string, number>();
+  private botActionPause = new Map<string, number>();
   private difficulty: Difficulty = 'normal';
   private centerTickAccum = 0;
   private rallyPoints: Record<TeamId, { x: number; z: number; timer: number }> = {
@@ -175,6 +177,8 @@ export class GameSimulation {
     this.bleedState.clear();
     this.burnState.clear();
     this.upgradeAttackBonus.clear();
+    this.upgradeHpBonus.clear();
+    this.botActionPause.clear();
     this.centerTickAccum = 0;
     this.rngSeed = (Date.now() & 0xfffffff) || 4242;
 
@@ -345,14 +349,16 @@ export class GameSimulation {
         : undefined;
     f.hookUpgrade = customHook ?? loadout.hookUpgradeId ?? 'standard';
     if (loadout.upgrades) {
-      const newMaxHp = getTotalLevelHp(f.level) + loadout.upgrades.hp * 75;
-      const newMaxStamina = BASE_STAMINA + (f.level - 1) * 12 + loadout.upgrades.stamina * 14;
-      // Starting Level-1 damage is STRICTLY EQUAL (BASE_ATTACK=70) for player & enemies;
-      // permanent attack upgrades kick in progressively as the fighter levels up (L2+)!
+      // Starting Level-1 HP (BASE_HP=700) & Attack (BASE_ATTACK=70) are STRICTLY EQUAL for player & enemies;
+      // permanent HP & Attack shop upgrades kick in progressively from Level 2+!
+      const hpBonus = loadout.upgrades.hp * 75;
       const atkBonus = loadout.upgrades.attack * 14;
+      this.upgradeHpBonus.set(f.id, hpBonus);
       this.upgradeAttackBonus.set(f.id, atkBonus);
-      const levelUpBonus = f.level > 1 ? Math.round(atkBonus * Math.min(1, (f.level - 1) / 2)) : 0;
-      const newAttack = getAttackForLevel(f.level) + levelUpBonus;
+      const levelFraction = f.level > 1 ? Math.min(1, (f.level - 1) / 2) : 0;
+      const newMaxHp = getTotalLevelHp(f.level) + Math.round(hpBonus * levelFraction);
+      const newMaxStamina = BASE_STAMINA + (f.level - 1) * 12 + loadout.upgrades.stamina * 14;
+      const newAttack = getAttackForLevel(f.level) + Math.round(atkBonus * levelFraction);
       const hpRatio = f.maxHp > 0 ? f.hp / f.maxHp : 1;
       f.maxHp = newMaxHp;
       f.hp = resetVitals ? newMaxHp : Math.min(newMaxHp, Math.max(1, Math.round(newMaxHp * hpRatio)));
@@ -517,7 +523,7 @@ export class GameSimulation {
         return {
           nameFa: 'پنگوئن قلدر',
           maxHp: 175,
-          attackPower: 24,
+          attackPower: 18,
           sudoReward: 34,
           radius: 1.05,
         };
@@ -525,7 +531,7 @@ export class GameSimulation {
         return {
           nameFa: 'آدم‌برفی عصبانی',
           maxHp: 310,
-          attackPower: 34,
+          attackPower: 26,
           sudoReward: 56,
           radius: 1.35,
         };
@@ -533,7 +539,7 @@ export class GameSimulation {
         return {
           nameFa: 'خرس قطبی',
           maxHp: 390,
-          attackPower: 42,
+          attackPower: 32,
           sudoReward: 68,
           radius: 1.5,
         };
@@ -541,7 +547,7 @@ export class GameSimulation {
         return {
           nameFa: 'شیر جنگل',
           maxHp: 360,
-          attackPower: 44,
+          attackPower: 34,
           sudoReward: 66,
           radius: 1.4,
         };
@@ -549,7 +555,7 @@ export class GameSimulation {
         return {
           nameFa: 'خرس گریزلی',
           maxHp: 490,
-          attackPower: 52,
+          attackPower: 40,
           sudoReward: 88,
           radius: 1.65,
         };
@@ -557,7 +563,7 @@ export class GameSimulation {
         return {
           nameFa: 'شیطان آتشین',
           maxHp: 370,
-          attackPower: 44,
+          attackPower: 34,
           sudoReward: 74,
           radius: 1.35,
         };
@@ -565,7 +571,7 @@ export class GameSimulation {
         return {
           nameFa: 'غارنشین یخی',
           maxHp: 640,
-          attackPower: 58,
+          attackPower: 46,
           sudoReward: 130,
           radius: 1.9,
         };
@@ -787,7 +793,7 @@ export class GameSimulation {
     for (const fighter of this.fighters) {
       let input: FighterInput;
       if (fighter.isBot) {
-        input = this.computeBotInput(fighter);
+        input = this.computeBotInput(fighter, clampedDt);
       } else {
         input = this.inputs.get(fighter.id) ?? {
           moveX: 0,
@@ -1931,15 +1937,16 @@ export class GameSimulation {
     const targetLevel = 1 + Math.floor(fighter.totalSudoEarned / SUDO_PER_LEVEL);
     while (fighter.level < targetLevel) {
       fighter.level++;
-      const hpGain = getLevelHpGain(fighter.level);
-      fighter.maxHp += hpGain;
-      fighter.maxStamina += 12;
+      const prevMaxHp = fighter.maxHp;
+      const hpUpgrade = this.upgradeHpBonus.get(fighter.id) ?? 0;
       const atkUpgrade = this.upgradeAttackBonus.get(fighter.id) ?? 0;
-      const levelUpUpgradePortion =
-        fighter.level > 1 ? Math.round(atkUpgrade * Math.min(1, (fighter.level - 1) / 2)) : 0;
-      fighter.attackPower = getAttackForLevel(fighter.level) + levelUpUpgradePortion;
+      const levelFraction = fighter.level > 1 ? Math.min(1, (fighter.level - 1) / 2) : 0;
+      fighter.maxHp = getTotalLevelHp(fighter.level) + Math.round(hpUpgrade * levelFraction);
+      const hpDelta = Math.max(getLevelHpGain(fighter.level), fighter.maxHp - prevMaxHp);
+      fighter.maxStamina += 12;
+      fighter.attackPower = getAttackForLevel(fighter.level) + Math.round(atkUpgrade * levelFraction);
       if (fighter.alive) {
-        fighter.hp = Math.min(fighter.maxHp, fighter.hp + hpGain + 120);
+        fighter.hp = Math.min(fighter.maxHp, fighter.hp + hpDelta + 120);
         fighter.stamina = Math.min(fighter.maxStamina, fighter.stamina + 45);
       }
       this.emitEvent({
@@ -2991,7 +2998,7 @@ export class GameSimulation {
     }
   }
 
-  private computeBotInput(bot: FighterState): FighterInput {
+  private computeBotInput(bot: FighterState, dt: number): FighterInput {
     const out: FighterInput = {
       moveX: 0,
       moveZ: 0,
@@ -3003,15 +3010,27 @@ export class GameSimulation {
     };
     if (!bot.alive || bot.stunTimer > 0) return out;
 
-    // Restored sharp, competitive AI for both teams (balanced cleanly across difficulty levels)
+    // Frame-rate-independent fair human-paced AI (prevents 60Hz frame-perfect bot spam!)
+    const prevPause = this.botActionPause.get(bot.id) ?? 0;
+    const actionPause = Math.max(0, prevPause - dt);
+    this.botActionPause.set(bot.id, actionPause);
+
     const skillMul =
       this.difficulty === 'easy'
-        ? 0.58
+        ? 0.45
         : this.difficulty === 'epic'
-          ? 0.96
-          : 0.8;
+          ? 0.88
+          : 0.65;
+    const moveScale =
+      this.difficulty === 'easy' ? 0.80 : this.difficulty === 'epic' ? 0.96 : 0.88;
+    const nextReactionDelay = () =>
+      this.difficulty === 'easy'
+        ? 0.56 + this.rand() * 0.42
+        : this.difficulty === 'epic'
+          ? 0.16 + this.rand() * 0.16
+          : 0.34 + this.rand() * 0.30;
 
-    // If mounted on turret, spray at nearest enemy!
+    // If mounted on turret, fire human-paced bursts with realistic aim spread
     if (bot.mountedTurretId && this.turret && this.turret.mountedById === bot.id) {
       let bestTarget: { x: number; z: number } | null = null;
       let bestD2 = 34 * 34;
@@ -3024,16 +3043,24 @@ export class GameSimulation {
         }
       }
       if (bestTarget) {
-        const jitter = this.difficulty === 'easy' ? (this.rand() - 0.5) * 0.14 : 0;
+        const spread =
+          this.difficulty === 'easy' ? 0.24 : this.difficulty === 'epic' ? 0.06 : 0.14;
+        const jitter = (this.rand() - 0.5) * spread;
         out.aimAngle = Math.atan2(bestTarget.x - bot.x, bestTarget.z - bot.z) + jitter;
-        out.swing = true;
+        if (actionPause <= 0) {
+          out.swing = true;
+          this.botActionPause.set(
+            bot.id,
+            this.difficulty === 'easy' ? 0.26 : this.difficulty === 'epic' ? 0.11 : 0.18
+          );
+        }
       }
       return out;
     }
 
     // 1. Retreat to team hearth if low HP
-    if (bot.hp < bot.maxHp * 0.3) {
-      if (bot.mysticCooldown <= 0) {
+    if (bot.hp < bot.maxHp * 0.28) {
+      if (bot.mysticCooldown <= 0 && this.rand() < dt * 0.55 * skillMul) {
         out.mystic = true;
       }
       const base = TEAM_META[bot.team];
@@ -3041,20 +3068,20 @@ export class GameSimulation {
       const dz = base.baseZ - bot.z;
       const d = Math.hypot(dx, dz);
       if (d > 3.5) {
-        out.moveX = dx / d;
-        out.moveZ = dz / d;
-        if (d > 10 && bot.dashCooldown <= 0 && bot.stamina > 30) {
+        out.moveX = (dx / d) * moveScale;
+        out.moveZ = (dz / d) * moveScale;
+        if (d > 11 && bot.dashCooldown <= 0 && bot.stamina > 35 && this.rand() < dt * 0.45 * skillMul) {
           out.dash = true;
         }
         return out;
       }
     }
 
-    // Smart bots heal wounded teammates with team_heal mystic power!
+    // Smart bots heal wounded teammates with team_heal mystic power (at human reaction speed)
     const teammates = this.getTeammates(bot);
     if (bot.mysticCooldown <= 0 && bot.mysticPower === 'team_heal') {
-      const anyWoundedMate = teammates.some((m) => m.alive && m.hp < m.maxHp * 0.65);
-      if (anyWoundedMate || bot.hp < bot.maxHp * 0.6) {
+      const anyWoundedMate = teammates.some((m) => m.alive && m.hp < m.maxHp * 0.62);
+      if ((anyWoundedMate || bot.hp < bot.maxHp * 0.55) && this.rand() < dt * 0.6 * skillMul) {
         out.mystic = true;
       }
     }
@@ -3067,7 +3094,9 @@ export class GameSimulation {
       if (rd > 6.5) {
         out.moveX = (rally.x - bot.x) / rd;
         out.moveZ = (rally.z - bot.z) / rd;
-        if (rd > 14 && bot.dashCooldown <= 0 && bot.stamina > 35) out.dash = true;
+        if (rd > 14 && bot.dashCooldown <= 0 && bot.stamina > 35 && this.rand() < dt * 0.65) {
+          out.dash = true;
+        }
         return out;
       }
     }
@@ -3087,12 +3116,12 @@ export class GameSimulation {
       const dx = bestDrop.x - bot.x;
       const dz = bestDrop.z - bot.z;
       const d = Math.max(0.1, Math.hypot(dx, dz));
-      out.moveX = dx / d;
-      out.moveZ = dz / d;
+      out.moveX = (dx / d) * moveScale;
+      out.moveZ = (dz / d) * moveScale;
       return out;
     }
 
-    // 4. Score best target (enemy fighters, NPCs, crystal/iron/tree)
+    // 4. Score best target (balanced between farming crystals/NPCs and dueling so bots don't dogpile!)
     let targetX = 0;
     let targetZ = 0;
     let targetRadius = 1.0;
@@ -3109,7 +3138,7 @@ export class GameSimulation {
         continue;
       }
       const d = Math.hypot(enemy.x - bot.x, enemy.z - bot.z);
-      const score = 48 - d * 1.65 + (enemy.hp < enemy.maxHp * 0.5 ? 16 : 0);
+      const score = 40 - d * 1.8 + (enemy.hp < enemy.maxHp * 0.45 ? 10 : 0);
       if (score > bestScore) {
         bestScore = score;
         targetX = enemy.x;
@@ -3122,8 +3151,8 @@ export class GameSimulation {
     for (const npc of this.npcs) {
       if (!npc.alive) continue;
       const d = Math.hypot(npc.x - bot.x, npc.z - bot.z);
-      if (npc.kind === 'yeti' && bot.level < 2 && bot.hp < 220) continue;
-      const score = 38 + npc.sudoReward * 0.28 - d * 1.55;
+      if (npc.kind === 'yeti' && bot.level < 2 && bot.hp < 260) continue;
+      const score = 38 + npc.sudoReward * 0.28 - d * 1.5;
       if (score > bestScore) {
         bestScore = score;
         targetX = npc.x;
@@ -3136,8 +3165,8 @@ export class GameSimulation {
     for (const res of this.resources) {
       if (!res.alive) continue;
       const d = Math.hypot(res.x - bot.x, res.z - bot.z);
-      const value = res.kind === 'crystal' ? 42 : res.kind === 'iron' ? 28 : 20;
-      const score = value - d * 1.45;
+      const value = res.kind === 'crystal' ? 42 : res.kind === 'iron' ? 30 : 22;
+      const score = value - d * 1.4;
       if (score > bestScore) {
         bestScore = score;
         targetX = res.x;
@@ -3152,61 +3181,68 @@ export class GameSimulation {
     const d = Math.hypot(dx, dz);
     const aimJitter =
       this.difficulty === 'easy'
-        ? (this.rand() - 0.5) * 0.14
+        ? (this.rand() - 0.5) * 0.28
         : this.difficulty === 'normal'
-          ? (this.rand() - 0.5) * 0.05
-          : 0;
+          ? (this.rand() - 0.5) * 0.14
+          : (this.rand() - 0.5) * 0.05;
 
     const botWeapon = getHeroPreset(bot.style, bot.customHero).weapon;
     const botIsRanged =
       botWeapon === 'pistol' ||
       bot.specialWeaponId === 'dragon_flamethrower' ||
       bot.specialWeaponId === 'frost_minigun';
-    const effectiveRange = botIsRanged ? 11.2 : targetRadius + 2.15;
+    const effectiveRange = botIsRanged ? 10.6 : targetRadius + 2.05;
 
     if (d > effectiveRange) {
-      out.moveX = dx / Math.max(0.1, d);
-      out.moveZ = dz / Math.max(0.1, d);
+      out.moveX = (dx / Math.max(0.1, d)) * moveScale;
+      out.moveZ = (dz / Math.max(0.1, d)) * moveScale;
       out.aimAngle = Math.atan2(dx, dz) + aimJitter;
       if (
+        actionPause <= 0 &&
         isCombatTarget &&
         d > 6.5 &&
-        d < 16.5 &&
+        d < 15.5 &&
         bot.hookCooldown <= 0 &&
-        bot.stamina >= 25 &&
-        this.rand() < 0.028 * skillMul
+        bot.stamina >= 28 &&
+        this.rand() < dt * 0.22 * skillMul
       ) {
         out.hook = true;
+        this.botActionPause.set(bot.id, nextReactionDelay());
       } else if (
-        d > 14 &&
+        d > 15 &&
         bot.dashCooldown <= 0 &&
-        bot.stamina > 45 &&
-        this.rand() < 0.036 * skillMul
+        bot.stamina > 50 &&
+        this.rand() < dt * 0.28 * skillMul
       ) {
         out.dash = true;
       }
     } else {
       out.aimAngle = Math.atan2(dx, dz) + aimJitter;
       // Ranged bots gently kite/strafe if too close
-      if (botIsRanged && d < 5.5 && isCombatTarget) {
-        out.moveX = -(dx / Math.max(0.1, d)) * 0.5;
-        out.moveZ = -(dz / Math.max(0.1, d)) * 0.5;
+      if (botIsRanged && d < 5.0 && isCombatTarget) {
+        out.moveX = -(dx / Math.max(0.1, d)) * 0.42 * moveScale;
+        out.moveZ = -(dz / Math.max(0.1, d)) * 0.42 * moveScale;
       }
-      if (
-        isCombatTarget &&
-        bot.mysticCooldown <= 0 &&
-        this.rand() < 0.024 * skillMul
-      ) {
-        out.mystic = true;
-      } else if (
-        isCombatTarget &&
-        bot.smashCooldown <= 0 &&
-        bot.stamina >= 35 &&
-        this.rand() < 0.11 * skillMul
-      ) {
-        out.smash = true;
-      } else if (bot.swingCooldown <= 0 && this.rand() < 0.48 * skillMul) {
-        out.swing = true;
+      if (actionPause <= 0) {
+        if (
+          isCombatTarget &&
+          bot.mysticCooldown <= 0 &&
+          this.rand() < dt * 0.18 * skillMul
+        ) {
+          out.mystic = true;
+          this.botActionPause.set(bot.id, nextReactionDelay() + 0.18);
+        } else if (
+          isCombatTarget &&
+          bot.smashCooldown <= 0 &&
+          bot.stamina >= 40 &&
+          this.rand() < dt * 0.38 * skillMul
+        ) {
+          out.smash = true;
+          this.botActionPause.set(bot.id, nextReactionDelay() + 0.16);
+        } else if (bot.swingCooldown <= 0) {
+          out.swing = true;
+          this.botActionPause.set(bot.id, nextReactionDelay());
+        }
       }
     }
 
