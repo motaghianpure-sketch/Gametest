@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Anchor,
+  CloudRain,
   Coins,
   Crosshair,
   Disc3,
@@ -10,6 +11,8 @@ import {
   Maximize2,
   Music,
   Pause,
+  ShieldCheck,
+  Skull,
   Smile,
   Sparkles,
   Swords,
@@ -68,6 +71,11 @@ function getSpecialShortLabel(style: HeroStyle, customSpecial?: Exclude<HeroStyl
   if (eff === 'commander') return 'چاقو';
   if (eff === 'butcher') return 'ساطور';
   if (eff === 'zoleikha') return 'قیچی';
+  if (eff === 'rostam') return 'شعله';
+  if (eff === 'shahin') return 'تک‌تیر';
+  if (eff === 'gholam') return 'مذاب';
+  if (eff === 'parisa') return 'سایه';
+  if (eff === 'pir_jadoo') return 'آذرخش';
   return 'کبوتر';
 }
 
@@ -88,7 +96,7 @@ export function GameHud({
   onAction,
   onEmote,
 }: GameHudProps) {
-  const { snapshot, localPlayerId, heartPulse, indicators } = hud;
+  const { snapshot, localPlayerId, heartPulse, indicators, speakerFeed = [] } = hud;
   const me = snapshot.fighters.find((f) => f.id === localPlayerId);
   const myPreset = me ? getHeroPreset(me.style, me.customHero) : null;
   const mySpecialWeapon = me ? getSpecialWeaponPreset(me.specialWeaponId) : null;
@@ -411,8 +419,8 @@ export function GameHud({
             <button
               type="button"
               onClick={onToggleMusic}
-              aria-label="موسیقی راک"
-              title="قطع/وصل موسیقی راک"
+              aria-label="موسیقی بازی"
+              title="قطع/وصل موسیقی بازی"
               className={`flex h-8 w-8 items-center justify-center rounded-full bg-slate-950/65 border border-sky-200/20 transition cursor-pointer ${
                 musicMuted ? 'text-slate-500' : 'text-amber-300 hover:bg-sky-900/80'
               }`}
@@ -422,13 +430,13 @@ export function GameHud({
             <button
               type="button"
               onClick={onCycleTrack}
-              aria-label="تعویض آهنگ هارد متال"
-              title={`تعویض آهنگ هارد متال: ${ROCK_TRACK_NAMES[rockTrackIndex]}`}
+              aria-label="تعویض موسیقی بازی"
+              title={`تعویض موسیقی بازی: ${ROCK_TRACK_NAMES[rockTrackIndex]}`}
               className="flex h-8 items-center gap-1 rounded-full bg-slate-950/65 border border-amber-300/30 px-2.5 text-[10px] font-black text-amber-200 hover:bg-amber-900/60 transition cursor-pointer tabular-nums-fa"
             >
               <Disc3 className="h-3.5 w-3.5 text-amber-300" />
               <span>
-                متال {formatPersianNumber(rockTrackIndex + 1)}/{formatPersianNumber(ROCK_TRACK_NAMES.length)}
+                آهنگ {formatPersianNumber(rockTrackIndex + 1)}/{formatPersianNumber(ROCK_TRACK_NAMES.length)}
               </span>
             </button>
             <button
@@ -539,28 +547,98 @@ export function GameHud({
           )}
         </div>
 
-        {/* Top-Center: Sleek Compact 2v2 Scoreboard & Timer */}
-        <div className="flex items-center gap-3 rounded-full bg-slate-950/72 border border-sky-200/20 px-4 py-1.5 tabular-nums-fa">
-          <div className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-teal-400" />
-            <span className="text-sm sm:text-base font-black text-white">
-              {formatPersianNumber(snapshot.teamSudo.blue)}
-            </span>
+        {/* Top-Center: Sleek Compact Scoreboard, Kill Goal & Dynamic Weather Indicator */}
+        <div className="flex flex-col items-center gap-1">
+          <div className="flex items-center gap-2.5 sm:gap-3 rounded-full bg-slate-950/72 border border-sky-200/20 px-3.5 sm:px-4 py-1.5 tabular-nums-fa">
+            <div className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-teal-400" />
+              <div className="flex flex-col items-start leading-none">
+                <span className="text-sm sm:text-base font-black text-white">
+                  {formatPersianNumber(snapshot.teamSudo.blue)}
+                </span>
+                <span className="flex items-center gap-0.5 text-[9px] font-bold text-teal-300">
+                  <Skull className="h-2.5 w-2.5" />
+                  {formatPersianNumber(snapshot.teamKills?.blue ?? 0)}/{formatPersianNumber(snapshot.killGoal ?? 20)}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-col items-center border-x border-white/15 px-2.5 sm:px-3 leading-tight">
+              <span className="text-xs sm:text-sm font-black text-amber-300">
+                {formatTimer(snapshot.timeRemaining)}
+              </span>
+              <span className="hidden sm:inline text-[9px] font-bold text-sky-200/65">
+                هدف {formatPersianNumber(WIN_SUDO_GOAL)} سودو
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <div className="flex flex-col items-end leading-none">
+                <span className="text-sm sm:text-base font-black text-white">
+                  {formatPersianNumber(snapshot.teamSudo.red)}
+                </span>
+                <span className="flex items-center gap-0.5 text-[9px] font-bold text-rose-300">
+                  {formatPersianNumber(snapshot.teamKills?.red ?? 0)}/{formatPersianNumber(snapshot.killGoal ?? 20)}
+                  <Skull className="h-2.5 w-2.5" />
+                </span>
+              </div>
+              <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
+            </div>
           </div>
 
-          <div className="flex items-center gap-1.5 border-x border-white/15 px-3 text-xs font-black text-amber-300">
-            <span>{formatTimer(snapshot.timeRemaining)}</span>
-            <span className="hidden sm:inline text-[10px] font-normal text-sky-200/65">
-              / {formatPersianNumber(WIN_SUDO_GOAL)}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <span className="text-sm sm:text-base font-black text-white">
-              {formatPersianNumber(snapshot.teamSudo.red)}
-            </span>
-            <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
-          </div>
+          {/* Active Temporary Weather Status Pill */}
+          {snapshot.weather && snapshot.weather.kind !== 'clear' && (() => {
+            const w = snapshot.weather;
+            const inOwnHalf = me
+              ? me.team === 'blue'
+                ? me.x <= 0
+                : me.x >= 0
+              : false;
+            const meta =
+              w.kind === 'acid_rain'
+                ? {
+                    label: inOwnHalf ? 'باران اسیدی · نیمه خودی امن' : 'باران اسیدی · برگرد به نیمه خودی!',
+                    cls: inOwnHalf
+                      ? 'bg-emerald-950/75 border-emerald-400/45 text-emerald-200'
+                      : 'bg-lime-950/80 border-lime-400/60 text-lime-200',
+                    icon: inOwnHalf ? ShieldCheck : CloudRain,
+                  }
+                : w.kind === 'ash_rain'
+                  ? {
+                      label: inOwnHalf ? 'باران خاکستر · نیمه خودی امن' : 'باران خاکستر · برگرد به نیمه خودی!',
+                      cls: inOwnHalf
+                        ? 'bg-emerald-950/75 border-emerald-400/45 text-emerald-200'
+                        : 'bg-orange-950/80 border-orange-400/60 text-orange-200',
+                      icon: inOwnHalf ? ShieldCheck : Flame,
+                    }
+                  : w.kind === 'rain'
+                    ? {
+                        label: 'باران شفابخش (+جان)',
+                        cls: 'bg-sky-950/75 border-sky-400/50 text-sky-200',
+                        icon: CloudRain,
+                      }
+                    : w.kind === 'sandstorm'
+                      ? {
+                          label: 'طوفان گرد و غبار',
+                          cls: 'bg-amber-950/80 border-amber-400/55 text-amber-200',
+                          icon: Wind,
+                        }
+                      : {
+                          label: 'هوای بادی شدید',
+                          cls: 'bg-cyan-950/75 border-cyan-300/45 text-cyan-200',
+                          icon: Wind,
+                        };
+            const WIcon = meta.icon;
+            return (
+              <div
+                className={`flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-black shadow-sm backdrop-blur-sm tabular-nums-fa ${meta.cls}`}
+              >
+                <WIcon className="h-3 w-3 shrink-0" />
+                <span>{meta.label}</span>
+                <span className="opacity-80">({formatPersianNumber(Math.ceil(w.timeLeft))}ث)</span>
+              </div>
+            );
+          })()}
         </div>
 
         {/* Top-Left in RTL: Always-Visible Biome-Styled Circular Mini-Radar (Mobile + Desktop!) */}
@@ -775,6 +853,68 @@ export function GameHud({
           </div>
         )}
       </div>
+
+      {/* TOP-LEFT COMPACT SPEAKER PORTRAIT + CLOUD DIALOGUE FEED (Visible, translucent, never blocks gameplay focus) */}
+      {!snapshot.winner && speakerFeed.length > 0 && (
+        <div
+          dir="ltr"
+          className={`pointer-events-none fixed left-2.5 z-30 flex flex-col items-start gap-1.5 max-w-[205px] sm:max-w-[248px] ${
+            settings.showMinimap ? 'top-[94px] sm:top-[122px]' : 'top-3 sm:top-4'
+          }`}
+        >
+          {speakerFeed.slice(-2).map((msg) => {
+            const fadeOpacity = msg.life < 0.7 ? Math.max(0.15, msg.life / 0.7) : 1;
+            const ringCls =
+              msg.team === 'blue'
+                ? 'border-teal-300/85'
+                : msg.team === 'red'
+                  ? 'border-rose-400/85'
+                  : 'border-amber-300/85';
+            return (
+              <div
+                key={msg.id}
+                style={{ opacity: fadeOpacity * 0.92 }}
+                className="flex items-center gap-1.5 transition-opacity duration-200"
+              >
+                {/* Small Speaker Portrait */}
+                <div
+                  className={`relative h-8 w-8 sm:h-9 sm:w-9 shrink-0 overflow-hidden rounded-full border-2 bg-slate-950/85 shadow-[0_2px_8px_rgba(0,0,0,0.65)] ${ringCls}`}
+                >
+                  {msg.portraitUrl ? (
+                    <img
+                      src={msg.portraitUrl}
+                      alt={msg.speakerName}
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full object-cover object-top"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center bg-slate-900 text-amber-300">
+                      <CloudRain className="h-4 w-4" />
+                    </div>
+                  )}
+                </div>
+
+                {/* Translucent Cloud Dialogue Bubble */}
+                <div
+                  dir="rtl"
+                  className="relative rounded-2xl rounded-tl-sm bg-white/84 backdrop-blur-[2px] border border-slate-900/70 px-2.5 py-1 shadow-[0_3px_10px_rgba(15,23,42,0.42)]"
+                >
+                  <div className="flex items-center gap-1 text-[9px] font-black leading-none text-slate-600 mb-0.5">
+                    <span
+                      className="inline-block h-1.5 w-1.5 rounded-full shrink-0"
+                      style={{ backgroundColor: msg.color }}
+                    />
+                    <span className="truncate max-w-[115px]">{msg.speakerName}</span>
+                  </div>
+                  <div className="text-[11px] sm:text-xs font-black leading-snug text-slate-950">
+                    {msg.text}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* Zero center/dark knockout notification boxes — respawn timer shows subtly on player portrait */}
 

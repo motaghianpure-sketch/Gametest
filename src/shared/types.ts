@@ -8,6 +8,11 @@ export type HeroStyle =
   | 'commander'
   | 'butcher'
   | 'zoleikha'
+  | 'rostam'
+  | 'shahin'
+  | 'gholam'
+  | 'parisa'
+  | 'pir_jadoo'
   | 'custom';
 
 export type RealmId =
@@ -39,7 +44,16 @@ export type ResourceKind = 'tree' | 'iron' | 'crystal';
 
 export type AnimalKind = 'polar_bear' | 'fox' | 'rabbit' | 'deer' | 'lion' | 'grizzly' | 'lava_imp';
 
-export type WeaponKind = 'mace' | 'pistol' | 'chogan' | 'sword' | 'knife' | 'cleaver' | 'scissors';
+export type WeaponKind =
+  | 'mace'
+  | 'pistol'
+  | 'chogan'
+  | 'sword'
+  | 'knife'
+  | 'cleaver'
+  | 'scissors'
+  | 'rifle'
+  | 'staff';
 
 export type SkinId =
   | 'obsidian_king'
@@ -58,7 +72,25 @@ export type SpecialWeaponId =
   | 'plasma_katana'
   | 'dragon_flamethrower'
   | 'vampire_scythe'
-  | 'frost_minigun';
+  | 'frost_minigun'
+  | 'hell_shotgun'
+  | 'laser_sniper'
+  | 'plasma_rpg'
+  | 'inferno_blade'
+  | 'frostbite_claymore'
+  | 'shadow_scimitar';
+
+export type ArmorId =
+  | 'wooden_buckler'
+  | 'iron_kite_shield'
+  | 'viking_round_shield'
+  | 'glacier_aegis'
+  | 'crimson_plate'
+  | 'obsidian_bulwark'
+  | 'dragon_scale_armor'
+  | 'emerald_bio_suit'
+  | 'golden_sun_aegis'
+  | 'hellfire_titan_armor';
 
 export type CustomHeadgear =
   | 'viking_horns'
@@ -86,7 +118,10 @@ export type HookUpgradeId =
   | 'fire'
   | 'magic'
   | 'bladed'
-  | 'stone';
+  | 'stone'
+  | 'frost_hook'
+  | 'venom_hook'
+  | 'vortex_hook';
 
 export interface CustomHeroConfig {
   name: string;
@@ -162,6 +197,7 @@ export interface PlayerLoadout {
   skinId?: SkinId | 'none';
   specialWeaponId?: SpecialWeaponId | 'none';
   hookUpgradeId?: HookUpgradeId;
+  armorId?: ArmorId | 'none';
   customHero?: CustomHeroConfig;
   upgrades?: HeroUpgradeLevels;
 }
@@ -302,6 +338,7 @@ export interface SpecialWeaponPreset {
   id: SpecialWeaponId;
   titleFa: string;
   shortNameFa: string;
+  category: 'gun' | 'sword' | 'heavy';
   perkFa: string;
   price: number;
   damageMultiplier: number;
@@ -315,6 +352,7 @@ export const SPECIAL_WEAPONS: SpecialWeaponPreset[] = [
     id: 'thunder_hammer',
     titleFa: 'پتک رعد و برق',
     shortNameFa: 'پتک رعد',
+    category: 'heavy',
     perkFa: '+۳۵٪ قدرت ضربه + هر سومین ضربه صاعقه انفجاری و گیج‌کننده می‌زند',
     price: 650,
     damageMultiplier: 1.35,
@@ -326,6 +364,7 @@ export const SPECIAL_WEAPONS: SpecialWeaponPreset[] = [
     id: 'plasma_katana',
     titleFa: 'کاتانای پلاسما',
     shortNameFa: 'کاتانا',
+    category: 'sword',
     perkFa: 'سرعت حمله فوق‌العاده + پرتاب موج پلاسمای بُرنده در هر ضربه',
     price: 750,
     damageMultiplier: 1.25,
@@ -337,6 +376,7 @@ export const SPECIAL_WEAPONS: SpecialWeaponPreset[] = [
     id: 'dragon_flamethrower',
     titleFa: 'آتش‌افکن اژدها',
     shortNameFa: 'آتش‌افکن',
+    category: 'gun',
     perkFa: 'شلیک گلوله‌های آتشین انفجاری با برد زیاد و دمیج منطقه‌ای',
     price: 850,
     damageMultiplier: 1.3,
@@ -348,6 +388,7 @@ export const SPECIAL_WEAPONS: SpecialWeaponPreset[] = [
     id: 'vampire_scythe',
     titleFa: 'داس خون‌آشام',
     shortNameFa: 'داس خون',
+    category: 'heavy',
     perkFa: 'برد بلند + ۲۵٪ از آسیب هر ضربه به جان خودت برمی‌گردد',
     price: 800,
     damageMultiplier: 1.3,
@@ -359,12 +400,87 @@ export const SPECIAL_WEAPONS: SpecialWeaponPreset[] = [
     id: 'frost_minigun',
     titleFa: 'مینی‌گان یخ‌شکن',
     shortNameFa: 'مینی‌گان',
+    category: 'gun',
     perkFa: 'رگبار سریع تیرهای یخی که سرعت دشمنان را ۴۵٪ کم می‌کند',
     price: 900,
     damageMultiplier: 1.15,
     rangeBonus: 0,
     cooldownMultiplier: 0.52,
     badgeColor: '#22d3ee',
+  },
+  // 3 NEW GUNS
+  {
+    id: 'hell_shotgun',
+    titleFa: 'شاتگان جهنمی',
+    shortNameFa: 'شاتگان',
+    category: 'gun',
+    perkFa: 'شلیک همزمان ۵ تیر آتشین پراکنده با قدرت کوبش و سوختگی در برد نزدیک و متوسط',
+    price: 780,
+    damageMultiplier: 1.4,
+    rangeBonus: 0,
+    cooldownMultiplier: 0.95,
+    badgeColor: '#ef4444',
+  },
+  {
+    id: 'laser_sniper',
+    titleFa: 'اسنایپر لیزری',
+    shortNameFa: 'اسنایپر',
+    category: 'gun',
+    perkFa: 'پرتو لیزری فوق‌سریع با برد بسیار بلند و دمیج مرگبار + گیج‌کننده لحظه‌ای',
+    price: 920,
+    damageMultiplier: 1.75,
+    rangeBonus: 0,
+    cooldownMultiplier: 1.12,
+    badgeColor: '#38bdf8',
+  },
+  {
+    id: 'plasma_rpg',
+    titleFa: 'موشک‌انداز پلاسما',
+    shortNameFa: 'آرپی‌جی',
+    category: 'gun',
+    perkFa: 'پرتاب موشک انفجاری با موج ضربه عظیم که همه دشمنان اطراف هدف را پرتاب می‌کند',
+    price: 980,
+    damageMultiplier: 1.65,
+    rangeBonus: 0,
+    cooldownMultiplier: 1.18,
+    badgeColor: '#a855f7',
+  },
+  // 3 NEW SWORDS
+  {
+    id: 'inferno_blade',
+    titleFa: 'شمشیر جهنمی',
+    shortNameFa: 'شمشیر آتش',
+    category: 'sword',
+    perkFa: 'تیغه شعله‌ور با +۴۰٪ قدرت ضربه + آتش‌زدن مداوم دشمنان در هر برخورد',
+    price: 720,
+    damageMultiplier: 1.4,
+    rangeBonus: 1.0,
+    cooldownMultiplier: 0.85,
+    badgeColor: '#f97316',
+  },
+  {
+    id: 'frostbite_claymore',
+    titleFa: 'شمشیر دودستی یخی',
+    shortNameFa: 'شمشیر یخ',
+    category: 'sword',
+    perkFa: 'برد بسیار بلند + موج برفی که سرعت دشمن را ۵۰٪ کم و او را منجمد می‌کند',
+    price: 760,
+    damageMultiplier: 1.38,
+    rangeBonus: 1.4,
+    cooldownMultiplier: 0.94,
+    badgeColor: '#67e8f9',
+  },
+  {
+    id: 'shadow_scimitar',
+    titleFa: 'شمشیر کج سایه',
+    shortNameFa: 'شمشیر سایه',
+    category: 'sword',
+    perkFa: 'حمله فوق‌العاده سریع + هر ۴ ضربه یک ضربه بحرانی دوبرابر با خونریزی می‌زند',
+    price: 820,
+    damageMultiplier: 1.28,
+    rangeBonus: 0.7,
+    cooldownMultiplier: 0.66,
+    badgeColor: '#c084fc',
   },
 ];
 
@@ -373,6 +489,191 @@ export function getSpecialWeaponPreset(
 ): SpecialWeaponPreset | null {
   if (!id || id === 'none') return null;
   return SPECIAL_WEAPONS.find((w) => w.id === id) ?? null;
+}
+
+export interface ArmorPreset {
+  id: ArmorId;
+  titleFa: string;
+  shortNameFa: string;
+  kind: 'shield' | 'armor';
+  rarityFa: 'کمیاب' | 'حماسی' | 'افسانه‌ای';
+  perkFa: string;
+  price: number;
+  hpBonus: number;
+  damageReduction: number; // 0.06..0.28
+  thornsPct: number; // 0..0.15
+  weatherResist: number; // 0..0.75 (reduces acid/ash rain dmg)
+  primaryHex: string;
+  accentHex: string;
+  badgeColor: string;
+}
+
+export const ARMOR_PRESETS: ArmorPreset[] = [
+  {
+    id: 'wooden_buckler',
+    titleFa: 'سپر چوبی پهلوانی',
+    shortNameFa: 'سپر چوبی',
+    kind: 'shield',
+    rarityFa: 'کمیاب',
+    perkFa: '+۸۰ جان پایه + ۶٪ کاهش آسیب دریافتی',
+    price: 260,
+    hpBonus: 80,
+    damageReduction: 0.06,
+    thornsPct: 0,
+    weatherResist: 0.1,
+    primaryHex: '#92400e',
+    accentHex: '#d97706',
+    badgeColor: '#d97706',
+  },
+  {
+    id: 'iron_kite_shield',
+    titleFa: 'سپر فولادی شوالیه',
+    shortNameFa: 'سپر فولادی',
+    kind: 'shield',
+    rarityFa: 'کمیاب',
+    perkFa: '+۱۳۰ جان پایه + ۱۰٪ کاهش آسیب دریافتی',
+    price: 380,
+    hpBonus: 130,
+    damageReduction: 0.1,
+    thornsPct: 0,
+    weatherResist: 0.15,
+    primaryHex: '#64748b',
+    accentHex: '#e2e8f0',
+    badgeColor: '#94a3b8',
+  },
+  {
+    id: 'viking_round_shield',
+    titleFa: 'سپر گرد وایکینگ',
+    shortNameFa: 'سپر وایکینگ',
+    kind: 'shield',
+    rarityFa: 'کمیاب',
+    perkFa: '+۱۶۰ جان + ۱۲٪ کاهش آسیب + ۸٪ بازگرداندن ضربه به دشمن',
+    price: 460,
+    hpBonus: 160,
+    damageReduction: 0.12,
+    thornsPct: 0.08,
+    weatherResist: 0.15,
+    primaryHex: '#7c2d12',
+    accentHex: '#fbbf24',
+    badgeColor: '#f59e0b',
+  },
+  {
+    id: 'glacier_aegis',
+    titleFa: 'سپر یخچالی قطبی',
+    shortNameFa: 'سپر یخی',
+    kind: 'shield',
+    rarityFa: 'حماسی',
+    perkFa: '+۲۰۰ جان + ۱۴٪ کاهش آسیب + ۳۵٪ مقاومت در برابر آب‌وهوای خطرناک',
+    price: 540,
+    hpBonus: 200,
+    damageReduction: 0.14,
+    thornsPct: 0.05,
+    weatherResist: 0.35,
+    primaryHex: '#0284c7',
+    accentHex: '#bae6fd',
+    badgeColor: '#38bdf8',
+  },
+  {
+    id: 'crimson_plate',
+    titleFa: 'زره پولادین سرخ',
+    shortNameFa: 'زره سرخ',
+    kind: 'armor',
+    rarityFa: 'حماسی',
+    perkFa: '+۲۵۰ جان + ۱۷٪ کاهش آسیب همه ضربات و گلوله‌ها',
+    price: 620,
+    hpBonus: 250,
+    damageReduction: 0.17,
+    thornsPct: 0.05,
+    weatherResist: 0.25,
+    primaryHex: '#991b1b',
+    accentHex: '#fca5a5',
+    badgeColor: '#f43f5e',
+  },
+  {
+    id: 'obsidian_bulwark',
+    titleFa: 'زره سنگ ابسیدین',
+    shortNameFa: 'زره ابسیدین',
+    kind: 'armor',
+    rarityFa: 'حماسی',
+    perkFa: '+۲۹۰ جان + ۱۹٪ کاهش آسیب + ۱۰٪ بازگشت دمیج به مهاجم',
+    price: 700,
+    hpBonus: 290,
+    damageReduction: 0.19,
+    thornsPct: 0.1,
+    weatherResist: 0.3,
+    primaryHex: '#1e1b4b',
+    accentHex: '#a855f7',
+    badgeColor: '#a855f7',
+  },
+  {
+    id: 'emerald_bio_suit',
+    titleFa: 'زره ضداسید زمردین',
+    shortNameFa: 'زره ضداسید',
+    kind: 'armor',
+    rarityFa: 'حماسی',
+    perkFa: '+۳۲۰ جان + ۲۰٪ کاهش آسیب + ۷۵٪ مقاومت در برابر باران اسیدی و خاکستر',
+    price: 740,
+    hpBonus: 320,
+    damageReduction: 0.2,
+    thornsPct: 0.06,
+    weatherResist: 0.75,
+    primaryHex: '#065f46',
+    accentHex: '#34d399',
+    badgeColor: '#10b981',
+  },
+  {
+    id: 'dragon_scale_armor',
+    titleFa: 'زره پولک اژدها',
+    shortNameFa: 'پولک اژدها',
+    kind: 'armor',
+    rarityFa: 'افسانه‌ای',
+    perkFa: '+۳۵۰ جان + ۲۲٪ کاهش آسیب + ۵۵٪ مقاومت آتش، خاکستر و اسید',
+    price: 820,
+    hpBonus: 350,
+    damageReduction: 0.22,
+    thornsPct: 0.1,
+    weatherResist: 0.55,
+    primaryHex: '#7f1d1d',
+    accentHex: '#fb923c',
+    badgeColor: '#f97316',
+  },
+  {
+    id: 'golden_sun_aegis',
+    titleFa: 'سپر و زره خورشید طلایی',
+    shortNameFa: 'زره خورشید',
+    kind: 'shield',
+    rarityFa: 'افسانه‌ای',
+    perkFa: '+۴۱۰ جان + ۲۵٪ کاهش آسیب + ۱۲٪ بازگشت ضربه نورانی',
+    price: 920,
+    hpBonus: 410,
+    damageReduction: 0.25,
+    thornsPct: 0.12,
+    weatherResist: 0.45,
+    primaryHex: '#d97706',
+    accentHex: '#fef08a',
+    badgeColor: '#eab308',
+  },
+  {
+    id: 'hellfire_titan_armor',
+    titleFa: 'زره تایتان جهنمی',
+    shortNameFa: 'تایتان جهنم',
+    kind: 'armor',
+    rarityFa: 'افسانه‌ای',
+    perkFa: '+۴۸۰ جان + ۲۸٪ کاهش آسیب + ۱۵٪ بازگشت ضربه + ۶۰٪ مقاومت آب‌وهوا',
+    price: 1100,
+    hpBonus: 480,
+    damageReduction: 0.28,
+    thornsPct: 0.15,
+    weatherResist: 0.6,
+    primaryHex: '#431407',
+    accentHex: '#fde047',
+    badgeColor: '#ea580c',
+  },
+];
+
+export function getArmorPreset(id?: ArmorId | 'none'): ArmorPreset | null {
+  if (!id || id === 'none') return null;
+  return ARMOR_PRESETS.find((a) => a.id === id) ?? null;
 }
 
 export interface MysticPowerPreset {
@@ -537,6 +838,43 @@ export const HOOK_UPGRADES: HookUpgradePreset[] = [
     badgeColor: '#a8a29e',
     hexColor: 0x78716c,
   },
+  // 3 NEW HOOKS
+  {
+    id: 'frost_hook',
+    titleFa: 'قلاب یخی',
+    shortNameFa: 'یخی',
+    perkFa: 'حریف را درجا منجمد می‌کند و سرعتش را ۳.۵ ثانیه ۵۵٪ کاهش می‌دهد',
+    price: 580,
+    damageMult: 1.2,
+    stunSec: 1.5,
+    rangeMult: 1.12,
+    badgeColor: '#67e8f9',
+    hexColor: 0x22d3ee,
+  },
+  {
+    id: 'venom_hook',
+    titleFa: 'قلاب سمی',
+    shortNameFa: 'سمی',
+    perkFa: 'زهر اسیدی ۶ ثانیه‌ای + تضعیف ۴۰٪ قدرت ضربه دشمن پس از کشیدن',
+    price: 620,
+    damageMult: 1.22,
+    stunSec: 1.0,
+    rangeMult: 1.15,
+    badgeColor: '#84cc16',
+    hexColor: 0x84cc16,
+  },
+  {
+    id: 'vortex_hook',
+    titleFa: 'قلاب گردباد',
+    shortNameFa: 'گردباد',
+    perkFa: '+۴۵٪ برد بلندتر + مکش و کشیدن همه دشمنان نزدیک نقطه برخورد!',
+    price: 690,
+    damageMult: 1.35,
+    stunSec: 1.35,
+    rangeMult: 1.45,
+    badgeColor: '#f59e0b',
+    hexColor: 0xf59e0b,
+  },
 ];
 
 export function getHookUpgradePreset(id?: HookUpgradeId): HookUpgradePreset | null {
@@ -649,7 +987,29 @@ export type ProjectileKind =
   | 'turret_bullet'
   | 'flame_bolt'
   | 'frost_bullet'
-  | 'plasma_wave';
+  | 'plasma_wave'
+  | 'sniper_beam'
+  | 'shotgun_pellet'
+  | 'rpg_rocket'
+  | 'magma_ball'
+  | 'arcane_bolt';
+
+export type WeatherKind =
+  | 'clear'
+  | 'rain'
+  | 'acid_rain'
+  | 'ash_rain'
+  | 'wind'
+  | 'sandstorm';
+
+export interface WeatherState {
+  kind: WeatherKind;
+  timeLeft: number;
+  duration: number;
+  intensity: number; // 0..1 smooth fade
+  windDirX: number;
+  windDirZ: number;
+}
 
 export type VoiceEmote = 'laugh' | 'oh_yes' | 'help';
 
@@ -926,6 +1286,77 @@ export const HERO_PRESETS: HeroPreset[] = [
     accentHex: '#f472b6',
     malletWoodHex: '#be185d',
   },
+  // 5 NEW PLAYABLE HEROES
+  {
+    style: 'rostam',
+    titleFa: 'رستم آتشین',
+    subtitleFa: 'شمشیر بزرگ · ضربه آتشفشانی · اسرار: خشم اهریمنی',
+    weapon: 'sword',
+    weaponNameFa: 'شمشیر آتشین',
+    specialNameFa: 'موج شعله رستم',
+    specialPhraseFa: 'بیا جلو ببینم!',
+    mysticPower: 'blood_berserk',
+    speedMultiplier: 1.04,
+    portraitUrl: '/src/assets/images/portrait_rostam_1798625209886.jpg',
+    accentHex: '#f97316',
+    malletWoodHex: '#b45309',
+  },
+  {
+    style: 'shahin',
+    titleFa: 'شاهین تک‌تیرانداز',
+    subtitleFa: 'تفنگ تک‌تیر · شلیک سه‌گانه · اسرار: نامرئی شدن',
+    weapon: 'rifle',
+    weaponNameFa: 'تک‌تیرانداز',
+    specialNameFa: 'شکار شاهین',
+    specialPhraseFa: 'از دور زدمت!',
+    mysticPower: 'invisibility',
+    speedMultiplier: 1.16,
+    portraitUrl: '/src/assets/images/portrait_shahin_1798625211945.jpg',
+    accentHex: '#eab308',
+    malletWoodHex: '#4d7c0f',
+  },
+  {
+    style: 'gholam',
+    titleFa: 'غلام آهنگر',
+    subtitleFa: 'پتک گداخته · توپ مذاب · اسرار: سیلی آتشین',
+    weapon: 'mace',
+    weaponNameFa: 'پتک مذاب',
+    specialNameFa: 'توپ جهنمی',
+    specialPhraseFa: 'داغِ داغ برات آوردم!',
+    mysticPower: 'fiery_slap',
+    speedMultiplier: 1.02,
+    portraitUrl: '/src/assets/images/portrait_gholam_1798625209567.jpg',
+    accentHex: '#ea580c',
+    malletWoodHex: '#78350f',
+  },
+  {
+    style: 'parisa',
+    titleFa: 'پریسا شمشیرزن',
+    subtitleFa: 'شمشیر سایه · برش طوفانی · اسرار: سرعت صاعقه',
+    weapon: 'sword',
+    weaponNameFa: 'شمشیر سایه',
+    specialNameFa: 'برش طوفانی',
+    specialPhraseFa: 'حتی ندیدیم!',
+    mysticPower: 'hyper_speed',
+    speedMultiplier: 1.22,
+    portraitUrl: '/src/assets/images/portrait_parisa_1798625248364.jpg',
+    accentHex: '#a855f7',
+    malletWoodHex: '#312e81',
+  },
+  {
+    style: 'pir_jadoo',
+    titleFa: 'پیر جادوگر',
+    subtitleFa: 'عصای طوفان · رگبار آذرخش · اسرار: شفای تیمی',
+    weapon: 'staff',
+    weaponNameFa: 'عصای طوفان',
+    specialNameFa: 'طوفان آذرخش',
+    specialPhraseFa: 'جادوی کهن!',
+    mysticPower: 'team_heal',
+    speedMultiplier: 1.08,
+    portraitUrl: '/src/assets/images/portrait_pirjadoo_1798625248671.jpg',
+    accentHex: '#22d3ee',
+    malletWoodHex: '#0f766e',
+  },
   {
     style: 'custom',
     titleFa: 'قهرمان شخصی',
@@ -956,6 +1387,8 @@ export function getHeroPreset(style: HeroStyle, customHero?: CustomHeroConfig): 
       knife: 'چاقو',
       cleaver: 'ساطور',
       scissors: 'قیچی',
+      rifle: 'تک‌تیرانداز',
+      staff: 'عصای جادو',
     };
     return {
       style: 'custom',
@@ -977,7 +1410,8 @@ export function getHeroPreset(style: HeroStyle, customHero?: CustomHeroConfig): 
 
 export const ARENA_RADIUS = 72;
 export const WIN_SUDO_GOAL = 3000;
-export const MATCH_DURATION_SEC = 630; // 10:30 (3x longer battle!)
+export const MATCH_DURATION_SEC = 360; // 6:00 minutes
+export const KILLS_PER_PLAYER_TO_WIN = 10; // Early victory at 10 kills per team player
 export const SUDO_PER_LEVEL = 100;
 export const MAX_PLAYERS_PER_TEAM = 5;
 export const MAX_ROOM_PLAYERS = MAX_PLAYERS_PER_TEAM * 2;
@@ -1069,6 +1503,7 @@ export interface FighterState {
   skinId?: SkinId | 'none';
   specialWeaponId?: SpecialWeaponId | 'none';
   hookUpgrade?: HookUpgradeId;
+  armorId?: ArmorId | 'none';
   mysticPower?: MysticPowerId;
   customHero?: CustomHeroConfig;
   mountedTurretId?: string | null;
@@ -1247,7 +1682,10 @@ export type GameEventType =
   | 'fiery_slap'
   | 'cripple_pulse'
   | 'bleed_tick'
-  | 'burn_tick';
+  | 'burn_tick'
+  | 'weather_change'
+  | 'weather_damage'
+  | 'weather_heal';
 
 export interface GameEvent {
   id: number;
@@ -1267,6 +1705,7 @@ export interface GameEvent {
   heroStyle?: HeroStyle;
   mysticPower?: MysticPowerId;
   hookKind?: HookUpgradeId;
+  weatherKind?: WeatherKind;
   phraseFa?: string;
   comicWord?: string;
   team?: TeamId;
@@ -1278,6 +1717,9 @@ export interface MatchSnapshot {
   realm: RealmId;
   timeRemaining: number;
   teamSudo: Record<TeamId, number>;
+  teamKills: Record<TeamId, number>;
+  killGoal: number;
+  weather: WeatherState;
   centerControlTeam: TeamId | null;
   winner: TeamId | 'draw' | null;
   fighters: FighterState[];

@@ -16,7 +16,9 @@ import {
   Play,
   RotateCcw,
   Settings,
+  Shield,
   ShoppingBag,
+  Skull,
   Sliders,
   Swords,
   Trophy,
@@ -29,6 +31,8 @@ import {
 } from 'lucide-react';
 import { PlayerAccountData } from '../game/accountStore.ts';
 import {
+  ARMOR_PRESETS,
+  ArmorId,
   Difficulty,
   GameSettings,
   HERO_PRESETS,
@@ -45,11 +49,13 @@ import {
   TEAM_META,
   TeamId,
   formatPersianNumber,
+  getArmorPreset,
   getHeroPreset,
   getSkinPreset,
   getSpecialWeaponPreset,
 } from '../shared/types.ts';
 import { TitleEmblem } from './TitleEmblem.tsx';
+import { PWAInstallButton } from './PWAInstallButton.tsx';
 
 export type ScreenMode = 'title' | 'online_lobby' | 'playing' | 'paused' | 'gameover';
 
@@ -92,11 +98,12 @@ interface MenuOverlaysProps {
   onToggleMusic: () => void;
   onCycleTrack: () => void;
   onToggleSfx: () => void;
-  onOpenShop: (tab?: 'skins' | 'weapons' | 'hooks' | 'upgrades' | 'custom') => void;
+  onOpenShop: (tab?: 'skins' | 'armor' | 'weapons' | 'hooks' | 'upgrades' | 'custom') => void;
   onOpenSettings: () => void;
   onOpenAccount: () => void;
   onOpenTutorial: () => void;
   onEquipSkin: (skinId: SkinId | 'none') => void;
+  onEquipArmor: (armorId: ArmorId | 'none') => void;
   onEquipWeapon: (weaponId: SpecialWeaponId | 'none') => void;
   onUpdateSettings: (next: GameSettings) => void;
 }
@@ -145,6 +152,7 @@ export function MenuOverlays({
   onOpenAccount,
   onOpenTutorial,
   onEquipSkin,
+  onEquipArmor,
   onEquipWeapon,
   onUpdateSettings,
 }: MenuOverlaysProps) {
@@ -155,6 +163,7 @@ export function MenuOverlays({
   if (screen === 'playing') return null;
 
   const activeSkin = getSkinPreset(account.equippedSkin);
+  const activeArmor = getArmorPreset(account.equippedArmor);
   const activeSpecialWeapon = getSpecialWeaponPreset(account.equippedWeapon);
 
   const handleCopyCode = (code: string) => {
@@ -176,7 +185,7 @@ export function MenuOverlays({
           className="frost-glass-soft flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-sky-100 hover:bg-sky-900/60 transition cursor-pointer whitespace-nowrap"
         >
           <Music className={`w-3.5 h-3.5 ${musicMuted ? 'text-slate-400' : 'text-amber-300'}`} />
-          <span className="hidden sm:inline">{musicMuted ? 'موسیقی خاموش' : 'هارد متال'}</span>
+          <span className="hidden sm:inline">{musicMuted ? 'موسیقی خاموش' : 'موسیقی بازی'}</span>
         </button>
         <button
           type="button"
@@ -185,7 +194,7 @@ export function MenuOverlays({
         >
           <Disc3 className="w-3.5 h-3.5 text-amber-300" />
           <span>
-            متال {formatPersianNumber(rockTrackIndex + 1)}/{formatPersianNumber(ROCK_TRACK_NAMES.length)}
+            آهنگ {formatPersianNumber(rockTrackIndex + 1)}/{formatPersianNumber(ROCK_TRACK_NAMES.length)}
           </span>
         </button>
         <button
@@ -198,6 +207,7 @@ export function MenuOverlays({
       </div>
 
       <div className="fixed top-3 right-3 flex flex-wrap items-center gap-1.5 z-40">
+        <PWAInstallButton />
         <button
           type="button"
           onClick={onOpenAccount}
@@ -346,13 +356,13 @@ export function MenuOverlays({
             {/* 7 Named Hero Characters + Custom Hero Creator Card */}
             <div>
               <div className="flex items-center justify-between gap-2 text-xs font-semibold text-sky-200/85 mb-1.5">
-                <span>انتخاب کاراکتر ({formatPersianNumber(HERO_PRESETS.length + 1)} قهرمان)</span>
+                <span>انتخاب کاراکتر ({formatPersianNumber(HERO_PRESETS.length)} قهرمان)</span>
                 <span className="text-[11px] text-amber-300/95 truncate">
                   {getHeroPreset(heroStyle, account.customHero).subtitleFa}
                 </span>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {HERO_PRESETS.map((preset) => {
+              <div className="max-h-[268px] sm:max-h-[296px] overflow-y-auto pr-0.5 grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {HERO_PRESETS.filter((h) => h.style !== 'custom').map((preset) => {
                   const selected = heroStyle === preset.style;
                   return (
                     <button
@@ -435,14 +445,20 @@ export function MenuOverlays({
               </div>
             </div>
 
-            {/* Active Loadout Strip (Equipped Skin / Special Weapon) */}
-            {(activeSkin || activeSpecialWeapon) && (
+            {/* Active Loadout Strip (Equipped Skin / Armor / Special Weapon) */}
+            {(activeSkin || activeArmor || activeSpecialWeapon) && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-950/55 border border-amber-300/25 px-3 py-2 text-[11px]">
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2.5">
                   {activeSkin && (
                     <span className="flex items-center gap-1 font-bold text-purple-200">
                       <Palette className="h-3.5 w-3.5 text-purple-300" />
                       اسکین: {activeSkin.titleFa}
+                    </span>
+                  )}
+                  {activeArmor && (
+                    <span className="flex items-center gap-1 font-bold text-emerald-200">
+                      <Shield className="h-3.5 w-3.5 text-emerald-300" />
+                      زره: {activeArmor.titleFa}
                     </span>
                   )}
                   {activeSpecialWeapon && (
@@ -454,7 +470,7 @@ export function MenuOverlays({
                 </div>
                 <button
                   type="button"
-                  onClick={() => onOpenShop('weapons')}
+                  onClick={() => onOpenShop('armor')}
                   className="text-sky-300 hover:text-sky-200 font-black cursor-pointer"
                 >
                   تغییر تجهیزات
@@ -515,25 +531,27 @@ export function MenuOverlays({
                 className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-l from-emerald-400 to-lime-400 hover:from-emerald-300 hover:to-lime-300 active:scale-[0.98] px-4 py-3 text-sm sm:text-base font-black text-slate-950 shadow-lg shadow-emerald-500/25 transition cursor-pointer whitespace-nowrap"
               >
                 <Wifi className="w-5 h-5" />
-                <span>وای‌فای (آفلاین با دوستان)</span>
+                <span>هات‌اسپات و لن</span>
               </button>
 
               <button
                 type="button"
-                onClick={onOpenOnline}
-                className="flex items-center justify-center gap-2 rounded-xl bg-amber-400/95 hover:bg-amber-300 active:scale-[0.98] px-4 py-3 text-sm sm:text-base font-black text-slate-950 shadow-lg shadow-amber-500/20 transition cursor-pointer whitespace-nowrap"
+                disabled
+                aria-disabled="true"
+                title="به‌زودی فعال می‌شود"
+                className="flex items-center justify-center gap-2 rounded-xl bg-slate-800/60 border border-slate-500/35 px-4 py-3 text-sm sm:text-base font-bold text-slate-400 opacity-55 cursor-not-allowed whitespace-nowrap select-none"
               >
-                <Users className="w-5 h-5" />
-                <span>آنلاین با دوستان</span>
+                <Users className="w-5 h-5 text-slate-400/80" />
+                <span>بازی آنلاین (به‌زودی)</span>
               </button>
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-sky-100/75 border-t border-sky-200/15 pt-2.5">
-              <span>جان پایه ۷۰۰ · دمیج ۷۰ تا ۵۰۰+</span>
+              <span>۱۲ قهرمان + ۱۰ سپر و زره + ۱۱ سلاح + ۸ قلاب</span>
               <span>·</span>
-              <span>حمله خودکار در برد مؤثر</span>
+              <span>۶ دقیقه نبرد یا ۱۰ کیل به ازای هر بازیکن</span>
               <span>·</span>
-              <span>۷ قدرت اسرارآمیز + ۵ قلاب ارتقایافته</span>
+              <span>آب‌وهوای پویا با اثرات واقعی</span>
             </div>
           </div>
 
@@ -575,8 +593,8 @@ export function MenuOverlays({
                 {HERO_PRESETS.find((h) => h.style === heroStyle)?.titleFa}
               </span>
             </div>
-            <div className="grid grid-cols-4 sm:grid-cols-7 gap-1.5">
-              {HERO_PRESETS.map((preset) => {
+            <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
+              {HERO_PRESETS.filter((h) => h.style !== 'custom').map((preset) => {
                 const selected = heroStyle === preset.style;
                 return (
                   <button
@@ -867,13 +885,29 @@ export function MenuOverlays({
               <div className="flex flex-col gap-3">
                 <div className="grid grid-cols-2 gap-2.5 tabular-nums-fa">
                   <div className="rounded-xl bg-teal-950/55 border border-teal-400/35 p-3 flex items-center justify-between">
-                    <span className="text-xs font-black text-teal-200">{TEAM_META.blue.nameFa}</span>
+                    <div>
+                      <div className="text-xs font-black text-teal-200">{TEAM_META.blue.nameFa}</div>
+                      <div className="flex items-center gap-1 text-[10px] font-bold text-teal-300/90 mt-0.5">
+                        <Skull className="h-3 w-3" />
+                        <span>
+                          {formatPersianNumber(liveSnapshot.teamKills?.blue ?? 0)} / {formatPersianNumber(liveSnapshot.killGoal ?? 20)} کیل
+                        </span>
+                      </div>
+                    </div>
                     <span className="text-xl font-black text-white">
                       {formatPersianNumber(liveSnapshot.teamSudo.blue)}
                     </span>
                   </div>
                   <div className="rounded-xl bg-rose-950/55 border border-rose-400/35 p-3 flex items-center justify-between">
-                    <span className="text-xs font-black text-rose-200">{TEAM_META.red.nameFa}</span>
+                    <div>
+                      <div className="text-xs font-black text-rose-200">{TEAM_META.red.nameFa}</div>
+                      <div className="flex items-center gap-1 text-[10px] font-bold text-rose-300/90 mt-0.5">
+                        <Skull className="h-3 w-3" />
+                        <span>
+                          {formatPersianNumber(liveSnapshot.teamKills?.red ?? 0)} / {formatPersianNumber(liveSnapshot.killGoal ?? 20)} کیل
+                        </span>
+                      </div>
+                    </div>
                     <span className="text-xl font-black text-white">
                       {formatPersianNumber(liveSnapshot.teamSudo.red)}
                     </span>
@@ -931,7 +965,7 @@ export function MenuOverlays({
                     </span>
                   </div>
                   <div className="grid grid-cols-4 gap-1.5">
-                    {HERO_PRESETS.map((preset) => {
+                    {HERO_PRESETS.filter((h) => h.style !== 'custom').map((preset) => {
                       const selected = heroStyle === preset.style;
                       return (
                         <button
@@ -1003,6 +1037,42 @@ export function MenuOverlays({
                           }`}
                         >
                           {sk.titleFa}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Quick Unlocked Armor Switcher */}
+                <div>
+                  <div className="text-xs font-bold text-sky-200/90 mb-1.5">سپر و زره‌های بازشده</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onEquipArmor('none')}
+                      className={`rounded-lg px-2.5 py-1 text-[11px] font-bold border cursor-pointer ${
+                        account.equippedArmor === 'none'
+                          ? 'bg-amber-400 text-slate-950 border-amber-200'
+                          : 'bg-slate-950/60 text-sky-100 border-white/10'
+                      }`}
+                    >
+                      بدون سپر/زره
+                    </button>
+                    {account.unlockedArmors.map((aid) => {
+                      const ar = ARMOR_PRESETS.find((a) => a.id === aid);
+                      if (!ar) return null;
+                      return (
+                        <button
+                          key={aid}
+                          type="button"
+                          onClick={() => onEquipArmor(aid)}
+                          className={`rounded-lg px-2.5 py-1 text-[11px] font-bold border cursor-pointer ${
+                            account.equippedArmor === aid
+                              ? 'bg-amber-400 text-slate-950 border-amber-200'
+                              : 'bg-slate-950/60 text-sky-100 border-white/15'
+                          }`}
+                        >
+                          {ar.titleFa}
                         </button>
                       );
                     })}
@@ -1187,13 +1257,15 @@ export function MenuOverlays({
                         ? 'پیروزی افتخارآمیز تیم شما!'
                         : `تیم ${TEAM_META[finalSnapshot.winner as TeamId].nameFa} پیروز شد!`}
                   </h2>
-                  <div className="mt-2 flex items-center gap-4 text-sm font-bold tabular-nums-fa">
+                  <div className="mt-2 flex flex-wrap items-center justify-center gap-3 text-sm font-bold tabular-nums-fa">
                     <span className="text-teal-300">
-                      {TEAM_META.blue.nameFa}: {formatPersianNumber(finalSnapshot.teamSudo.blue)} سودو
+                      {TEAM_META.blue.nameFa}: {formatPersianNumber(finalSnapshot.teamSudo.blue)} سودو ·{' '}
+                      {formatPersianNumber(finalSnapshot.teamKills?.blue ?? 0)} کیل
                     </span>
                     <span className="text-slate-400">در برابر</span>
                     <span className="text-rose-300">
-                      {TEAM_META.red.nameFa}: {formatPersianNumber(finalSnapshot.teamSudo.red)} سودو
+                      {TEAM_META.red.nameFa}: {formatPersianNumber(finalSnapshot.teamSudo.red)} سودو ·{' '}
+                      {formatPersianNumber(finalSnapshot.teamKills?.red ?? 0)} کیل
                     </span>
                   </div>
                 </div>

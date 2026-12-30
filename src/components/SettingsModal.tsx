@@ -129,7 +129,7 @@ export function SettingsModal({
               <div className="flex items-center justify-between mb-1">
                 <span className="flex items-center gap-1.5 text-xs font-black text-sky-100">
                   <Disc3 className="h-4 w-4 text-amber-300" />
-                  <span>صدای موسیقی هارد متال</span>
+                  <span>صدای موسیقی بازی</span>
                 </span>
                 <span className="text-xs font-bold text-amber-300 tabular-nums-fa">
                   {formatPersianNumber(Math.round(settings.musicVolume * 100))}٪
@@ -168,7 +168,7 @@ export function SettingsModal({
             </div>
 
             <div>
-              <div className="text-xs font-bold text-sky-200 mb-1.5">انتخاب آهنگ متال</div>
+              <div className="text-xs font-bold text-sky-200 mb-1.5">انتخاب موسیقی بازی</div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                 {ROCK_TRACK_NAMES.map((name, idx) => (
                   <button

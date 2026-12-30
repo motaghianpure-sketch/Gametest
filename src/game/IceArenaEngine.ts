@@ -75,11 +75,23 @@ interface ActiveSpeechCloud extends TrackedSpeechCloud {
   halfW: number;
 }
 
+export interface SpeakerCloudMessage {
+  id: number;
+  speakerId: string;
+  speakerName: string;
+  portraitUrl: string;
+  team: TeamId | 'weather';
+  text: string;
+  color: string;
+  life: number;
+}
+
 export interface HudUpdatePayload {
   snapshot: MatchSnapshot;
   localPlayerId: string;
   heartPulse: number;
   indicators: OffscreenIndicator[];
+  speakerFeed: SpeakerCloudMessage[];
 }
 
 interface Particle {
@@ -172,6 +184,7 @@ export class IceArenaEngine {
   private hudThrottleAccum = 0;
   private nextCalloutId = 1;
   private activeClouds: ActiveSpeechCloud[] = [];
+  private speakerFeed: SpeakerCloudMessage[] = [];
   private processedEventIds = new Set<number>();
 
   // Active dynamic camera follow, combat framing, 32m turret zoom & impact juice
@@ -252,6 +265,13 @@ export class IceArenaEngine {
   private snowflakes: AmbientMote[] = [];
   private snowCount = 120;
 
+  // Dynamic temporary 3D weather system (rain, acid rain, ash rain, wind gusts, desert sandstorm)
+  private weatherMesh!: THREE.InstancedMesh;
+  private weatherMat!: THREE.MeshBasicMaterial;
+  private weatherDrops: Array<{ x: number; y: number; z: number; speed: number; phase: number }> = [];
+  private weatherCount = 260;
+  private lastWeatherKind: string = 'clear';
+
   // Input state
   private heldKeys = new Set<string>();
   private edgeSwing = false;
@@ -291,6 +311,7 @@ export class IceArenaEngine {
       this.maxSkateTrails = 56;
       this.maxBloodDecals = 72;
       this.snowCount = 68;
+      this.weatherCount = 140;
     }
 
     this.renderer = new THREE.WebGLRenderer({
@@ -326,7 +347,7 @@ export class IceArenaEngine {
     pmrem.dispose();
 
     const aspect = initW / initH;
-    this.camera = new THREE.PerspectiveCamera(46, aspect, 0.5, 360);
+    this.camera = new THREE.PerspectiveCamera(46, aspect, 0.5, 480);
     this.camera.position.set(0, 28, 26);
     this.camera.lookAt(0, 0, 0);
 
@@ -1097,6 +1118,7 @@ export class IceArenaEngine {
           localPlayerId: this.localPlayerId,
           heartPulse: 0,
           indicators: this.computeOffscreenIndicators(this.currentSnapshot),
+          speakerFeed: this.speakerFeed.map((s) => ({ ...s })),
         });
       }
     }
@@ -1248,6 +1270,28 @@ export class IceArenaEngine {
       });
     }
     this.scene.add(this.snowMesh);
+
+    // 4. Dynamic 3D Weather Streaks (Rain, Acid Rain, Ash Rain, Wind Gusts, Desert Sandstorm)
+    const wGeo = new THREE.BoxGeometry(0.11, 1.45, 0.11);
+    this.weatherMat = new THREE.MeshBasicMaterial({
+      color: 0x7dd3fc,
+      transparent: true,
+      opacity: 0.65,
+      depthWrite: false,
+    });
+    this.weatherMesh = new THREE.InstancedMesh(wGeo, this.weatherMat, this.weatherCount);
+    this.weatherMesh.frustumCulled = false;
+    this.weatherMesh.visible = false;
+    for (let i = 0; i < this.weatherCount; i++) {
+      this.weatherDrops.push({
+        x: (Math.random() - 0.5) * 95,
+        y: Math.random() * 28,
+        z: (Math.random() - 0.5) * 95,
+        speed: 18 + Math.random() * 10,
+        phase: Math.random() * Math.PI * 2,
+      });
+    }
+    this.scene.add(this.weatherMesh);
   }
 
   private spawnShockwave(x: number, z: number, colorHex: number, maxScale = 4.6, duration = 0.42): void {
@@ -1516,6 +1560,30 @@ export class IceArenaEngine {
     if (this.activeClouds.length > 0) {
       this.activeClouds = [];
       this.onCloudsChange([]);
+    }
+    this.speakerFeed = [];
+  }
+
+  private pushSpeakerFeed(actorId: string | undefined, text: string, color: string, life = 3.4): void {
+    const clean = text.trim();
+    if (!clean) return;
+    const f = actorId ? this.currentSnapshot?.fighters.find((item) => item.id === actorId) : undefined;
+    if (!f) return;
+    const preset = getHeroPreset(f.style, f.customHero);
+    // Replace existing line from same speaker so the corner stays super clean & readable!
+    this.speakerFeed = this.speakerFeed.filter((item) => item.speakerId !== f.id);
+    this.speakerFeed.push({
+      id: this.nextCalloutId++,
+      speakerId: f.id,
+      speakerName: f.name,
+      portraitUrl: preset.portraitUrl,
+      team: f.team,
+      text: clean,
+      color,
+      life,
+    });
+    if (this.speakerFeed.length > 2) {
+      this.speakerFeed.shift();
     }
   }
 
@@ -1816,7 +1884,67 @@ export class IceArenaEngine {
           this.spawnBurst(ev.x, 1.45, ev.z, 18, 0xf472b6, 11, 0.95, 6.5);
           this.spawnShockwave(ev.x, ev.z, 0xf472b6, 4.2, 0.38);
           soundEngine.playZoleikhaSpecial();
-          this.spawnSpeechCloud(ev.phraseFa || 'بُریدمت رفت! ✂️', '#f472b6', 2.6, ev.actorId, ev.x, 3.35, ev.z);
+          const phrase = ev.phraseFa || 'بُریدمت رفت! ✂️';
+          this.spawnSpeechCloud(phrase, '#f472b6', 2.6, ev.actorId, ev.x, 3.35, ev.z);
+          this.pushSpeakerFeed(ev.actorId, phrase, '#f472b6');
+        } else if (style === 'rostam') {
+          this.spawnBurst(ev.x, 1.5, ev.z, 22, 0xf97316, 13, 1.15, 7);
+          this.spawnShockwave(ev.x, ev.z, 0xf97316, 5.4, 0.44);
+          soundEngine.playExplosion();
+          const phrase = ev.phraseFa || 'رستم آتشین آمد! 🔥';
+          this.spawnSpeechCloud(phrase, '#fb923c', 2.6, ev.actorId, ev.x, 3.35, ev.z);
+          this.pushSpeakerFeed(ev.actorId, phrase, '#fb923c');
+        } else if (style === 'shahin') {
+          this.spawnBurst(ev.x, 1.5, ev.z, 16, 0x34d399, 12, 0.9, 5);
+          this.spawnShockwave(ev.x, ev.z, 0x10b981, 3.8, 0.34);
+          soundEngine.playPistolShot();
+          const phrase = ev.phraseFa || 'هدف قفل شد! 🎯';
+          this.spawnSpeechCloud(phrase, '#34d399', 2.6, ev.actorId, ev.x, 3.35, ev.z);
+          this.pushSpeakerFeed(ev.actorId, phrase, '#34d399');
+        } else if (style === 'gholam') {
+          this.spawnBurst(ev.x, 1.5, ev.z, 20, 0xf59e0b, 12, 1.1, 7.5);
+          this.spawnShockwave(ev.x, ev.z, 0xf59e0b, 4.8, 0.4);
+          soundEngine.playExplosion();
+          const phrase = ev.phraseFa || 'چوگانِ جهنمی بخور! 🔨';
+          this.spawnSpeechCloud(phrase, '#fbbf24', 2.6, ev.actorId, ev.x, 3.35, ev.z);
+          this.pushSpeakerFeed(ev.actorId, phrase, '#fbbf24');
+        } else if (style === 'parisa') {
+          this.spawnBurst(ev.x, 1.4, ev.z, 18, 0xc084fc, 12.5, 0.95, 6);
+          this.spawnShockwave(ev.x, ev.z, 0xa855f7, 4.6, 0.38);
+          soundEngine.playZoleikhaSpecial();
+          const phrase = ev.phraseFa || 'تیغِ سایه! ⚔️';
+          this.spawnSpeechCloud(phrase, '#c084fc', 2.6, ev.actorId, ev.x, 3.35, ev.z);
+          this.pushSpeakerFeed(ev.actorId, phrase, '#c084fc');
+        } else if (style === 'pir_jadoo') {
+          this.spawnBurst(ev.x, 1.55, ev.z, 22, 0x38bdf8, 12, 1.0, 7);
+          this.spawnShockwave(ev.x, ev.z, 0x38bdf8, 5.0, 0.42);
+          soundEngine.playThunderStrike();
+          const phrase = ev.phraseFa || 'جادوی کهن! ✨';
+          this.spawnSpeechCloud(phrase, '#38bdf8', 2.6, ev.actorId, ev.x, 3.35, ev.z);
+          this.pushSpeakerFeed(ev.actorId, phrase, '#38bdf8');
+        }
+        // Push classic hero special phrases to top-left speaker cloud too!
+        if (
+          style === 'viking' ||
+          style === 'crown' ||
+          style === 'beanie' ||
+          style === 'ushanka' ||
+          style === 'commander' ||
+          style === 'butcher'
+        ) {
+          const fallback =
+            style === 'crown'
+              ? 'عقاب‌علی! 🦅'
+              : style === 'beanie'
+                ? 'برو کنار بزار باد بیاد! 🌪️'
+                : style === 'ushanka'
+                  ? 'داش ما خودمون اینکاره‌ایم! 🕊️'
+                  : style === 'commander'
+                    ? 'حمله تاکتیکال! 🔪'
+                    : style === 'butcher'
+                      ? 'گوشتت با منه! 🥩'
+                      : 'جونِ مِنی! 🧱';
+          this.pushSpeakerFeed(ev.actorId, ev.phraseFa || fallback, '#fde047');
         }
         if (ev.actorId === this.localPlayerId) {
           this.hitstopTimer = 0.04;
@@ -2039,16 +2167,20 @@ export class IceArenaEngine {
           soundEngine.playHelpMe();
           this.spawnSpeechCloud('کمکم کن! 🆘', '#fca5a5', 2.6, ev.actorId, ev.x, 3.35, ev.z);
         }
+        this.pushSpeakerFeed(ev.actorId, 'بچه‌ها کمکم کنین! 🆘', '#fca5a5');
       } else if (ev.type === 'emote' && ev.emote) {
         if (ev.emote === 'laugh') {
           soundEngine.playLaugh();
           this.spawnSpeechCloud('ها ها ها! 😂', '#fde047', 2.6, ev.actorId, ev.x, 3.35, ev.z);
+          this.pushSpeakerFeed(ev.actorId, 'ها ها ها! 😂', '#fde047');
         } else if (ev.emote === 'oh_yes') {
           const cheer = soundEngine.playPersianCheer();
           this.spawnSpeechCloud(`${cheer} 🔥`, '#38bdf8', 2.6, ev.actorId, ev.x, 3.35, ev.z);
+          this.pushSpeakerFeed(ev.actorId, `${cheer} 🔥`, '#38bdf8');
         } else if (ev.emote === 'help') {
           soundEngine.playHelpMe();
           this.spawnSpeechCloud('کمکم کن! 🆘', '#fb7185', 2.6, ev.actorId, ev.x, 3.35, ev.z);
+          this.pushSpeakerFeed(ev.actorId, 'کمکم کن! 🆘', '#fb7185');
         }
       } else if (ev.type === 'turret_mount') {
         this.spawnBurst(ev.x, 1.4, ev.z, 14, 0xfbbf24, 8, 0.9, 6);
@@ -2057,6 +2189,7 @@ export class IceArenaEngine {
           soundEngine.playSudoPickup(true);
           this.spawnSpeechCloud('تیربار فعال! 🔥', '#fbbf24', 2.2, ev.actorId, ev.x, 3.35, ev.z);
         }
+        this.pushSpeakerFeed(ev.actorId, 'تیربار دستمه، کاور بدین! 🔥', '#fbbf24');
       } else if (ev.type === 'turret_dismount') {
         this.spawnBurst(ev.x, 1.2, ev.z, 8, 0x94a3b8, 6, 0.75, 4);
       } else if (ev.type === 'turret_shot') {
@@ -2094,15 +2227,9 @@ export class IceArenaEngine {
         if (involvesLocal) {
           soundEngine.playLevelUp();
         }
-        this.spawnSpeechCloud(
-          ev.phraseFa || ev.comicWord || 'قدرت اسرار!',
-          '#fde047',
-          2.6,
-          ev.actorId,
-          ev.x,
-          3.45,
-          ev.z
-        );
+        const mText = ev.phraseFa || ev.comicWord || 'قدرت اسرار!';
+        this.spawnSpeechCloud(mText, '#fde047', 2.6, ev.actorId, ev.x, 3.45, ev.z);
+        this.pushSpeakerFeed(ev.actorId, mText, '#fde047');
       } else if (ev.type === 'team_heal') {
         this.spawnBurst(ev.x, 1.5, ev.z, 14, 0x34d399, 7, 0.9, 5, ev.targetId);
         this.spawnShockwave(ev.x, ev.z, 0x10b981, 3.8, 0.4);
@@ -2125,6 +2252,29 @@ export class IceArenaEngine {
         this.spawnBloodSplash(ev.x, ev.z, false);
       } else if (ev.type === 'burn_tick') {
         this.spawnBurst(ev.x, 1.3, ev.z, 5, 0xf97316, 5.5, 0.7, 5);
+      } else if (ev.type === 'weather_damage') {
+        const wCol = this.currentSnapshot?.weather?.kind === 'acid_rain' ? 0x84cc16 : 0xf97316;
+        this.spawnBurst(ev.x, 1.3, ev.z, 6, wCol, 5.5, 0.65, 4.5);
+        if (ev.targetId === this.localPlayerId && Math.random() < 0.35) {
+          this.spawnSpeechCloud(
+            this.currentSnapshot?.weather?.kind === 'acid_rain'
+              ? 'باران اسیدی! برگرد زمین خودی!'
+              : 'باران خاکستر! برگرد زمین خودی!',
+            wCol === 0x84cc16 ? '#a3e635' : '#fb923c',
+            1.6,
+            ev.targetId,
+            ev.x,
+            3.35,
+            ev.z
+          );
+        }
+      } else if (ev.type === 'weather_heal') {
+        this.spawnBurst(ev.x, 1.4, ev.z, 6, 0x34d399, 5.0, 0.65, 5.0, ev.targetId);
+      } else if (ev.type === 'weather_change' && ev.phraseFa) {
+        const localF = this.currentSnapshot?.fighters.find((f) => f.id === this.localPlayerId);
+        if (localF) {
+          this.spawnSpeechCloud(ev.phraseFa, '#7dd3fc', 2.6, localF.id, localF.x, 3.6, localF.z);
+        }
       }
     }
   }
@@ -2176,13 +2326,22 @@ export class IceArenaEngine {
         const isRanged =
           Boolean(me.mountedTurretId) ||
           heroPreset.weapon === 'pistol' ||
+          heroPreset.weapon === 'rifle' ||
+          heroPreset.weapon === 'staff' ||
           sw?.id === 'dragon_flamethrower' ||
-          sw?.id === 'frost_minigun';
+          sw?.id === 'frost_minigun' ||
+          sw?.id === 'hell_shotgun' ||
+          sw?.id === 'laser_sniper' ||
+          sw?.id === 'plasma_rpg';
         const effectiveRange = me.mountedTurretId
-          ? 24
-          : isRanged
-            ? 11.4
-            : 3.15 + (sw?.rangeBonus ?? 0);
+          ? 98
+          : sw?.id === 'laser_sniper' || heroPreset.weapon === 'rifle'
+            ? 15.8
+            : sw?.id === 'hell_shotgun'
+              ? 8.8
+              : isRanged
+                ? 11.6
+                : 3.15 + (sw?.rangeBonus ?? 0);
 
         let bestX = 0;
         let bestZ = 0;
@@ -2311,7 +2470,8 @@ export class IceArenaEngine {
         f.style,
         f.skinId,
         f.specialWeaponId,
-        f.customHero
+        f.customHero,
+        f.armorId
       );
       if (rig && rig.visualKey !== desiredVisualKey) {
         this.scene.remove(rig.root);
@@ -2325,7 +2485,8 @@ export class IceArenaEngine {
           this.textures,
           f.skinId,
           f.specialWeaponId,
-          f.customHero
+          f.customHero,
+          f.armorId
         );
         this.scene.add(rig.root);
         this.heroRigs.set(f.id, rig);
@@ -2390,8 +2551,13 @@ export class IceArenaEngine {
       const heroWeapon = getHeroPreset(f.style, f.customHero).weapon;
       const isRangedWeapon =
         heroWeapon === 'pistol' ||
+        heroWeapon === 'rifle' ||
+        heroWeapon === 'staff' ||
         f.specialWeaponId === 'dragon_flamethrower' ||
         f.specialWeaponId === 'frost_minigun' ||
+        f.specialWeaponId === 'hell_shotgun' ||
+        f.specialWeaponId === 'laser_sniper' ||
+        f.specialWeaponId === 'plasma_rpg' ||
         Boolean(f.mountedTurretId);
 
       // Peter's Swirling Whirlwind Gale Vortex visibility & spin!
@@ -2846,7 +3012,12 @@ export class IceArenaEngine {
           proj.kind === 'turret_bullet' ||
           proj.kind === 'flame_bolt' ||
           proj.kind === 'frost_bullet' ||
-          proj.kind === 'plasma_wave'
+          proj.kind === 'plasma_wave' ||
+          proj.kind === 'sniper_beam' ||
+          proj.kind === 'shotgun_pellet' ||
+          proj.kind === 'rpg_rocket' ||
+          proj.kind === 'magma_ball' ||
+          proj.kind === 'arcane_bolt'
         ) {
           mesh = createSpecialProjectileModel(proj.kind, proj.team);
         } else {
@@ -2863,9 +3034,35 @@ export class IceArenaEngine {
         if (Math.random() < 0.45) {
           this.spawnBurst(proj.x, 1.4, proj.z, 1, 0xf97316, 2.5, 0.6, 2.0);
         }
-      } else if (proj.kind === 'bullet' || proj.kind === 'turret_bullet' || proj.kind === 'frost_bullet') {
+      } else if (
+        proj.kind === 'bullet' ||
+        proj.kind === 'turret_bullet' ||
+        proj.kind === 'frost_bullet' ||
+        proj.kind === 'sniper_beam' ||
+        proj.kind === 'shotgun_pellet'
+      ) {
         mesh.position.set(proj.x, 1.38, proj.z);
         mesh.rotation.set(0, proj.facing ?? Math.atan2(proj.vx, proj.vz), 0);
+      } else if (proj.kind === 'rpg_rocket') {
+        mesh.position.set(proj.x, 1.42, proj.z);
+        mesh.rotation.set(0, proj.facing ?? Math.atan2(proj.vx, proj.vz), 0);
+        if (Math.random() < 0.6) {
+          this.spawnBurst(proj.x, 1.4, proj.z, 1, 0xf97316, 2.8, 0.6, 1.8);
+        }
+      } else if (proj.kind === 'magma_ball') {
+        mesh.position.set(proj.x, 1.45, proj.z);
+        mesh.rotation.x = this.elapsed * 11;
+        mesh.rotation.y = this.elapsed * 9;
+        if (Math.random() < 0.55) {
+          this.spawnBurst(proj.x, 1.45, proj.z, 1, 0xf59e0b, 2.6, 0.65, 2.2);
+        }
+      } else if (proj.kind === 'arcane_bolt') {
+        mesh.position.set(proj.x, 1.42, proj.z);
+        mesh.rotation.y = this.elapsed * 14;
+        mesh.rotation.z = this.elapsed * 10;
+        if (Math.random() < 0.45) {
+          this.spawnBurst(proj.x, 1.42, proj.z, 1, 0x38bdf8, 2.4, 0.5, 1.6);
+        }
       } else if (proj.kind === 'plasma_wave') {
         mesh.position.set(proj.x, 1.35, proj.z);
         mesh.rotation.set(0, proj.facing ?? Math.atan2(proj.vx, proj.vz), 0);
@@ -2965,6 +3162,9 @@ export class IceArenaEngine {
           magic: { color: 0xf5d0fe, emissive: 0xa855f7 },
           bladed: { color: 0xfecdd3, emissive: 0xe11d48 },
           stone: { color: 0xa8a29e, emissive: 0x78716c },
+          frost_hook: { color: 0xe0f2fe, emissive: 0x06b6d4 },
+          venom_hook: { color: 0xd9f99d, emissive: 0x65a30d },
+          vortex_hook: { color: 0xddd6fe, emissive: 0x6366f1 },
         };
         const cc = chainColorMap[hk] ?? {
           color: 0xe2e8f0,
@@ -3018,6 +3218,16 @@ export class IceArenaEngine {
       } else if (hk === 'stone' && spinPart) {
         spinPart.rotation.x += dt * 14;
         if (Math.random() < 0.4) this.spawnBurst(hook.x, 1.05, hook.z, 1, 0xa8a29e, 3.6, 0.55, 2.5);
+      } else if (hk === 'frost_hook' && spinPart) {
+        spinPart.rotation.z += dt * 18;
+        if (Math.random() < 0.55) this.spawnBurst(hook.x, 1.15, hook.z, 1, 0x67e8f9, 4.4, 0.55, 2.4);
+      } else if (hk === 'venom_hook' && spinPart) {
+        spinPart.rotation.y += dt * 14;
+        if (Math.random() < 0.55) this.spawnBurst(hook.x, 1.15, hook.z, 1, 0x84cc16, 4.4, 0.55, 2.4);
+      } else if (hk === 'vortex_hook' && spinPart) {
+        spinPart.rotation.y += dt * 16;
+        spinPart.rotation.x += dt * 12;
+        if (Math.random() < 0.6) this.spawnBurst(hook.x, 1.15, hook.z, 1, 0x818cf8, 4.6, 0.6, 2.6);
       }
 
       hv.chain.position.set((ox + hook.x) * 0.5, 1.12, (oz + hook.z) * 0.5);
@@ -3281,6 +3491,106 @@ export class IceArenaEngine {
     }
     this.snowMesh.instanceMatrix.needsUpdate = true;
 
+    // 3.5 Dynamic Temporary 3D Weather Streaks (Rain, Acid Rain, Ash Rain, Wind Gusts, Desert Sandstorm)
+    const w = this.currentSnapshot?.weather;
+    const wKind = w?.kind ?? 'clear';
+    if (wKind !== this.lastWeatherKind) {
+      this.lastWeatherKind = wKind;
+      const fogObj = this.scene.fog as THREE.FogExp2 | null;
+      const cfg = REALM_PRESETS.find((r) => r.id === this.currentRealm) ?? REALM_PRESETS[0];
+      if (fogObj) {
+        if (wKind === 'sandstorm') {
+          fogObj.color.setHex(0xb47a2c);
+          fogObj.density = 0.0054;
+        } else if (wKind === 'acid_rain') {
+          fogObj.color.setHex(0x274022);
+          fogObj.density = 0.0044;
+        } else if (wKind === 'ash_rain') {
+          fogObj.color.setHex(0x452216);
+          fogObj.density = 0.0046;
+        } else if (wKind === 'rain') {
+          fogObj.color.setHex(0x1f4b5e);
+          fogObj.density = 0.0036;
+        } else if (wKind === 'wind') {
+          fogObj.color.setHex(cfg.fogHex);
+          fogObj.density = 0.0032;
+        } else {
+          fogObj.color.setHex(cfg.fogHex);
+          fogObj.density = 0.0026;
+        }
+      }
+      if (wKind === 'acid_rain') {
+        this.weatherMat.color.setHex(0x84cc16);
+        this.weatherMat.opacity = 0.72;
+      } else if (wKind === 'ash_rain') {
+        this.weatherMat.color.setHex(0xf97316);
+        this.weatherMat.opacity = 0.78;
+      } else if (wKind === 'rain') {
+        this.weatherMat.color.setHex(0x7dd3fc);
+        this.weatherMat.opacity = 0.62;
+      } else if (wKind === 'sandstorm') {
+        this.weatherMat.color.setHex(0xfbbf24);
+        this.weatherMat.opacity = 0.66;
+      } else {
+        this.weatherMat.color.setHex(0xe0f2fe);
+        this.weatherMat.opacity = 0.52;
+      }
+    }
+
+    if (wKind === 'clear') {
+      this.weatherMesh.visible = false;
+    } else {
+      this.weatherMesh.visible = true;
+      const wx = w?.windDirX ?? 0.8;
+      const wz = w?.windDirZ ?? 0.4;
+      const isHorizontal = wKind === 'wind' || wKind === 'sandstorm';
+      const isAsh = wKind === 'ash_rain';
+      const windYaw = Math.atan2(wx, wz);
+
+      for (let i = 0; i < this.weatherDrops.length; i++) {
+        const d = this.weatherDrops[i];
+        if (isHorizontal) {
+          const gustSpd = wKind === 'sandstorm' ? 30 : 38;
+          d.x += wx * gustSpd * dt;
+          d.z += wz * gustSpd * dt;
+          d.y += Math.sin(this.elapsed * 4 + d.phase) * dt * 2.5;
+          if (
+            Math.abs(d.x - this.camTarget.x) > 52 ||
+            Math.abs(d.z - this.camTarget.z) > 52
+          ) {
+            d.x = this.camTarget.x - wx * 45 + (Math.random() - 0.5) * 75;
+            d.z = this.camTarget.z - wz * 45 + (Math.random() - 0.5) * 75;
+            d.y = 0.8 + Math.random() * 16;
+          }
+          _vec3.set(d.x, d.y, d.z);
+          _euler.set(Math.PI * 0.48, windYaw, 0);
+          _quat.setFromEuler(_euler);
+          _scaleVec.set(wKind === 'sandstorm' ? 1.5 : 1.1, wKind === 'sandstorm' ? 2.4 : 3.2, 1.0);
+        } else {
+          const fallSpd = isAsh ? d.speed * 0.42 : d.speed * 1.45;
+          d.y -= fallSpd * dt;
+          d.x += (wx * (isAsh ? 5.5 : 3.2) + Math.sin(this.elapsed * 3 + d.phase) * (isAsh ? 2.2 : 0.4)) * dt;
+          d.z += wz * (isAsh ? 4.5 : 2.6) * dt;
+          if (d.y < 0.1) {
+            d.y = 24 + Math.random() * 10;
+            d.x = this.camTarget.x + (Math.random() - 0.5) * 85;
+            d.z = this.camTarget.z + (Math.random() - 0.5) * 85;
+          }
+          _vec3.set(d.x, d.y, d.z);
+          _euler.set(isAsh ? this.elapsed * 2 + d.phase : 0.16, windYaw, isAsh ? d.phase : 0.12);
+          _quat.setFromEuler(_euler);
+          if (isAsh) {
+            _scaleVec.set(2.4, 0.28, 2.4);
+          } else {
+            _scaleVec.set(0.95, 1.65, 0.95);
+          }
+        }
+        _mat4.compose(_vec3, _quat, _scaleVec);
+        this.weatherMesh.setMatrixAt(i, _mat4);
+      }
+      this.weatherMesh.instanceMatrix.needsUpdate = true;
+    }
+
     // 4. Shimmering Aurora ribbons, Hearth flames, & Landmark Lanterns
     for (let i = 0; i < this.auroraMeshes.length; i++) {
       this.auroraMeshes[i].rotation.y = this.elapsed * (0.04 + i * 0.015) * (i % 2 === 0 ? 1 : -1);
@@ -3322,7 +3632,7 @@ export class IceArenaEngine {
 
     const ANGLE_RATIO_Z = 0.72;
     const DIST_NORM = Math.hypot(1, ANGLE_RATIO_Z); // ~1.232234
-    const TURRET_CAMERA_DIST = 32; // Exact 32-meter tactical camera distance while mounted on turret!
+    const TURRET_FULL_MAP_DIST = 148; // Full-map panoramic tactical overview when mounted on turret!
 
     const me = this.heroVisualPos.get(this.localPlayerId);
     const meState = this.currentSnapshot?.fighters.find((f) => f.id === this.localPlayerId);
@@ -3345,11 +3655,16 @@ export class IceArenaEngine {
       let desiredLeadZ = 0;
 
       if (onTurret) {
-        // Pull back to exact 32 meters and pan gently along the turret line of fire!
-        targetDist = TURRET_CAMERA_DIST;
-        targetFov = 48;
-        desiredLeadX = Math.sin(me.facing) * 2.3;
-        desiredLeadZ = Math.cos(me.facing) * 2.3;
+        // Zoom ALL THE WAY OUT to see the entire circular realm & spot every enemy across the map!
+        targetDist = TURRET_FULL_MAP_DIST;
+        targetFov = 54;
+        // Center smoothly over the whole arena with subtle aim pan
+        const aimBiasX = Math.sin(me.facing) * 8;
+        const aimBiasZ = Math.cos(me.facing) * 8;
+        this.camAimLeadX = THREE.MathUtils.damp(this.camAimLeadX, 0, 5.2, dt);
+        this.camAimLeadZ = THREE.MathUtils.damp(this.camAimLeadZ, 0, 5.2, dt);
+        this.camTarget.x = THREE.MathUtils.damp(this.camTarget.x, me.x * 0.22 + aimBiasX, 4.5, dt);
+        this.camTarget.z = THREE.MathUtils.damp(this.camTarget.z, me.z * 0.22 + aimBiasZ, 4.5, dt);
       } else {
         const aimWeight = isAiming ? 1.3 : 0.68;
         desiredLeadX = meState.vx * 0.12 + Math.sin(me.facing) * aimWeight;
@@ -3403,30 +3718,29 @@ export class IceArenaEngine {
 
         // 4. Subtle kinetic banking tilt on sharp turns (50% reduced)
         targetBank = THREE.MathUtils.clamp(-meState.vx * 0.0007, -0.011, 0.011);
+
+        this.camAimLeadX = THREE.MathUtils.damp(this.camAimLeadX, desiredLeadX, 6.2, dt);
+        this.camAimLeadZ = THREE.MathUtils.damp(this.camAimLeadZ, desiredLeadZ, 6.2, dt);
+        this.camTarget.x = THREE.MathUtils.damp(this.camTarget.x, me.x + this.camAimLeadX, 8.2, dt);
+        this.camTarget.z = THREE.MathUtils.damp(this.camTarget.z, me.z + this.camAimLeadZ, 8.2, dt);
       }
-
-      const leadLambda = onTurret ? 5.2 : 6.2;
-      this.camAimLeadX = THREE.MathUtils.damp(this.camAimLeadX, desiredLeadX, leadLambda, dt);
-      this.camAimLeadZ = THREE.MathUtils.damp(this.camAimLeadZ, desiredLeadZ, leadLambda, dt);
-
-      const followLambda = onTurret ? 6.5 : 8.2;
-      this.camTarget.x = THREE.MathUtils.damp(this.camTarget.x, me.x + this.camAimLeadX, followLambda, dt);
-      this.camTarget.z = THREE.MathUtils.damp(this.camTarget.z, me.z + this.camAimLeadZ, followLambda, dt);
     }
 
-    const zoomLambda = onTurret ? 4.8 : 5.6;
+    const zoomLambda = onTurret ? 4.2 : 5.6;
     this.camCurrentDist = THREE.MathUtils.damp(this.camCurrentDist, targetDist, zoomLambda, dt);
     this.camCurrentBank = THREE.MathUtils.damp(this.camCurrentBank, targetBank, 6.0, dt);
-    this.camCurrentFov = THREE.MathUtils.damp(this.camCurrentFov, targetFov, 5.4, dt);
+    this.camCurrentFov = THREE.MathUtils.damp(this.camCurrentFov, targetFov, 5.0, dt);
     if (Math.abs(this.camera.fov - this.camCurrentFov) > 0.04) {
       this.camera.fov = this.camCurrentFov;
       this.camera.updateProjectionMatrix();
     }
 
-    // Derive Y and Z offset from exact Euclidean distance (guarantees exact 32.0m when on turret!)
-    const desiredY = this.camCurrentDist / DIST_NORM;
-    const desiredZ = this.camTarget.z + desiredY * ANGLE_RATIO_Z;
-    const posLambda = onTurret ? 6.2 : 8.5;
+    // Derive Y and Z offset (slightly steeper top-down angle on turret so whole circular arena is crisp!)
+    const activeZRatio = onTurret ? 0.58 : ANGLE_RATIO_Z;
+    const activeDistNorm = Math.hypot(1, activeZRatio);
+    const desiredY = this.camCurrentDist / activeDistNorm;
+    const desiredZ = this.camTarget.z + desiredY * activeZRatio;
+    const posLambda = onTurret ? 4.6 : 8.5;
     this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, this.camTarget.x, posLambda, dt);
     this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, desiredY, posLambda, dt);
     this.camera.position.z = THREE.MathUtils.damp(this.camera.position.z, desiredZ, posLambda, dt);
@@ -3534,6 +3848,14 @@ export class IceArenaEngine {
           soundEngine.playVictory(won);
         }
 
+        // Decay speaker feed items cleanly
+        for (let i = this.speakerFeed.length - 1; i >= 0; i--) {
+          this.speakerFeed[i].life -= dt;
+          if (this.speakerFeed[i].life <= 0) {
+            this.speakerFeed.splice(i, 1);
+          }
+        }
+
         this.hudThrottleAccum += dt;
         const hudInterval = this.isMobile ? 0.095 : 0.06;
         if (this.hudThrottleAccum >= hudInterval || this.currentSnapshot.winner) {
@@ -3543,6 +3865,7 @@ export class IceArenaEngine {
             localPlayerId: this.localPlayerId,
             heartPulse,
             indicators: this.computeOffscreenIndicators(this.currentSnapshot),
+            speakerFeed: this.speakerFeed.map((s) => ({ ...s })),
           });
         }
       }

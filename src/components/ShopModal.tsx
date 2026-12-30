@@ -5,6 +5,7 @@ import {
   Coins,
   Dices,
   Palette,
+  Shield,
   ShoppingBag,
   Sparkles,
   Swords,
@@ -14,6 +15,8 @@ import {
 } from 'lucide-react';
 import { PlayerAccountData } from '../game/accountStore.ts';
 import {
+  ARMOR_PRESETS,
+  ArmorId,
   CustomFacialHair,
   CustomHeadgear,
   CustomHeroConfig,
@@ -35,7 +38,7 @@ import {
 } from '../shared/types.ts';
 import { HeroPreviewCanvas } from './HeroPreviewCanvas.tsx';
 
-export type ShopTab = 'skins' | 'weapons' | 'hooks' | 'upgrades' | 'custom';
+export type ShopTab = 'skins' | 'armor' | 'weapons' | 'hooks' | 'upgrades' | 'custom';
 
 interface ShopModalProps {
   open: boolean;
@@ -46,6 +49,8 @@ interface ShopModalProps {
   onBuySkin: (skinId: SkinId) => void;
   onRollRandomSkin: () => SkinId | null;
   onEquipSkin: (skinId: SkinId | 'none') => void;
+  onBuyArmor: (armorId: ArmorId) => void;
+  onEquipArmor: (armorId: ArmorId | 'none') => void;
   onBuyWeapon: (weaponId: SpecialWeaponId) => void;
   onEquipWeapon: (weaponId: SpecialWeaponId | 'none') => void;
   onBuyHook: (hookId: Exclude<HookUpgradeId, 'standard'>) => void;
@@ -99,6 +104,8 @@ const WEAPON_OPTIONS: Array<{ id: WeaponKind; label: string }> = [
   { id: 'mace', label: 'گرز میخ‌دار' },
   { id: 'chogan', label: 'چوگان یخی' },
   { id: 'pistol', label: 'تپانچه' },
+  { id: 'rifle', label: 'تک‌تیرانداز' },
+  { id: 'staff', label: 'عصای جادو' },
   { id: 'knife', label: 'چاقو تاکتیکال' },
   { id: 'cleaver', label: 'ساطور' },
   { id: 'scissors', label: 'قیچی طلایی' },
@@ -113,6 +120,8 @@ export function ShopModal({
   onBuySkin,
   onRollRandomSkin,
   onEquipSkin,
+  onBuyArmor,
+  onEquipArmor,
   onBuyWeapon,
   onEquipWeapon,
   onBuyHook,
@@ -181,11 +190,12 @@ export function ShopModal({
         </div>
 
         {/* Navigation Tabs */}
-        <div className="grid grid-cols-5 gap-1 border-b border-sky-200/15 bg-slate-950/45 p-1.5 sm:p-2">
+        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1 border-b border-sky-200/15 bg-slate-950/45 p-1.5 sm:p-2">
           {([
             { id: 'skins', label: '۱۰ اسکین', icon: Palette },
-            { id: 'weapons', label: 'سلاح ویژه', icon: Swords },
-            { id: 'hooks', label: '۵ قلاب', icon: Anchor },
+            { id: 'armor', label: '۱۰ سپر و زره', icon: Shield },
+            { id: 'weapons', label: '۱۱ سلاح ویژه', icon: Swords },
+            { id: 'hooks', label: '۸ قلاب', icon: Anchor },
             { id: 'upgrades', label: 'ارتقاها', icon: TrendingUp },
             { id: 'custom', label: 'شخصی‌سازی', icon: UserCog },
           ] as const).map((t) => {
@@ -338,12 +348,121 @@ export function ShopModal({
             </div>
           )}
 
-          {/* TAB 2: 5 SPECIAL SUPER-WEAPONS */}
+          {/* TAB 1.5: 10 SHIELDS & ARMORS */}
+          {tab === 'armor' && (
+            <div className="flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2 text-xs text-sky-200/80">
+                <span>
+                  ۱۰ مدل سپر و زره سه‌بعدی که جان، کاهش آسیب، بازگشت ضربه و مقاومت در برابر باران اسیدی/خاکستر می‌دهند.
+                </span>
+                {account.equippedArmor !== 'none' && (
+                  <button
+                    type="button"
+                    onClick={() => onEquipArmor('none')}
+                    className="rounded-lg bg-white/10 hover:bg-white/20 px-3 py-1 text-xs font-bold text-white cursor-pointer shrink-0"
+                  >
+                    برداشتن سپر/زره
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {ARMOR_PRESETS.map((ar) => {
+                  const owned = account.unlockedArmors.includes(ar.id);
+                  const equipped = account.equippedArmor === ar.id;
+                  const canAfford = account.bankSudo >= ar.price;
+                  return (
+                    <div
+                      key={ar.id}
+                      className={`flex flex-col justify-between rounded-2xl border-2 p-3.5 transition ${
+                        equipped
+                          ? 'bg-sky-500/20 border-amber-300 shadow-[0_0_20px_rgba(251,191,36,0.28)]'
+                          : owned
+                            ? 'bg-slate-950/60 border-emerald-400/35'
+                            : 'bg-slate-950/55 border-white/10'
+                      }`}
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-2 mb-1.5">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/20"
+                              style={{
+                                background: `linear-gradient(135deg, ${ar.primaryHex}, ${ar.accentHex})`,
+                                boxShadow: `0 0 10px ${ar.badgeColor}66`,
+                              }}
+                            >
+                              <Shield className="h-4 w-4 text-white drop-shadow" />
+                            </span>
+                            <div className="min-w-0">
+                              <h3 className="text-sm font-black text-white truncate">{ar.titleFa}</h3>
+                              <span className="text-[10px] font-bold text-sky-200/75">
+                                {ar.kind === 'shield' ? 'سپر دفاعی' : 'زره کامل'} · {ar.rarityFa}
+                              </span>
+                            </div>
+                          </div>
+                          <span className="rounded-md bg-emerald-500/15 border border-emerald-400/35 px-2 py-0.5 text-[10px] font-black text-emerald-300 shrink-0 tabular-nums-fa">
+                            +{formatPersianNumber(ar.hpBonus)} جان
+                          </span>
+                        </div>
+
+                        <p className="text-xs text-sky-100/85 leading-relaxed mb-2">{ar.perkFa}</p>
+
+                        <div className="flex flex-wrap gap-1.5 text-[10px] font-bold tabular-nums-fa">
+                          <span className="rounded bg-white/10 px-1.5 py-0.5 text-sky-200">
+                            کاهش آسیب: {formatPersianNumber(Math.round(ar.damageReduction * 100))}٪
+                          </span>
+                          {ar.thornsPct > 0 && (
+                            <span className="rounded bg-rose-500/20 px-1.5 py-0.5 text-rose-200">
+                              بازگشت ضربه: {formatPersianNumber(Math.round(ar.thornsPct * 100))}٪
+                            </span>
+                          )}
+                          {ar.weatherResist > 0 && (
+                            <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-amber-200">
+                              مقاومت هوا: {formatPersianNumber(Math.round(ar.weatherResist * 100))}٪
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="mt-3 pt-2.5 border-t border-white/10 flex items-center justify-end">
+                        {owned ? (
+                          <button
+                            type="button"
+                            onClick={() => onEquipArmor(equipped ? 'none' : ar.id)}
+                            className={`rounded-xl px-4 py-1.5 text-xs font-black transition cursor-pointer flex items-center gap-1 ${
+                              equipped
+                                ? 'bg-amber-400 text-slate-950'
+                                : 'bg-emerald-500/25 hover:bg-emerald-500/40 text-emerald-200 border border-emerald-400/40'
+                            }`}
+                          >
+                            {equipped && <Check className="h-3.5 w-3.5 stroke-[3]" />}
+                            <span>{equipped ? 'فعال (برداشتن)' : 'پوشیدن'}</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={!canAfford}
+                            onClick={() => onBuyArmor(ar.id)}
+                            className="rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-40 px-4 py-1.5 text-xs font-black text-slate-950 transition cursor-pointer tabular-nums-fa"
+                          >
+                            خرید · {formatPersianNumber(ar.price)} سودو
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: 11 SPECIAL SUPER-WEAPONS (GUNS, SWORDS & HEAVY) */}
           {tab === 'weapons' && (
             <div className="flex flex-col gap-3">
               <div className="flex items-center justify-between text-xs text-sky-200/80">
                 <span>
-                  سلاح‌های ویژه قدرت و قابلیت‌های اختصاصی دارند و جایگزین سلاح معمولی کاراکتر می‌شوند.
+                  ۱۱ سلاح ویژه شامل تفنگ‌های جدید، شمشیرهای قدرتمند و سلاح‌های سنگین با قابلیت‌های اختصاصی.
                 </span>
                 {account.equippedWeapon !== 'none' && (
                   <button
@@ -361,6 +480,8 @@ export function ShopModal({
                   const owned = account.unlockedWeapons.includes(wp.id);
                   const equipped = account.equippedWeapon === wp.id;
                   const canAfford = account.bankSudo >= wp.price;
+                  const catLabel =
+                    wp.category === 'gun' ? 'تفنگ' : wp.category === 'sword' ? 'شمشیر' : 'سنگین';
                   return (
                     <div
                       key={wp.id}
@@ -374,7 +495,7 @@ export function ShopModal({
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2 mb-1.5">
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
                             <span
                               className="h-3.5 w-3.5 rounded-full shrink-0"
                               style={{
@@ -382,11 +503,14 @@ export function ShopModal({
                                 boxShadow: `0 0 10px ${wp.badgeColor}`,
                               }}
                             />
-                            <h3 className="text-sm sm:text-base font-black text-white">
+                            <h3 className="text-sm sm:text-base font-black text-white truncate">
                               {wp.titleFa}
                             </h3>
+                            <span className="rounded bg-sky-500/20 px-1.5 py-0.5 text-[9px] font-black text-sky-200 shrink-0">
+                              {catLabel}
+                            </span>
                           </div>
-                          <span className="rounded-md bg-white/10 px-2 py-0.5 text-[10px] font-black text-amber-300 tabular-nums-fa">
+                          <span className="rounded-md bg-white/10 px-2 py-0.5 text-[10px] font-black text-amber-300 shrink-0 tabular-nums-fa">
                             قدرت ×{formatPersianNumber(Math.round(wp.damageMultiplier * 100))}٪
                           </span>
                         </div>
@@ -430,12 +554,12 @@ export function ShopModal({
             </div>
           )}
 
-          {/* TAB 2.5: 5 ELEMENTAL & UPGRADED HOOKS */}
+          {/* TAB 2.5: 8 ELEMENTAL & UPGRADED HOOKS */}
           {tab === 'hooks' && (
             <div className="flex flex-col gap-3">
               <div className="flex items-center justify-between text-xs text-sky-200/80">
                 <span>
-                  هر قلاب شکل سه‌بعدی، انیمیشن پرواز و قدرت اختصاصی خودش را دارد (برقی، آتشین، جادویی، تیغ‌دار، سنگی).
+                  ۸ مدل قلاب با شکل سه‌بعدی و قدرت اختصاصی (برقی، آتشین، جادویی، تیغ‌دار، سنگی، یخی، سمی و گردابی).
                 </span>
                 {account.equippedHook !== 'standard' && (
                   <button
@@ -603,8 +727,12 @@ export function ShopModal({
                 </button>
               </div>
 
-              {/* Interactive 3D Live Turntable Preview of Custom Hero, Wings, Aura & Hook */}
-              <HeroPreviewCanvas customHero={ch} equippedWeapon={account.equippedWeapon} />
+              {/* Interactive 3D Live Turntable Preview of Custom Hero, Wings, Aura, Armor & Hook */}
+              <HeroPreviewCanvas
+                customHero={ch}
+                equippedWeapon={account.equippedWeapon}
+                equippedArmor={account.equippedArmor}
+              />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {/* Name & Colors */}

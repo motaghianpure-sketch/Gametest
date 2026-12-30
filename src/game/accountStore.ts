@@ -16,6 +16,7 @@ import {
   signOutAccount,
 } from '../firebase.ts';
 import {
+  ARMOR_PRESETS,
   DEFAULT_CUSTOM_HERO,
   DEFAULT_GAME_SETTINGS,
   DEFAULT_UPGRADES,
@@ -23,6 +24,7 @@ import {
   MYSTIC_POWERS,
   SHOP_SKINS,
   SPECIAL_WEAPONS,
+  type ArmorId,
   type CustomHeroConfig,
   type GameSettings,
   type HeroUpgradeLevels,
@@ -47,6 +49,8 @@ export interface PlayerAccountData {
   equippedWeapon: SpecialWeaponId | 'none';
   unlockedHooks: Array<Exclude<HookUpgradeId, 'standard'>>;
   equippedHook: HookUpgradeId;
+  unlockedArmors: ArmorId[];
+  equippedArmor: ArmorId | 'none';
   upgrades: HeroUpgradeLevels;
   customHero: CustomHeroConfig;
   settings: GameSettings;
@@ -56,7 +60,7 @@ export interface PlayerAccountData {
 
 const LOCAL_STORAGE_KEY = 'chogan_yakhi_account_v3';
 
-export function createDefaultAccount(username = 'پهلوان یخی'): PlayerAccountData {
+export function createDefaultAccount(username = 'پهلوان جهنمی'): PlayerAccountData {
   return {
     username: sanitizeUsername(username),
     bankSudo: 60, // Balanced starter Sudo bonus (1/10th scale)
@@ -66,6 +70,8 @@ export function createDefaultAccount(username = 'پهلوان یخی'): PlayerAc
     equippedWeapon: 'none',
     unlockedHooks: [],
     equippedHook: 'standard',
+    unlockedArmors: [],
+    equippedArmor: 'none',
     upgrades: { ...DEFAULT_UPGRADES },
     customHero: { ...DEFAULT_CUSTOM_HERO },
     settings: { ...DEFAULT_GAME_SETTINGS },
@@ -96,6 +102,7 @@ export function sanitizeAccountData(raw: Partial<PlayerAccountData> | null | und
   const validSkinIds = new Set<string>(SHOP_SKINS.map((s) => s.id));
   const validWeaponIds = new Set<string>(SPECIAL_WEAPONS.map((w) => w.id));
   const validHookIds = new Set<string>(HOOK_UPGRADES.map((h) => h.id));
+  const validArmorIds = new Set<string>(ARMOR_PRESETS.map((a) => a.id));
   const validMysticIds = new Set<string>(MYSTIC_POWERS.map((m) => m.id));
 
   const unlockedSkins = Array.isArray(raw.unlockedSkins)
@@ -111,7 +118,7 @@ export function sanitizeAccountData(raw: Partial<PlayerAccountData> | null | und
   const unlockedWeapons = Array.isArray(raw.unlockedWeapons)
     ? Array.from(
         new Set(raw.unlockedWeapons.filter((id): id is SpecialWeaponId => validWeaponIds.has(id)))
-      ).slice(0, 12)
+      ).slice(0, 16)
     : [];
   const equippedWeapon: SpecialWeaponId | 'none' =
     typeof raw.equippedWeapon === 'string' &&
@@ -127,7 +134,7 @@ export function sanitizeAccountData(raw: Partial<PlayerAccountData> | null | und
             (id): id is Exclude<HookUpgradeId, 'standard'> => validHookIds.has(id)
           )
         )
-      ).slice(0, 8)
+      ).slice(0, 12)
     : [];
   const equippedHook: HookUpgradeId =
     typeof raw.equippedHook === 'string' &&
@@ -135,6 +142,16 @@ export function sanitizeAccountData(raw: Partial<PlayerAccountData> | null | und
     unlockedHooks.includes(raw.equippedHook as Exclude<HookUpgradeId, 'standard'>)
       ? (raw.equippedHook as HookUpgradeId)
       : 'standard';
+
+  const unlockedArmors = Array.isArray(raw.unlockedArmors)
+    ? Array.from(new Set(raw.unlockedArmors.filter((id): id is ArmorId => validArmorIds.has(id)))).slice(0, 14)
+    : [];
+  const equippedArmor: ArmorId | 'none' =
+    typeof raw.equippedArmor === 'string' &&
+    raw.equippedArmor !== 'none' &&
+    unlockedArmors.includes(raw.equippedArmor as ArmorId)
+      ? (raw.equippedArmor as ArmorId)
+      : 'none';
 
   const up = raw.upgrades ?? base.upgrades;
   const upgrades: HeroUpgradeLevels = {
@@ -202,6 +219,8 @@ export function sanitizeAccountData(raw: Partial<PlayerAccountData> | null | und
     equippedWeapon,
     unlockedHooks,
     equippedHook,
+    unlockedArmors,
+    equippedArmor,
     upgrades,
     customHero,
     settings,
@@ -236,10 +255,13 @@ function mergeAccounts(localAcc: PlayerAccountData, cloudAcc: PlayerAccountData)
   ).slice(0, 16);
   const unlockedWeapons = Array.from(
     new Set([...cloudAcc.unlockedWeapons, ...localAcc.unlockedWeapons])
-  ).slice(0, 12);
+  ).slice(0, 16);
   const unlockedHooks = Array.from(
     new Set([...cloudAcc.unlockedHooks, ...localAcc.unlockedHooks])
-  ).slice(0, 8);
+  ).slice(0, 12);
+  const unlockedArmors = Array.from(
+    new Set([...cloudAcc.unlockedArmors, ...localAcc.unlockedArmors])
+  ).slice(0, 14);
 
   return sanitizeAccountData({
     username: cloudAcc.username || localAcc.username,
@@ -253,6 +275,9 @@ function mergeAccounts(localAcc: PlayerAccountData, cloudAcc: PlayerAccountData)
     unlockedHooks,
     equippedHook:
       cloudAcc.equippedHook !== 'standard' ? cloudAcc.equippedHook : localAcc.equippedHook,
+    unlockedArmors,
+    equippedArmor:
+      cloudAcc.equippedArmor !== 'none' ? cloudAcc.equippedArmor : localAcc.equippedArmor,
     upgrades: {
       hp: Math.max(cloudAcc.upgrades.hp, localAcc.upgrades.hp),
       stamina: Math.max(cloudAcc.upgrades.stamina, localAcc.upgrades.stamina),
@@ -345,6 +370,8 @@ export async function writeCloudAccountNow(
         equippedWeapon: clean.equippedWeapon,
         unlockedHooks: clean.unlockedHooks,
         equippedHook: clean.equippedHook,
+        unlockedArmors: clean.unlockedArmors,
+        equippedArmor: clean.equippedArmor,
         upgrades: clean.upgrades,
         customHero: clean.customHero,
         settings: clean.settings,

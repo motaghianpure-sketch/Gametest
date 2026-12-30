@@ -5,11 +5,13 @@ import {
   COMIC_HIT_WORDS,
   COMIC_SMASH_WORDS,
   HERO_PRESETS,
+  KILLS_PER_PLAYER_TO_WIN,
   MATCH_DURATION_SEC,
   MAX_PLAYERS_PER_TEAM,
   SUDO_PER_LEVEL,
   TEAM_META,
   WIN_SUDO_GOAL,
+  getArmorPreset,
   getAttackForLevel,
   getHeroPreset,
   getHookUpgradePreset,
@@ -42,6 +44,8 @@ import type {
   TeamId,
   TrapState,
   TurretState,
+  WeatherKind,
+  WeatherState,
 } from './types.ts';
 
 const ALL_HERO_STYLES: HeroStyle[] = [
@@ -52,6 +56,11 @@ const ALL_HERO_STYLES: HeroStyle[] = [
   'commander',
   'butcher',
   'zoleikha',
+  'rostam',
+  'shahin',
+  'gholam',
+  'parisa',
+  'pir_jadoo',
 ];
 
 const BASE_HP = BASE_PLAYER_HP;
@@ -83,6 +92,16 @@ export class GameSimulation {
   public realm: RealmId = 'glacier';
   public timeRemaining = MATCH_DURATION_SEC;
   public teamSudo: Record<TeamId, number> = { blue: 0, red: 0 };
+  public teamKills: Record<TeamId, number> = { blue: 0, red: 0 };
+  public killGoal = 20;
+  public weather: WeatherState = {
+    kind: 'clear',
+    timeLeft: 18,
+    duration: 18,
+    intensity: 0,
+    windDirX: 1,
+    windDirZ: 0.3,
+  };
   public centerControlTeam: TeamId | null = null;
   public winner: TeamId | 'draw' | null = null;
   public fighters: FighterState[] = [];
@@ -108,6 +127,7 @@ export class GameSimulation {
   private upgradeHpBonus = new Map<string, number>();
   private botActionPause = new Map<string, number>();
   private hazardTickAccum = new Map<string, number>();
+  private weatherTickAccum = new Map<string, number>();
   private skeletonWander = new Map<string, { angle: number; timer: number }>();
   private dashPrime = new Map<string, { timer: number; targetId: string | null }>();
   private difficulty: Difficulty = 'normal';
@@ -164,6 +184,7 @@ export class GameSimulation {
     this.realm = realm;
     this.timeRemaining = MATCH_DURATION_SEC;
     this.teamSudo = { blue: 0, red: 0 };
+    this.teamKills = { blue: 0, red: 0 };
     this.centerControlTeam = null;
     this.winner = null;
     this.fighters = [];
@@ -183,15 +204,27 @@ export class GameSimulation {
     this.upgradeHpBonus.clear();
     this.botActionPause.clear();
     this.hazardTickAccum.clear();
+    this.weatherTickAccum.clear();
     this.skeletonWander.clear();
     this.dashPrime.clear();
     this.centerTickAccum = 0;
     this.rngSeed = (Date.now() & 0xfffffff) || 4242;
 
+    const initClearDur = 14 + Math.floor(this.rand() * 8);
+    this.weather = {
+      kind: 'clear',
+      timeLeft: initClearDur,
+      duration: initClearDur,
+      intensity: 0,
+      windDirX: 0.85,
+      windDirZ: 0.52,
+    };
+
     const safeTeamSize = Math.max(
       1,
       Math.min(MAX_PLAYERS_PER_TEAM, Math.floor(teamSize || 2))
     );
+    this.killGoal = safeTeamSize * KILLS_PER_PLAYER_TO_WIN;
     const bluePlayers = humanPlayers.filter((p) => p.team === 'blue').slice(0, safeTeamSize);
     const redPlayers = humanPlayers.filter((p) => p.team === 'red').slice(0, safeTeamSize);
 
@@ -347,6 +380,7 @@ export class GameSimulation {
     }
     f.skinId = loadout.skinId ?? 'none';
     f.specialWeaponId = loadout.specialWeaponId ?? 'none';
+    f.armorId = loadout.armorId ?? 'none';
     f.customHero = loadout.customHero ? { ...loadout.customHero } : undefined;
     f.mysticPower = getHeroPreset(newStyle, f.customHero).mysticPower;
     const customHook =
@@ -354,15 +388,15 @@ export class GameSimulation {
         ? f.customHero.hookUpgrade
         : undefined;
     f.hookUpgrade = customHook ?? loadout.hookUpgradeId ?? 'standard';
+    const armorBonusHp = getArmorPreset(f.armorId)?.hpBonus ?? 0;
     if (loadout.upgrades) {
-      // Starting Level-1 HP (BASE_HP=700) & Attack (BASE_ATTACK=70) are STRICTLY EQUAL for player & enemies;
-      // permanent HP & Attack shop upgrades kick in progressively from Level 2+!
       const hpBonus = loadout.upgrades.hp * 75;
       const atkBonus = loadout.upgrades.attack * 14;
       this.upgradeHpBonus.set(f.id, hpBonus);
       this.upgradeAttackBonus.set(f.id, atkBonus);
       const levelFraction = f.level > 1 ? Math.min(1, (f.level - 1) / 2) : 0;
-      const newMaxHp = getTotalLevelHp(f.level) + Math.round(hpBonus * levelFraction);
+      const newMaxHp =
+        getTotalLevelHp(f.level) + Math.round(hpBonus * levelFraction) + armorBonusHp;
       const newMaxStamina = BASE_STAMINA + (f.level - 1) * 12 + loadout.upgrades.stamina * 14;
       const newAttack = getAttackForLevel(f.level) + Math.round(atkBonus * levelFraction);
       const hpRatio = f.maxHp > 0 ? f.hp / f.maxHp : 1;
@@ -373,8 +407,43 @@ export class GameSimulation {
       f.attackPower = newAttack;
       f.speedBonusMult = 1 + loadout.upgrades.speed * 0.03;
       f.cooldownBonusMult = Math.max(0.55, 1 - loadout.upgrades.cooldown * 0.04);
+    } else if (armorBonusHp > 0) {
+      const baseMax = getTotalLevelHp(f.level) + armorBonusHp;
+      f.maxHp = baseMax;
+      if (resetVitals) f.hp = baseMax;
     }
     return true;
+  }
+
+  private getEnemyDurabilityMult(isBot: boolean, team: TeamId): number {
+    // Make killing enemy bots 20% tougher for engaging battles!
+    return isBot && team === 'red' ? 1.2 : 1.0;
+  }
+
+  private applyArmorDefense(
+    target: FighterState,
+    rawDmg: number,
+    attacker?: FighterState
+  ): number {
+    let dmg = rawDmg;
+    if (target.berserkTimer > 0) {
+      dmg = Math.max(1, Math.round(dmg * 0.6));
+    }
+    const armor = getArmorPreset(target.armorId);
+    if (armor) {
+      dmg = Math.max(1, Math.round(dmg * (1 - armor.damageReduction)));
+      if (
+        armor.thornsPct > 0 &&
+        attacker &&
+        attacker.alive &&
+        attacker.id !== target.id &&
+        attacker.invulnTimer <= 0
+      ) {
+        const reflect = Math.max(1, Math.round(dmg * armor.thornsPct));
+        attacker.hp = Math.max(1, attacker.hp - reflect);
+      }
+    }
+    return dmg;
   }
 
   private createFighter(
@@ -387,6 +456,7 @@ export class GameSimulation {
     z: number,
     facing: number
   ): FighterState {
+    const startHp = Math.round(BASE_HP * this.getEnemyDurabilityMult(isBot, team));
     return {
       id,
       name,
@@ -398,8 +468,8 @@ export class GameSimulation {
       vx: 0,
       vz: 0,
       facing,
-      hp: BASE_HP,
-      maxHp: BASE_HP,
+      hp: startHp,
+      maxHp: startHp,
       stamina: BASE_STAMINA,
       maxStamina: BASE_STAMINA,
       attackPower: BASE_ATTACK,
@@ -435,6 +505,7 @@ export class GameSimulation {
       skinId: 'none',
       specialWeaponId: 'none',
       hookUpgrade: 'standard',
+      armorId: 'none',
       mysticPower: getHeroPreset(style).mysticPower,
       mountedTurretId: null,
       slowTimer: 0,
@@ -537,6 +608,7 @@ export class GameSimulation {
 
     spots.forEach((spot, idx) => {
       const cfg = this.getNpcConfig(spot.kind);
+      const toughHp = Math.round(cfg.maxHp * 1.2); // 20% tougher enemies
       this.npcs.push({
         id: `npc_${idx}`,
         kind: spot.kind,
@@ -548,8 +620,8 @@ export class GameSimulation {
         vx: 0,
         vz: 0,
         facing: this.rand() * Math.PI * 2,
-        hp: cfg.maxHp,
-        maxHp: cfg.maxHp,
+        hp: toughHp,
+        maxHp: toughHp,
         attackPower: cfg.attackPower,
         sudoReward: cfg.sudoReward,
         radius: cfg.radius,
@@ -1067,18 +1139,146 @@ export class GameSimulation {
     // Center Frozen Crown Ring strategic control
     this.updateCenterControl(clampedDt);
 
-    // Check win conditions
-    if (this.teamSudo.blue >= WIN_SUDO_GOAL) {
+    // Dynamic Temporary Weather System (Acid Rain, Ash Rain, Healing Rain, Wind, Sandstorm)
+    this.updateWeather(clampedDt);
+
+    // Check win conditions: Early Victory at 10 kills per team player, or Sudo goal, or 6:00 timer!
+    if (this.teamKills.blue >= this.killGoal || this.teamSudo.blue >= WIN_SUDO_GOAL) {
       this.winner = 'blue';
-    } else if (this.teamSudo.red >= WIN_SUDO_GOAL) {
+    } else if (this.teamKills.red >= this.killGoal || this.teamSudo.red >= WIN_SUDO_GOAL) {
       this.winner = 'red';
     } else if (this.timeRemaining <= 0) {
-      if (this.teamSudo.blue > this.teamSudo.red) this.winner = 'blue';
+      if (this.teamKills.blue > this.teamKills.red) this.winner = 'blue';
+      else if (this.teamKills.red > this.teamKills.blue) this.winner = 'red';
+      else if (this.teamSudo.blue > this.teamSudo.red) this.winner = 'blue';
       else if (this.teamSudo.red > this.teamSudo.blue) this.winner = 'red';
       else this.winner = 'draw';
     }
 
     return this.getSnapshot(true);
+  }
+
+  private pickRealmWeather(): WeatherKind {
+    if (this.realm === 'graveyard') return 'acid_rain';
+    if (this.realm === 'volcano') return 'ash_rain';
+    if (this.realm === 'desert') return 'sandstorm';
+    if (this.realm === 'crystal_forest') return this.rand() < 0.78 ? 'rain' : 'wind';
+    // Glacier, Citadel, Candy Land alternate wind gusts & occasional healing rain
+    return this.rand() < 0.62 ? 'wind' : 'rain';
+  }
+
+  private updateWeather(dt: number): void {
+    this.weather.timeLeft -= dt;
+    if (this.weather.timeLeft <= 0) {
+      if (this.weather.kind === 'clear') {
+        const nextKind = this.pickRealmWeather();
+        const dur = 16 + Math.floor(this.rand() * 9);
+        const wAng = this.rand() * Math.PI * 2;
+        this.weather = {
+          kind: nextKind,
+          timeLeft: dur,
+          duration: dur,
+          intensity: 0.15,
+          windDirX: Math.cos(wAng),
+          windDirZ: Math.sin(wAng),
+        };
+        const labelMap: Record<WeatherKind, string> = {
+          clear: 'آسمان صاف شد',
+          rain: 'باران بهاری! (+شفا) 🌧️',
+          acid_rain: 'باران اسیدی! (نیمه خودی امن) ☢️',
+          ash_rain: 'باران خاکستر! (نیمه خودی امن) 🌋',
+          wind: 'تندباد شدید! 💨',
+          sandstorm: 'طوفان گرد و غبار! 🏜️',
+        };
+        this.emitEvent({
+          type: 'weather_change',
+          x: 0,
+          z: 0,
+          weatherKind: nextKind,
+          comicWord: labelMap[nextKind],
+        });
+      } else {
+        const clearDur = 18 + Math.floor(this.rand() * 12);
+        this.weather = {
+          kind: 'clear',
+          timeLeft: clearDur,
+          duration: clearDur,
+          intensity: 0,
+          windDirX: this.weather.windDirX,
+          windDirZ: this.weather.windDirZ,
+        };
+      }
+    }
+
+    if (this.weather.kind === 'clear') {
+      this.weather.intensity = Math.max(0, this.weather.intensity - dt * 0.9);
+      return;
+    }
+
+    // Smooth intensity ramp-in / ramp-out
+    const elapsed = this.weather.duration - this.weather.timeLeft;
+    const fadeIn = Math.min(1, elapsed / 2.2);
+    const fadeOut = Math.min(1, this.weather.timeLeft / 2.2);
+    this.weather.intensity = Math.max(0.1, Math.min(fadeIn, fadeOut));
+
+    const kind = this.weather.kind;
+
+    for (const f of this.fighters) {
+      if (!f.alive) continue;
+
+      // Wind & Sandstorm apply genuine physical wind drift!
+      if (kind === 'wind' || kind === 'sandstorm') {
+        const pushForce = kind === 'wind' ? 4.4 : 3.2;
+        if (!f.mountedTurretId) {
+          f.vx += this.weather.windDirX * pushForce * this.weather.intensity * dt;
+          f.vz += this.weather.windDirZ * pushForce * this.weather.intensity * dt;
+        }
+        continue;
+      }
+
+      // Tick-based Healing Rain / Acid Rain / Ash Rain every 0.85s
+      const acc = (this.weatherTickAccum.get(f.id) ?? 0) + dt;
+      if (acc < 0.85) {
+        this.weatherTickAccum.set(f.id, acc);
+        continue;
+      }
+      this.weatherTickAccum.set(f.id, 0);
+
+      if (kind === 'rain') {
+        if (f.hp < f.maxHp) {
+          const heal = 15;
+          f.hp = Math.min(f.maxHp, f.hp + heal);
+          this.emitEvent({
+            type: 'weather_heal',
+            x: f.x,
+            z: f.z,
+            actorId: f.id,
+            amount: heal,
+            weatherKind: 'rain',
+            team: f.team,
+          });
+        }
+      } else if (kind === 'acid_rain' || kind === 'ash_rain') {
+        // Safe inside your own team's half of the map! (Blue home half: x <= 0, Red home half: x >= 0)
+        const inOwnHalf = f.team === 'blue' ? f.x <= 0 : f.x >= 0;
+        if (inOwnHalf || f.invulnTimer > 0) continue;
+
+        const armor = getArmorPreset(f.armorId);
+        const resist = armor?.weatherResist ?? 0;
+        const dmg = Math.max(2, Math.round(11 * (1 - resist)));
+        f.hp = Math.max(1, f.hp - dmg); // Gentle hazard damage that pressures players without unfair cheap deaths
+        f.hitFlashTimer = Math.max(f.hitFlashTimer, 0.14);
+        this.emitEvent({
+          type: 'weather_damage',
+          x: f.x,
+          z: f.z,
+          targetId: f.id,
+          damage: dmg,
+          weatherKind: kind,
+          team: f.team,
+        });
+      }
+    }
   }
 
   private findSafeRespawnPoint(team: TeamId): { x: number; z: number } {
@@ -1359,11 +1559,12 @@ export class GameSimulation {
           moveLen > 0.25;
         if (wantsFire && turret.fireCooldown <= 0) {
           turret.fireCooldown = 0.11;
-          const spread = (this.rand() - 0.5) * 0.09;
+          const spread = (this.rand() - 0.5) * 0.075;
           const ang = turret.facing + spread;
           const bx = Math.sin(ang);
           const bz = Math.cos(ang);
-          const spd = 46;
+          // Turret bullets travel 70% of the circular arena (~101m out of 144m diameter)!
+          const spd = 60;
           this.projectiles.push({
             id: `proj_${this.nextProjId++}`,
             ownerId: f.id,
@@ -1373,8 +1574,8 @@ export class GameSimulation {
             z: turret.z + bz * 1.75,
             vx: bx * spd,
             vz: bz * spd,
-            damage: Math.round(f.attackPower * 0.9),
-            life: 0.72,
+            damage: Math.round(f.attackPower * 0.92),
+            life: 1.68,
             facing: ang,
           });
           this.emitEvent({
@@ -1592,7 +1793,8 @@ export class GameSimulation {
         const atkSpeedMult =
           f.hasteTimer > 0 ? 0.62 : f.crippledTimer > 0 ? 1.55 : 1.0;
         f.swingCooldown = (sw ? baseCd * sw.cooldownMultiplier : baseCd) * cdMul * atkSpeedMult;
-        f.swingTimer = sw?.id === 'frost_minigun' || sw?.id === 'dragon_flamethrower' ? 0.22 : 0.32;
+        f.swingTimer =
+          sw?.category === 'gun' || weapon === 'rifle' || weapon === 'pistol' ? 0.22 : 0.32;
         f.swingCombo = (f.swingCombo + 1) % 3;
 
         const fx = Math.sin(f.facing);
@@ -1647,6 +1849,125 @@ export class GameSimulation {
             actorId: f.id,
             team: f.team,
           });
+        } else if (sw?.id === 'hell_shotgun') {
+          // 5-pellet fiery buckshot blast!
+          const pelletOffsets = [-0.26, -0.13, 0, 0.13, 0.26];
+          const spd = 34;
+          const perPelletDmg = Math.round(f.attackPower * sw.damageMultiplier * 0.42);
+          for (const off of pelletOffsets) {
+            const ang = f.facing + off;
+            const bx = Math.sin(ang);
+            const bz = Math.cos(ang);
+            this.projectiles.push({
+              id: `proj_${this.nextProjId++}`,
+              ownerId: f.id,
+              kind: 'shotgun_pellet',
+              team: f.team,
+              x: f.x + bx * 1.2,
+              z: f.z + bz * 1.2,
+              vx: bx * spd,
+              vz: bz * spd,
+              damage: perPelletDmg,
+              life: 0.32,
+              facing: ang,
+            });
+          }
+          this.emitEvent({
+            type: 'pistol_shot',
+            x: f.x + fx * 1.2,
+            z: f.z + fz * 1.2,
+            actorId: f.id,
+            team: f.team,
+          });
+        } else if (sw?.id === 'laser_sniper') {
+          const spd = 56;
+          this.projectiles.push({
+            id: `proj_${this.nextProjId++}`,
+            ownerId: f.id,
+            kind: 'sniper_beam',
+            team: f.team,
+            x: f.x + fx * 1.4,
+            z: f.z + fz * 1.4,
+            vx: fx * spd,
+            vz: fz * spd,
+            damage: Math.round(f.attackPower * sw.damageMultiplier),
+            life: 0.62,
+            facing: f.facing,
+          });
+          this.emitEvent({
+            type: 'pistol_shot',
+            x: f.x + fx * 1.3,
+            z: f.z + fz * 1.3,
+            actorId: f.id,
+            team: f.team,
+          });
+        } else if (sw?.id === 'plasma_rpg') {
+          const spd = 28;
+          this.projectiles.push({
+            id: `proj_${this.nextProjId++}`,
+            ownerId: f.id,
+            kind: 'rpg_rocket',
+            team: f.team,
+            x: f.x + fx * 1.4,
+            z: f.z + fz * 1.4,
+            vx: fx * spd,
+            vz: fz * spd,
+            damage: Math.round(f.attackPower * sw.damageMultiplier),
+            life: 0.85,
+            splashRadius: 5.5,
+            facing: f.facing,
+          });
+          this.emitEvent({
+            type: 'fireball_cast',
+            x: f.x + fx * 1.4,
+            z: f.z + fz * 1.4,
+            actorId: f.id,
+            team: f.team,
+          });
+        } else if (!sw && weapon === 'rifle') {
+          const spd = 48;
+          this.projectiles.push({
+            id: `proj_${this.nextProjId++}`,
+            ownerId: f.id,
+            kind: 'sniper_beam',
+            team: f.team,
+            x: f.x + fx * 1.3,
+            z: f.z + fz * 1.3,
+            vx: fx * spd,
+            vz: fz * spd,
+            damage: Math.round(f.attackPower * 1.12),
+            life: 0.48,
+            facing: f.facing,
+          });
+          this.emitEvent({
+            type: 'pistol_shot',
+            x: f.x + fx * 1.2,
+            z: f.z + fz * 1.2,
+            actorId: f.id,
+            team: f.team,
+          });
+        } else if (!sw && weapon === 'staff') {
+          const spd = 34;
+          this.projectiles.push({
+            id: `proj_${this.nextProjId++}`,
+            ownerId: f.id,
+            kind: 'arcane_bolt',
+            team: f.team,
+            x: f.x + fx * 1.3,
+            z: f.z + fz * 1.3,
+            vx: fx * spd,
+            vz: fz * spd,
+            damage: Math.round(f.attackPower * 1.05),
+            life: 0.44,
+            facing: f.facing,
+          });
+          this.emitEvent({
+            type: 'fireball_cast',
+            x: f.x + fx * 1.3,
+            z: f.z + fz * 1.3,
+            actorId: f.id,
+            team: f.team,
+          });
         } else if (!sw && weapon === 'pistol') {
           const bulletSpd = 30;
           this.projectiles.push({
@@ -1674,13 +1995,12 @@ export class GameSimulation {
           f.vz += fz * 4.4;
           this.performAttack(f, false);
 
-          if (sw?.id === 'plasma_katana') {
-            // Also launch a slicing neon plasma energy wave!
+          if (sw?.id === 'plasma_katana' || sw?.id === 'frostbite_claymore') {
             const waveSpd = 32;
             this.projectiles.push({
               id: `proj_${this.nextProjId++}`,
               ownerId: f.id,
-              kind: 'plasma_wave',
+              kind: sw.id === 'frostbite_claymore' ? 'frost_bullet' : 'plasma_wave',
               team: f.team,
               x: f.x + fx * 1.4,
               z: f.z + fz * 1.4,
@@ -1871,6 +2191,116 @@ export class GameSimulation {
         splashRadius: 3.8,
         facing: f.facing,
       });
+    } else if (effectiveStyle === 'rostam') {
+      // Rostam's Volcanic Triple Flame Wave!
+      f.swingTimer = 0.4;
+      f.swingCombo = 2;
+      const spd = 29;
+      for (const off of [-0.24, 0, 0.24]) {
+        const ang = f.facing + off;
+        const bx = Math.sin(ang);
+        const bz = Math.cos(ang);
+        this.projectiles.push({
+          id: `proj_${this.nextProjId++}`,
+          ownerId: f.id,
+          kind: 'flame_bolt',
+          team: f.team,
+          x: f.x + bx * 1.4,
+          z: f.z + bz * 1.4,
+          vx: bx * spd,
+          vz: bz * spd,
+          damage: Math.round(f.attackPower * 1.5),
+          life: 0.58,
+          splashRadius: 3.4,
+          facing: ang,
+        });
+      }
+    } else if (effectiveStyle === 'shahin') {
+      // Shahin's Piercing Triple Sniper Barrage!
+      f.swingTimer = 0.36;
+      const spd = 54;
+      for (const off of [-0.12, 0, 0.12]) {
+        const ang = f.facing + off;
+        const bx = Math.sin(ang);
+        const bz = Math.cos(ang);
+        this.projectiles.push({
+          id: `proj_${this.nextProjId++}`,
+          ownerId: f.id,
+          kind: 'sniper_beam',
+          team: f.team,
+          x: f.x + bx * 1.4,
+          z: f.z + bz * 1.4,
+          vx: bx * spd,
+          vz: bz * spd,
+          damage: Math.round(f.attackPower * 1.45),
+          life: 0.65,
+          facing: ang,
+        });
+      }
+    } else if (effectiveStyle === 'gholam') {
+      // Gholam's Giant Explosive Hellfire Magma Ball!
+      f.swingTimer = 0.42;
+      f.swingCombo = 2;
+      const spd = 25;
+      this.projectiles.push({
+        id: `proj_${this.nextProjId++}`,
+        ownerId: f.id,
+        kind: 'magma_ball',
+        team: f.team,
+        x: f.x + fx * 1.5,
+        z: f.z + fz * 1.5,
+        vx: fx * spd,
+        vz: fz * spd,
+        damage: Math.round(f.attackPower * 2.1),
+        life: 0.82,
+        splashRadius: 5.5,
+        facing: f.facing,
+      });
+    } else if (effectiveStyle === 'parisa') {
+      // Parisa's Phantom Triple Shadow Slash + Speed Dash!
+      f.swingTimer = 0.34;
+      f.hasteTimer = Math.max(f.hasteTimer, 2.5);
+      const spd = 35;
+      for (const off of [-0.26, 0, 0.26]) {
+        const ang = f.facing + off;
+        const bx = Math.sin(ang);
+        const bz = Math.cos(ang);
+        this.projectiles.push({
+          id: `proj_${this.nextProjId++}`,
+          ownerId: f.id,
+          kind: 'plasma_wave',
+          team: f.team,
+          x: f.x + bx * 1.3,
+          z: f.z + bz * 1.3,
+          vx: bx * spd,
+          vz: bz * spd,
+          damage: Math.round(f.attackPower * 1.4),
+          life: 0.45,
+          facing: ang,
+        });
+      }
+    } else if (effectiveStyle === 'pir_jadoo') {
+      // Pir Jadoogar's 6-Way Arcane Storm Bolts!
+      f.smashTimer = 0.52;
+      const spd = 32;
+      for (let i = 0; i < 6; i++) {
+        const ang = f.facing + (i / 6) * Math.PI * 2;
+        const bx = Math.sin(ang);
+        const bz = Math.cos(ang);
+        this.projectiles.push({
+          id: `proj_${this.nextProjId++}`,
+          ownerId: f.id,
+          kind: 'arcane_bolt',
+          team: f.team,
+          x: f.x + bx * 1.3,
+          z: f.z + bz * 1.3,
+          vx: bx * spd,
+          vz: bz * spd,
+          damage: Math.round(f.attackPower * 1.55),
+          life: 0.58,
+          facing: ang,
+        });
+      }
     } else {
       f.smashTimer = 0.62;
       this.performAttack(f, true);
@@ -1938,11 +2368,12 @@ export class GameSimulation {
       const dot = nx * fx + nz * fz;
       if (dot < hitConeDot && d > 1.35) continue;
 
-      // Strictly equal base & level-up damage between enemies and players!
-      let dealtDamage = effectiveDamage;
-      if (target.berserkTimer > 0) {
-        dealtDamage = Math.max(1, Math.round(dealtDamage * 0.6));
+      // Apply Berserk & Equipped Shield/Armor defense + thorns reflect!
+      let rawHit = effectiveDamage;
+      if (sw?.id === 'shadow_scimitar' && ((attacker.hitCounter ?? 0) + 1) % 4 === 0) {
+        rawHit = Math.round(rawHit * 1.85);
       }
+      const dealtDamage = this.applyArmorDefense(target, rawHit, attacker);
       target.hp -= dealtDamage;
       target.hitFlashTimer = 0.18;
       if (target.berserkTimer <= 0) {
@@ -1951,6 +2382,16 @@ export class GameSimulation {
         if (isSmash) {
           target.stunTimer = Math.max(target.stunTimer, 0.55);
         }
+      }
+      // Special Sword on-hit perks
+      if (sw?.id === 'inferno_blade') {
+        target.burnTimer = Math.max(target.burnTimer, 3.2);
+        this.burnState.set(target.id, { ownerId: attacker.id, accum: 0 });
+      } else if (sw?.id === 'frostbite_claymore') {
+        target.slowTimer = Math.max(target.slowTimer ?? 0, 2.8);
+      } else if (sw?.id === 'shadow_scimitar') {
+        target.bleedTimer = Math.max(target.bleedTimer, 3.6);
+        this.bleedState.set(target.id, { ownerId: attacker.id, accum: 0 });
       }
       landedAny = true;
       if (sw?.id === 'vampire_scythe') {
@@ -2367,8 +2808,12 @@ export class GameSimulation {
       const prevMaxHp = fighter.maxHp;
       const hpUpgrade = this.upgradeHpBonus.get(fighter.id) ?? 0;
       const atkUpgrade = this.upgradeAttackBonus.get(fighter.id) ?? 0;
+      const armorBonusHp = getArmorPreset(fighter.armorId)?.hpBonus ?? 0;
+      const durMult = this.getEnemyDurabilityMult(fighter.isBot, fighter.team);
       const levelFraction = fighter.level > 1 ? Math.min(1, (fighter.level - 1) / 2) : 0;
-      fighter.maxHp = getTotalLevelHp(fighter.level) + Math.round(hpUpgrade * levelFraction);
+      fighter.maxHp =
+        Math.round((getTotalLevelHp(fighter.level) + Math.round(hpUpgrade * levelFraction)) * durMult) +
+        armorBonusHp;
       const hpDelta = Math.max(getLevelHpGain(fighter.level), fighter.maxHp - prevMaxHp);
       fighter.maxStamina += 12;
       fighter.attackPower = getAttackForLevel(fighter.level) + Math.round(atkUpgrade * levelFraction);
@@ -2440,6 +2885,7 @@ export class GameSimulation {
     victim.respawnTimer = 4.5;
     victim.stunTimer = 0;
     killer.kills++;
+    this.teamKills[killer.team]++;
 
     // Steal 35% of victim's carried Sudo (minimum 30 bounty)
     const stolen = Math.min(victim.sudo, Math.floor(victim.sudo * 0.35));
@@ -2701,8 +3147,7 @@ export class GameSimulation {
             h.hookedTargetId = target.id;
             h.hookedIsNpc = false;
             h.life = 0.88;
-            let dmg = Math.round(owner.attackPower * dmgMult);
-            if (target.berserkTimer > 0) dmg = Math.max(1, Math.round(dmg * 0.6));
+            const dmg = this.applyArmorDefense(target, Math.round(owner.attackPower * dmgMult), owner);
             target.hp -= dmg;
             target.hitFlashTimer = 0.28;
             if (target.berserkTimer <= 0) {
@@ -2716,12 +3161,11 @@ export class GameSimulation {
               comic = 'قلاب آتشین!';
               target.burnTimer = Math.max(target.burnTimer, 3.5);
               this.burnState.set(target.id, { ownerId: owner.id, accum: 0 });
-              // Fire explosion splash to nearby enemies
               const fireSplash = Math.round(owner.attackPower * 0.65);
               for (const other of this.fighters) {
                 if (other.id === target.id || !other.alive || other.team === h.team || other.invulnTimer > 0) continue;
                 if (distSq(target.x, target.z, other.x, other.z) <= 4.2 * 4.2) {
-                  other.hp -= fireSplash;
+                  other.hp -= this.applyArmorDefense(other, fireSplash, owner);
                   other.burnTimer = Math.max(other.burnTimer, 2.5);
                   this.burnState.set(other.id, { ownerId: owner.id, accum: 0 });
                   if (other.hp <= 0) this.handleFighterDefeated(owner, other);
@@ -2739,6 +3183,28 @@ export class GameSimulation {
               this.bleedState.set(target.id, { ownerId: owner.id, accum: 0 });
             } else if (h.hookKind === 'stone') {
               comic = 'سنگِ سنگین!';
+            } else if (h.hookKind === 'frost_hook') {
+              comic = 'یخ زدی! ❄️';
+              target.slowTimer = Math.max(target.slowTimer ?? 0, 3.5);
+            } else if (h.hookKind === 'venom_hook') {
+              comic = 'زهر اسیدی! ☠️';
+              target.bleedTimer = Math.max(target.bleedTimer, 6.0);
+              target.crippledTimer = Math.max(target.crippledTimer, 4.0);
+              this.bleedState.set(target.id, { ownerId: owner.id, accum: 0 });
+            } else if (h.hookKind === 'vortex_hook') {
+              comic = 'گردباد! 🌪️';
+              // Vacuum-pull nearby enemies within 6.8m toward the caster!
+              for (const other of this.fighters) {
+                if (other.id === target.id || !other.alive || other.team === h.team || other.invulnTimer > 0) continue;
+                if (distSq(target.x, target.z, other.x, other.z) <= 6.8 * 6.8) {
+                  const pdx = owner.x - other.x;
+                  const pdz = owner.z - other.z;
+                  const pd = Math.max(0.1, Math.hypot(pdx, pdz));
+                  other.vx += (pdx / pd) * 24;
+                  other.vz += (pdz / pd) * 24;
+                  other.stunTimer = Math.max(other.stunTimer, 0.7);
+                }
+              }
             }
 
             this.emitEvent({
@@ -3061,13 +3527,15 @@ export class GameSimulation {
         continue;
       }
 
-      // AoE Magic Specials & Dragon Flamethrower Bolts
+      // AoE Magic Specials, Dragon Flamethrower Bolts, Plasma RPG Rockets, and Gholam's Magma Ball
       if (
         p.kind === 'brick' ||
         p.kind === 'pigeon' ||
         p.kind === 'cleaver_proj' ||
         p.kind === 'scissor_wave' ||
-        p.kind === 'flame_bolt'
+        p.kind === 'flame_bolt' ||
+        p.kind === 'rpg_rocket' ||
+        p.kind === 'magma_ball'
       ) {
         let impacted = expired;
         if (!impacted) {
@@ -3105,20 +3573,37 @@ export class GameSimulation {
           const isFlame = p.kind === 'flame_bolt';
           const isCleaver = p.kind === 'cleaver_proj';
           const isScissor = p.kind === 'scissor_wave';
+          const isRpg = p.kind === 'rpg_rocket';
+          const isMagma = p.kind === 'magma_ball';
           this.triggerProjectileAoE(
             p,
             attacker,
-            p.splashRadius ?? (isBrick ? 5.0 : isFlame ? 2.9 : isCleaver ? 4.6 : isScissor ? 3.8 : 3.4),
-            isBrick || isFlame ? 'brick_explode' : 'pigeon_hit',
-            isBrick
-              ? 'بووووم! آجر!'
-              : isFlame
-                ? 'آتش اژدها!'
-                : isCleaver
-                  ? 'ساطورِ قصاب!'
-                  : isScissor
-                    ? 'چیک‌چیک! قیچی!'
-                    : 'پَرپَر شدی!',
+            p.splashRadius ??
+              (isRpg || isMagma
+                ? 5.5
+                : isBrick
+                  ? 5.0
+                  : isFlame
+                    ? 2.9
+                    : isCleaver
+                      ? 4.6
+                      : isScissor
+                        ? 3.8
+                        : 3.4),
+            isBrick || isFlame || isRpg || isMagma ? 'brick_explode' : 'pigeon_hit',
+            isRpg
+              ? 'بووووم! موشک! 🚀'
+              : isMagma
+                ? 'توپ مذاب! 🔥'
+                : isBrick
+                  ? 'بووووم! آجر!'
+                  : isFlame
+                    ? 'آتش اژدها!'
+                    : isCleaver
+                      ? 'ساطورِ قصاب!'
+                      : isScissor
+                        ? 'چیک‌چیک! قیچی!'
+                        : 'پَرپَر شدی!',
             isCleaver ? 'butcher' : isScissor ? 'zoleikha' : isBrick ? 'viking' : 'ushanka'
           );
           this.projectiles.splice(i, 1);
@@ -3126,7 +3611,7 @@ export class GameSimulation {
         continue;
       }
 
-      // Fast projectiles: Pistol Bullets, Daggers, Mounted Turret Rounds, Frost Minigun, Plasma Wave!
+      // Fast projectiles: Pistol, Sniper, Shotgun, Arcane Bolt, Daggers, Turret, Frost Minigun, Plasma Wave!
       if (expired) {
         this.projectiles.splice(i, 1);
         continue;
@@ -3140,18 +3625,26 @@ export class GameSimulation {
       const isPlasma = p.kind === 'plasma_wave';
       const isFrost = p.kind === 'frost_bullet';
       const isTurret = p.kind === 'turret_bullet';
+      const isSniper = p.kind === 'sniper_beam';
+      const isShotgun = p.kind === 'shotgun_pellet';
+      const isArcane = p.kind === 'arcane_bolt';
 
       for (const target of this.fighters) {
         if (!target.alive || target.team === p.team || target.invulnTimer > 0) continue;
-        const hitR = isPlasma ? 2.15 : isDagger || isTurret ? 1.65 : 1.45;
+        const hitR = isPlasma ? 2.15 : isDagger || isTurret || isSniper || isArcane ? 1.7 : 1.45;
         if (distSq(p.x, p.z, target.x, target.z) <= hitR * hitR) {
-          const dealt = target.berserkTimer > 0 ? Math.max(1, Math.round(p.damage * 0.6)) : p.damage;
+          const dealt = this.applyArmorDefense(target, p.damage, attacker);
           target.hp -= dealt;
           target.hitFlashTimer = 0.2;
-          target.vx += nx * (isTurret ? 7.5 : isDagger ? 12 : 10);
-          target.vz += nz * (isTurret ? 7.5 : isDagger ? 12 : 10);
+          target.vx += nx * (isShotgun ? 14 : isTurret ? 7.5 : isDagger || isSniper ? 12 : 10);
+          target.vz += nz * (isShotgun ? 14 : isTurret ? 7.5 : isDagger || isSniper ? 12 : 10);
           if (isFrost) {
             target.slowTimer = Math.max(target.slowTimer ?? 0, 1.8);
+          } else if (isSniper && target.berserkTimer <= 0) {
+            target.stunTimer = Math.max(target.stunTimer, 0.35);
+          } else if (isShotgun) {
+            target.burnTimer = Math.max(target.burnTimer, 2.2);
+            if (attacker) this.burnState.set(target.id, { ownerId: attacker.id, accum: 0 });
           }
           this.emitEvent({
             type: 'hit',
@@ -3162,19 +3655,25 @@ export class GameSimulation {
             damage: dealt,
             comicWord: isFrost
               ? 'یخ زدی!'
-              : isPlasma
-                ? 'پلاسما!'
-                : isTurret
-                  ? 'رگبار!'
-                  : isDagger
-                    ? 'چاقو!'
-                    : 'بنگ!',
+              : isSniper
+                ? 'تک‌تیر! 🎯'
+                : isShotgun
+                  ? 'شاتگان! 💥'
+                  : isArcane
+                    ? 'آذرخش! ⚡'
+                    : isPlasma
+                      ? 'پلاسما!'
+                      : isTurret
+                        ? 'رگبار!'
+                        : isDagger
+                          ? 'چاقو!'
+                          : 'بنگ!',
             team: p.team,
           });
           if (target.hp <= 0 && attacker) {
             this.handleFighterDefeated(attacker, target);
           }
-          if (!isPlasma) {
+          if (!isPlasma && !isSniper) {
             hitBullet = true;
             break;
           }
@@ -3637,7 +4136,7 @@ export class GameSimulation {
     // If mounted on turret, fire human-paced bursts with realistic aim spread
     if (bot.mountedTurretId && this.turret && this.turret.mountedById === bot.id) {
       let bestTarget: { x: number; z: number } | null = null;
-      let bestD2 = 34 * 34;
+      let bestD2 = 98 * 98;
       for (const e of this.fighters) {
         if (!e.alive || e.team === bot.team || e.invisTimer > 0 || e.flyTimer > 0) continue;
         const d2 = distSq(bot.x, bot.z, e.x, e.z);
@@ -3793,9 +4292,21 @@ export class GameSimulation {
     const botWeapon = getHeroPreset(bot.style, bot.customHero).weapon;
     const botIsRanged =
       botWeapon === 'pistol' ||
+      botWeapon === 'rifle' ||
+      botWeapon === 'staff' ||
       bot.specialWeaponId === 'dragon_flamethrower' ||
-      bot.specialWeaponId === 'frost_minigun';
-    const effectiveRange = botIsRanged ? 10.6 : targetRadius + 2.05;
+      bot.specialWeaponId === 'frost_minigun' ||
+      bot.specialWeaponId === 'hell_shotgun' ||
+      bot.specialWeaponId === 'laser_sniper' ||
+      bot.specialWeaponId === 'plasma_rpg';
+    const effectiveRange =
+      bot.specialWeaponId === 'laser_sniper' || botWeapon === 'rifle'
+        ? 15.2
+        : bot.specialWeaponId === 'hell_shotgun'
+          ? 8.5
+          : botIsRanged
+            ? 11.4
+            : targetRadius + 2.05;
 
     if (d > effectiveRange) {
       out.moveX = (dx / Math.max(0.1, d)) * moveScale;
@@ -3860,6 +4371,9 @@ export class GameSimulation {
       realm: this.realm,
       timeRemaining: this.timeRemaining,
       teamSudo: { ...this.teamSudo },
+      teamKills: { ...this.teamKills },
+      killGoal: this.killGoal,
+      weather: { ...this.weather },
       centerControlTeam: this.centerControlTeam,
       winner: this.winner,
       fighters: this.fighters.map((f) => ({ ...f })),

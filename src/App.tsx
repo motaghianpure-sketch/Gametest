@@ -25,6 +25,8 @@ import {
 import { multiplayerClient } from './game/network.ts';
 import { wifiLanClient } from './game/wifiLanClient.ts';
 import {
+  ARMOR_PRESETS,
+  ArmorId,
   CustomHeroConfig,
   Difficulty,
   GameSettings,
@@ -89,6 +91,7 @@ function loadPrefs(): {
 function buildLoadout(acc: PlayerAccountData): PlayerLoadout {
   return {
     skinId: acc.equippedSkin,
+    armorId: acc.equippedArmor,
     specialWeaponId: acc.equippedWeapon,
     hookUpgradeId: acc.equippedHook,
     customHero: acc.customHero,
@@ -619,6 +622,36 @@ export default function App() {
     [commitAccount]
   );
 
+  const handleBuyArmor = useCallback(
+    (armorId: ArmorId) => {
+      const preset = ARMOR_PRESETS.find((a) => a.id === armorId);
+      if (!preset) return;
+      commitAccount((prev) => {
+        if (prev.unlockedArmors.includes(armorId) || prev.bankSudo < preset.price) return prev;
+        const next: PlayerAccountData = {
+          ...prev,
+          bankSudo: prev.bankSudo - preset.price,
+          unlockedArmors: [...prev.unlockedArmors, armorId],
+          equippedArmor: armorId,
+        };
+        engineRef.current?.switchLocalHero(heroStyleRef.current, playerNameRef.current, buildLoadout(next));
+        return next;
+      });
+    },
+    [commitAccount]
+  );
+
+  const handleEquipArmor = useCallback(
+    (armorId: ArmorId | 'none') => {
+      commitAccount((prev) => {
+        const next: PlayerAccountData = { ...prev, equippedArmor: armorId };
+        engineRef.current?.switchLocalHero(heroStyleRef.current, playerNameRef.current, buildLoadout(next));
+        return next;
+      });
+    },
+    [commitAccount]
+  );
+
   const handleBuyWeapon = useCallback(
     (weaponId: SpecialWeaponId) => {
       const preset = SPECIAL_WEAPONS.find((w) => w.id === weaponId);
@@ -824,6 +857,7 @@ export default function App() {
         onOpenAccount={() => setAccountOpen(true)}
         onOpenTutorial={() => setTutorialOpen(true)}
         onEquipSkin={handleEquipSkin}
+        onEquipArmor={handleEquipArmor}
         onEquipWeapon={handleEquipWeapon}
         onUpdateSettings={handleUpdateSettings}
       />
@@ -849,6 +883,8 @@ export default function App() {
         onBuySkin={handleBuySkin}
         onRollRandomSkin={handleRollRandomSkin}
         onEquipSkin={handleEquipSkin}
+        onBuyArmor={handleBuyArmor}
+        onEquipArmor={handleEquipArmor}
         onBuyWeapon={handleBuyWeapon}
         onEquipWeapon={handleEquipWeapon}
         onBuyHook={handleBuyHook}

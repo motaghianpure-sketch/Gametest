@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {
   AnimalKind,
+  ArmorId,
   CustomHeroConfig,
   DEFAULT_CUSTOM_HERO,
   HeroStyle,
@@ -14,6 +15,7 @@ import {
   TEAM_META,
   TeamId,
   TrapKind,
+  getArmorPreset,
   getHeroPreset,
   getSkinPreset,
 } from '../shared/types.ts';
@@ -1195,13 +1197,14 @@ export function getHeroVisualKey(
   style: HeroStyle,
   skinId?: SkinId | 'none',
   specialWeaponId?: SpecialWeaponId | 'none',
-  customHero?: CustomHeroConfig
+  customHero?: CustomHeroConfig,
+  armorId?: ArmorId | 'none'
 ): string {
   const customPart =
     style === 'custom' && customHero
       ? `${customHero.skinHex}|${customHero.primaryHex}|${customHero.accentHex}|${customHero.headgear}|${customHero.facialHair}|${customHero.capeHex}|${customHero.weapon}`
       : '';
-  return `${team}|${style}|${skinId ?? 'none'}|${specialWeaponId ?? 'none'}|${customPart}`;
+  return `${team}|${style}|${skinId ?? 'none'}|${specialWeaponId ?? 'none'}|${armorId ?? 'none'}|${customPart}`;
 }
 
 export function createHeroVoxelModel(
@@ -1210,10 +1213,12 @@ export function createHeroVoxelModel(
   textures: VoxelTexturePack,
   skinId?: SkinId | 'none',
   specialWeaponId?: SpecialWeaponId | 'none',
-  customHero?: CustomHeroConfig
+  customHero?: CustomHeroConfig,
+  armorId?: ArmorId | 'none'
 ): HeroRig {
-  const visualKey = getHeroVisualKey(team, style, skinId, specialWeaponId, customHero);
+  const visualKey = getHeroVisualKey(team, style, skinId, specialWeaponId, customHero, armorId);
   const skin = getSkinPreset(skinId);
+  const armor = getArmorPreset(armorId);
   const customCfg = style === 'custom' ? (customHero ?? DEFAULT_CUSTOM_HERO) : null;
 
   const root = new THREE.Group();
@@ -1340,26 +1345,30 @@ export function createHeroVoxelModel(
   const shortsMat = registerMat(
     new THREE.MeshStandardMaterial({
       color:
-        style === 'viking'
+        style === 'viking' || style === 'rostam'
           ? 0x451a03
-          : style === 'crown'
+          : style === 'crown' || style === 'gholam'
             ? 0x292524
-            : style === 'commander'
+            : style === 'commander' || style === 'shahin'
               ? 0x1e2e1e
               : style === 'butcher'
                 ? 0x1f2937
                 : style === 'zoleikha'
                   ? 0x831843
-                  : 0x1e293b,
+                  : style === 'parisa'
+                    ? 0x3b0764
+                    : style === 'pir_jadoo'
+                      ? 0x1e1b4b
+                      : 0x1e293b,
       roughness: 0.72,
     })
   );
   const torsoW =
-    style === 'viking'
+    style === 'viking' || style === 'rostam'
       ? 1.06
-      : style === 'butcher'
+      : style === 'butcher' || style === 'gholam'
         ? 1.08
-        : style === 'crown' || style === 'zoleikha'
+        : style === 'crown' || style === 'zoleikha' || style === 'parisa'
           ? 0.88
           : 0.94;
   const shorts = new THREE.Mesh(new THREE.BoxGeometry(torsoW * 0.92, 0.28, 0.62), shortsMat);
@@ -1417,6 +1426,31 @@ export function createHeroVoxelModel(
       new THREE.MeshStandardMaterial({ color: 0x9d174d, roughness: 0.58, metalness: 0.18 })
     );
     sleeveCol = 0xbe185d;
+  } else if (style === 'rostam') {
+    torsoMat = registerMat(
+      new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.45, metalness: 0.48 })
+    );
+    sleeveCol = 0xb45309;
+  } else if (style === 'shahin') {
+    torsoMat = registerMat(
+      new THREE.MeshStandardMaterial({ color: 0x1e3a2f, roughness: 0.68, metalness: 0.18 })
+    );
+    sleeveCol = 0x334155;
+  } else if (style === 'gholam') {
+    torsoMat = registerMat(
+      new THREE.MeshStandardMaterial({ color: 0x292524, roughness: 0.72, metalness: 0.2 })
+    );
+    sleeveCol = 0x44403c;
+  } else if (style === 'parisa') {
+    torsoMat = registerMat(
+      new THREE.MeshStandardMaterial({ color: 0x4c1d95, roughness: 0.52, metalness: 0.3 })
+    );
+    sleeveCol = 0x6d28d9;
+  } else if (style === 'pir_jadoo') {
+    torsoMat = registerMat(
+      new THREE.MeshStandardMaterial({ color: 0x1e1b4b, roughness: 0.6, metalness: 0.22 })
+    );
+    sleeveCol = 0x312e81;
   } else {
     torsoMat = registerMat(
       new THREE.MeshStandardMaterial({ map: armorTex, roughness: 0.56, metalness: 0.12 })
@@ -1511,6 +1545,62 @@ export function createHeroVoxelModel(
     const goldCollar = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.08, 0.78), goldMat);
     goldCollar.position.y = 0.82;
     upperBody.add(goldTrimV, shawl, goldCollar);
+  } else if (style === 'rostam') {
+    // رستم آتشین — Persian Bronze Tiger-Skin Cuirass & Fiery Lion Pauldrons!
+    const chestPlate = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.48, 0.72), goldMat);
+    chestPlate.position.y = 0.64;
+    const tigerCollar = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.2, 0.78), darkLeatherMat);
+    tigerCollar.position.y = 0.94;
+    const pL = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.26, 0.46), goldMat);
+    pL.position.set(-0.62, 0.88, 0);
+    const pR = pL.clone();
+    pR.position.x = 0.62;
+    upperBody.add(chestPlate, tigerCollar, pL, pR);
+  } else if (style === 'shahin') {
+    // شاهین تک‌تیرانداز — Tactical Recon Harness + Sand Scarf Collar!
+    const scarfMat = registerMat(new THREE.MeshStandardMaterial({ color: 0xd6b078, roughness: 0.8 }));
+    const collar = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.22, 0.74), scarfMat);
+    collar.position.y = 0.92;
+    const strap = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.76, 0.72), darkLeatherMat);
+    strap.position.y = 0.58;
+    strap.rotation.z = 0.45;
+    upperBody.add(collar, strap);
+  } else if (style === 'gholam') {
+    // غلام آهنگر — Forged Blacksmith Leather Apron + Spiked Iron Shoulder Guards!
+    const apronMat = registerMat(new THREE.MeshStandardMaterial({ color: 0xe7e5e4, roughness: 0.78 }));
+    const apron = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.78, 0.72), apronMat);
+    apron.position.set(0, 0.48, 0.02);
+    const pL = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.26, 0.48), darkLeatherMat);
+    pL.position.set(-0.62, 0.88, 0);
+    const spikeL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.22, 0.12), ironArmorMat);
+    spikeL.position.set(-0.64, 1.08, 0);
+    const pR = pL.clone();
+    pR.position.x = 0.62;
+    const spikeR = spikeL.clone();
+    spikeR.position.x = 0.64;
+    upperBody.add(apron, pL, pR, spikeL, spikeR);
+  } else if (style === 'parisa') {
+    // پریسا شمشیرزن — Violet Shadow Tunic Trim + Golden Sash!
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.68, 0.7), goldMat);
+    trim.position.set(0, 0.6, 0.02);
+    const collar = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.2, 0.74), velvetMat);
+    collar.position.y = 0.92;
+    upperBody.add(trim, collar);
+  } else if (style === 'pir_jadoo') {
+    // پیر جادوگر — Starry Wizard Robe Trim + Glowing Rune Medallion!
+    const runeMat = new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      emissive: 0x0ea5e9,
+      emissiveIntensity: 1.25,
+      roughness: 0.2,
+    });
+    const robeTrim = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.76, 0.7), goldMat);
+    robeTrim.position.y = 0.56;
+    const orb = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.74), runeMat);
+    orb.position.y = 0.66;
+    const mantle = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.2, 0.76), goldMat);
+    mantle.position.y = 0.92;
+    upperBody.add(robeTrim, orb, mantle);
   } else {
     const yoke = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.18, 0.72), whiteTrimMat);
     yoke.position.y = 0.92;
@@ -1527,29 +1617,36 @@ export function createHeroVoxelModel(
           ? new THREE.Color(customCfg.capeHex)
           : style === 'zoleikha'
             ? 0xbe185d
-            : style === 'commander'
+            : style === 'commander' || style === 'shahin'
               ? 0x166534
-              : team === 'blue'
-                ? 0x38bdf8
-                : 0xf43f5e,
+              : style === 'rostam'
+                ? 0xb91c1c
+                : style === 'parisa'
+                  ? 0x7e22ce
+                  : style === 'pir_jadoo'
+                    ? 0x312e81
+                    : team === 'blue'
+                      ? 0x38bdf8
+                      : 0xf43f5e,
       emissive: skin ? new THREE.Color(skin.glowHex) : new THREE.Color(0x000000),
       emissiveIntensity: skin ? 0.12 : 0,
       roughness: 0.66,
     })
   );
-  const capeW =
-    skin || customCfg || style === 'crown' || style === 'ushanka' || style === 'zoleikha'
-      ? 0.68
-      : 0.3;
-  const capeL = skin || customCfg || style === 'zoleikha' ? 0.94 : style === 'crown' ? 0.88 : 0.68;
+  const hasFullCape =
+    skin ||
+    customCfg ||
+    style === 'crown' ||
+    style === 'ushanka' ||
+    style === 'zoleikha' ||
+    style === 'rostam' ||
+    style === 'shahin' ||
+    style === 'parisa' ||
+    style === 'pir_jadoo';
+  const capeW = hasFullCape ? 0.68 : 0.3;
+  const capeL = skin || customCfg || style === 'zoleikha' || style === 'rostam' || style === 'pir_jadoo' ? 0.94 : style === 'crown' ? 0.88 : 0.68;
   const scarfTail = new THREE.Mesh(new THREE.BoxGeometry(capeW, 0.1, capeL), scarfMat);
-  scarfTail.position.set(
-    skin || customCfg || style === 'crown' || style === 'ushanka' || style === 'zoleikha'
-      ? 0
-      : 0.16,
-    0.86,
-    -0.52
-  );
+  scarfTail.position.set(hasFullCape ? 0 : 0.16, 0.86, -0.52);
   scarfTail.castShadow = true;
   upperBody.add(scarfTail);
 
@@ -1571,6 +1668,37 @@ export function createHeroVoxelModel(
     const chestCore = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.26, 0.72), skinTrimMat);
     chestCore.position.y = 0.62;
     upperBody.add(pL, pR, chestCore);
+  }
+
+  // If Armor / Shield equipped from Shop, add heavy plated chest trim & shoulder guard!
+  if (armor) {
+    const armorPlateMat = registerMat(
+      new THREE.MeshStandardMaterial({
+        color: new THREE.Color(armor.primaryHex),
+        emissive: new THREE.Color(armor.accentHex),
+        emissiveIntensity: 0.24,
+        roughness: 0.26,
+        metalness: 0.78,
+      })
+    );
+    const armorTrimMat = registerMat(
+      new THREE.MeshStandardMaterial({
+        color: new THREE.Color(armor.accentHex),
+        emissive: new THREE.Color(armor.accentHex),
+        emissiveIntensity: 0.55,
+        roughness: 0.2,
+        metalness: 0.85,
+      })
+    );
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(torsoW + 0.08, 0.42, 0.74), armorPlateMat);
+    plate.position.y = 0.62;
+    const crest = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.28, 0.78), armorTrimMat);
+    crest.position.y = 0.64;
+    const paulL = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.24, 0.48), armorPlateMat);
+    paulL.position.set(-torsoW * 0.5 - 0.12, 0.92, 0);
+    const paulR = paulL.clone();
+    paulR.position.x = torsoW * 0.5 + 0.12;
+    upperBody.add(plate, crest, paulL, paulR);
   }
 
   // 4. Expressive Sculpted Character Head & Facial Features
@@ -1923,6 +2051,93 @@ export function createHeroVoxelModel(
       sg.position.set(0, 1.38, 0.43);
       upperBody.add(sg);
     }
+  } else if (style === 'rostam') {
+    // رستم آتشین — Persian Golden Spired Helmet + Flame Plume + Heroic Mustache!
+    const hairMat = registerMat(new THREE.MeshStandardMaterial({ color: 0x291509, roughness: 0.85 }));
+    const flameMat = new THREE.MeshStandardMaterial({
+      color: 0xf97316,
+      emissive: 0xea580c,
+      emissiveIntensity: 1.15,
+      roughness: 0.25,
+    });
+    const helm = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.42, 0.9), goldMat);
+    helm.position.y = 1.74;
+    helm.castShadow = true;
+    const spire = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.52, 6), goldMat);
+    spire.position.y = 2.16;
+    const plume = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.34, 0.44), flameMat);
+    plume.position.set(0, 2.08, -0.3);
+    const stache = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.16, 0.14), hairMat);
+    stache.position.set(0, 1.17, 0.44);
+    upperBody.add(helm, spire, plume, stache);
+  } else if (style === 'shahin') {
+    // شاهین تک‌تیرانداز — Desert Shemagh Hood + Glowing Emerald Sniper Visor!
+    const hoodMat = registerMat(new THREE.MeshStandardMaterial({ color: 0xc4a472, roughness: 0.82 }));
+    const scopeMat = new THREE.MeshStandardMaterial({
+      color: 0x34d399,
+      emissive: 0x10b981,
+      emissiveIntensity: 1.1,
+      roughness: 0.15,
+    });
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.44, 0.92), hoodMat);
+    hood.position.y = 1.74;
+    hood.castShadow = true;
+    const mask = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.28, 0.16), hoodMat);
+    mask.position.set(0, 1.14, 0.39);
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.2, 0.14), scopeMat);
+    visor.position.set(0, 1.4, 0.44);
+    upperBody.add(hood, mask, visor);
+  } else if (style === 'gholam') {
+    // غلام آهنگر — Signature Crimson Knotted Bandana + Huge Curled Black Mustache + Big Grin!
+    const bandanaMat = registerMat(new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.68 }));
+    const hairMat = registerMat(new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85 }));
+    const topBand = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.38, 0.9), bandanaMat);
+    topBand.position.y = 1.72;
+    topBand.castShadow = true;
+    const knot = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.24), bandanaMat);
+    knot.position.set(-0.56, 1.68, -0.1);
+    knot.rotation.z = 0.35;
+    const stacheC = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.18, 0.16), hairMat);
+    stacheC.position.set(0, 1.17, 0.44);
+    const curlL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.14), hairMat);
+    curlL.position.set(-0.38, 1.22, 0.44);
+    curlL.rotation.z = -0.4;
+    const curlR = curlL.clone();
+    curlR.position.x = 0.38;
+    curlR.rotation.z = 0.4;
+    const grin = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.1, 0.06), whiteTrimMat);
+    grin.position.set(0, 1.07, 0.43);
+    upperBody.add(topBand, knot, stacheC, curlL, curlR, grin);
+  } else if (style === 'parisa') {
+    // پریسا شمشیرزن — Violet Shadow Hood + Golden Crescent Crown!
+    const hoodMat = registerMat(new THREE.MeshStandardMaterial({ color: 0x581c87, roughness: 0.56 }));
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.42, 0.92), hoodMat);
+    hood.position.y = 1.75;
+    hood.castShadow = true;
+    const circlet = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.12, 0.94), goldMat);
+    circlet.position.y = 1.62;
+    const jewel = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 0.12), new THREE.MeshBasicMaterial({ color: 0xe879f9 }));
+    jewel.position.set(0, 1.62, 0.46);
+    const mask = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.26, 0.16), velvetMat);
+    mask.position.set(0, 1.14, 0.4);
+    upperBody.add(hood, circlet, jewel, mask);
+  } else if (style === 'pir_jadoo') {
+    // پیر جادوگر — Tall Pointed Starry Wizard Hat + Flowing White Beard!
+    const hatMat = registerMat(new THREE.MeshStandardMaterial({ color: 0x1e1b4b, roughness: 0.62 }));
+    const beardMat = registerMat(new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.85 }));
+    const brim = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.12, 1.36), hatMat);
+    brim.position.y = 1.68;
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.52, 1.15, 6), hatMat);
+    cone.position.y = 2.26;
+    cone.rotation.z = 0.14;
+    cone.castShadow = true;
+    const hatBand = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.14, 0.92), goldMat);
+    hatBand.position.y = 1.78;
+    const beard1 = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.56, 0.24), beardMat);
+    beard1.position.set(0, 0.96, 0.38);
+    const beard2 = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.38, 0.22), beardMat);
+    beard2.position.set(0, 0.56, 0.4);
+    upperBody.add(brim, cone, hatBand, beard1, beard2);
   } else {
     // پیتر — Cheerful Bright Knitted Pom-Pom Beanie + Rosy Cheeks & Big Smile!
     const dome = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.44, 0.86), helmetBaseMat);
@@ -1960,6 +2175,37 @@ export function createHeroVoxelModel(
   const leftGlove = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.3), gloveMat);
   leftGlove.position.y = -0.46;
   leftArm.add(leftSleeve, leftCuff, leftGlove);
+
+  // Equipped 3D Voxel Shield mounted on Left Forearm!
+  if (armor) {
+    const shMainMat = registerMat(
+      new THREE.MeshStandardMaterial({
+        color: new THREE.Color(armor.primaryHex),
+        roughness: 0.32,
+        metalness: 0.72,
+      })
+    );
+    const shRimMat = registerMat(
+      new THREE.MeshStandardMaterial({
+        color: new THREE.Color(armor.accentHex),
+        emissive: new THREE.Color(armor.accentHex),
+        emissiveIntensity: 0.52,
+        roughness: 0.22,
+        metalness: 0.84,
+      })
+    );
+    const shieldGroup = new THREE.Group();
+    shieldGroup.position.set(-0.18, -0.34, 0.22);
+    shieldGroup.rotation.y = -0.35;
+    const shieldFace = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.82, 0.66), shMainMat);
+    shieldFace.castShadow = true;
+    const shieldRim = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.9, 0.74), shRimMat);
+    const shieldBoss = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.28, 0.28), shRimMat);
+    shieldBoss.position.x = -0.06;
+    shieldGroup.add(shieldFace, shieldRim, shieldBoss);
+    leftArm.add(shieldGroup);
+  }
+
   upperBody.add(leftArm);
 
   const rightArm = new THREE.Group();
@@ -2101,8 +2347,114 @@ export function createHeroVoxelModel(
     const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.36, 0.14), cryoGlow);
     clamp.position.set(0, 0.06, 1.72);
     malletPivot.add(receiver, drum, clamp);
+  } else if (activeSpecialWeapon === 'hell_shotgun') {
+    // 6. شاتگان دوزخی (Double-Barrel Molten Hellfire Shotgun!)
+    const magmaGlow = new THREE.MeshStandardMaterial({
+      color: 0xfdba74,
+      emissive: 0xea580c,
+      emissiveIntensity: 1.2,
+      roughness: 0.2,
+    });
+    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.3, 0.65), woodMat);
+    stock.position.set(0, -0.02, 0.25);
+    const barrelL = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 1.45), darkIronMat);
+    barrelL.position.set(-0.1, 0.12, 1.12);
+    const barrelR = barrelL.clone();
+    barrelR.position.x = 0.1;
+    const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.22, 0.24), magmaGlow);
+    muzzle.position.set(0, 0.12, 1.82);
+    malletPivot.add(stock, barrelL, barrelR, muzzle);
+  } else if (activeSpecialWeapon === 'laser_sniper') {
+    // 7. تک‌تیرانداز لیزری (Long Neon-Emerald Railgun Sniper!)
+    const laserMat = new THREE.MeshStandardMaterial({
+      color: 0x6ee7b7,
+      emissive: 0x10b981,
+      emissiveIntensity: 1.3,
+      roughness: 0.15,
+    });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.28, 0.9), darkIronMat);
+    body.position.set(0, 0.06, 0.45);
+    const longBarrel = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 1.95), steelMat);
+    longBarrel.position.set(0, 0.12, 1.65);
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.18, 1.85), laserMat);
+    rail.position.set(0, 0.12, 1.65);
+    const scope = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.62), laserMat);
+    scope.position.set(0, 0.3, 0.62);
+    malletPivot.add(body, longBarrel, rail, scope);
+  } else if (activeSpecialWeapon === 'plasma_rpg') {
+    // 8. راکت‌انداز پلاسما (Heavy Plasma Warhead Launcher!)
+    const rpgCore = new THREE.MeshStandardMaterial({
+      color: 0xfde047,
+      emissive: 0xf59e0b,
+      emissiveIntensity: 1.25,
+      roughness: 0.2,
+    });
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 2.25, 8), darkIronMat);
+    tube.rotation.x = Math.PI / 2;
+    tube.position.set(0, 0.18, 0.95);
+    const warhead = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.62, 6), rpgCore);
+    warhead.rotation.x = Math.PI / 2;
+    warhead.position.set(0, 0.18, 2.32);
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.48, 0.2), goldMat);
+    band.position.set(0, 0.18, 1.5);
+    malletPivot.add(tube, warhead, band);
+  } else if (activeSpecialWeapon === 'inferno_blade') {
+    // 9. شمشیر آتشفشان (Molten Jagged Greatsword!)
+    const lavaEdge = new THREE.MeshStandardMaterial({
+      color: 0xfde047,
+      emissive: 0xf97316,
+      emissiveIntensity: 1.35,
+      roughness: 0.18,
+    });
+    const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.6), darkIronMat);
+    hilt.position.set(0, 0, 0.25);
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.22, 0.18), goldMat);
+    guard.position.set(0, 0, 0.58);
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.1, 2.25), darkIronMat);
+    blade.position.set(0, 0, 1.78);
+    const flameCore = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.13, 2.15), lavaEdge);
+    flameCore.position.set(0, 0, 1.82);
+    malletPivot.add(hilt, guard, blade, flameCore);
+  } else if (activeSpecialWeapon === 'frostbite_claymore') {
+    // 10. شمشیر یخبندان (Giant Crystalline Glacier Claymore!)
+    const iceBlade = new THREE.MeshStandardMaterial({
+      color: 0xbae6fd,
+      emissive: 0x0284c7,
+      emissiveIntensity: 1.15,
+      roughness: 0.12,
+      metalness: 0.4,
+    });
+    const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.62), steelMat);
+    hilt.position.set(0, 0, 0.26);
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.2, 0.2), iceBlade);
+    guard.position.set(0, 0, 0.6);
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.11, 2.38), iceBlade);
+    blade.position.set(0, 0, 1.86);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.54, 4), iceBlade);
+    tip.rotation.x = Math.PI / 2;
+    tip.position.set(0, 0, 3.25);
+    malletPivot.add(hilt, guard, blade, tip);
+  } else if (activeSpecialWeapon === 'shadow_scimitar') {
+    // 11. شمشیر سایه (Curved Violet Persian Shamshir!)
+    const shadowEdge = new THREE.MeshStandardMaterial({
+      color: 0xe9d5ff,
+      emissive: 0x9333ea,
+      emissiveIntensity: 1.35,
+      roughness: 0.16,
+    });
+    const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.54), goldMat);
+    hilt.position.set(0, 0, 0.22);
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.16, 0.14), goldMat);
+    guard.position.set(0, 0, 0.52);
+    const seg1 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.08, 1.25), darkIronMat);
+    seg1.position.set(0.06, 0, 1.15);
+    seg1.rotation.y = 0.12;
+    const seg2 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.09, 1.22), shadowEdge);
+    seg2.position.set(0.26, 0, 2.24);
+    seg2.rotation.y = 0.34;
+    malletPivot.add(hilt, guard, seg1, seg2);
   } else if (effectiveWeapon === 'mace') {
-    // میرقلی — Heavy Spiked Iron Voxel Mace (گرز میخ‌دار!)
+    // میرقلی / غلام آهنگر — Heavy Spiked Iron Voxel Mace (گرز میخ‌دار / چوگان مذاب!)
     const handle = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 1.95), woodMat);
     handle.position.set(0, 0, 0.92);
     handle.castShadow = true;
@@ -2145,6 +2497,34 @@ export function createHeroVoxelModel(
     const muzzleTip = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.16), malletGlowMat);
     muzzleTip.position.set(0, 0.16, 1.42);
     malletPivot.add(grip, frame, barrel, goldBand, muzzleTip);
+  } else if (effectiveWeapon === 'rifle') {
+    // شاهین — Long Scoped Marksman Rifle!
+    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.26, 0.72), woodMat);
+    stock.position.set(0, 0.02, 0.3);
+    const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 1.85), darkIronMat);
+    barrel.position.set(0, 0.12, 1.45);
+    barrel.castShadow = true;
+    const scope = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.58), goldMat);
+    scope.position.set(0, 0.28, 0.72);
+    const tip = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.18), malletGlowMat);
+    tip.position.set(0, 0.12, 2.38);
+    malletPivot.add(stock, barrel, scope, tip);
+  } else if (effectiveWeapon === 'staff') {
+    // پیر جادوگر — Arcane Crystal Wizard Staff!
+    const crystalMat = new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      emissive: 0x0ea5e9,
+      emissiveIntensity: 1.35,
+      roughness: 0.15,
+    });
+    const rod = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.13, 2.35), woodMat);
+    rod.position.set(0, 0, 1.05);
+    rod.castShadow = true;
+    const cradle = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.38, 0.22), goldMat);
+    cradle.position.set(0, 0, 2.24);
+    const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), crystalMat);
+    orb.position.set(0, 0, 2.55);
+    malletPivot.add(rod, cradle, orb);
   } else if (effectiveWeapon === 'sword') {
     const grip = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.52), woodMat);
     grip.position.set(0, 0, 0.22);
@@ -4118,6 +4498,75 @@ export function createHookHeadModel(
     return g;
   }
 
+  if (hookKind === 'frost_hook') {
+    // قلاب یخی — Crystalline Frost Trident Spear!
+    const iceMat = new THREE.MeshStandardMaterial({
+      color: 0xbae6fd,
+      emissive: 0x06b6d4,
+      emissiveIntensity: 1.25,
+      roughness: 0.12,
+      metalness: 0.45,
+    });
+    const center = new THREE.Mesh(new THREE.ConeGeometry(0.24, 1.15, 5), iceMat);
+    center.rotation.x = Math.PI / 2;
+    center.position.z = 0.25;
+    const barbL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.72), iceMat);
+    barbL.position.set(-0.32, 0, -0.05);
+    barbL.rotation.y = 0.48;
+    const barbR = barbL.clone();
+    barbR.position.x = 0.32;
+    barbR.rotation.y = -0.48;
+    g.add(center, barbL, barbR);
+    g.userData.spinPart = center;
+    return g;
+  }
+
+  if (hookKind === 'venom_hook') {
+    // قلاب سمی — Glowing Acid-Green Scorpion Stinger Claw!
+    const venomMat = new THREE.MeshStandardMaterial({
+      color: 0x84cc16,
+      emissive: 0x4d7c0f,
+      emissiveIntensity: 1.4,
+      roughness: 0.2,
+    });
+    const darkChitin = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.5 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.28, 0.85), darkChitin);
+    const fangL = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.72, 5), venomMat);
+    fangL.rotation.x = Math.PI / 2;
+    fangL.position.set(-0.28, 0, 0.48);
+    const fangR = fangL.clone();
+    fangR.position.x = 0.28;
+    const sac = new THREE.Mesh(new THREE.OctahedronGeometry(0.26, 0), venomMat);
+    sac.position.set(0, 0.18, 0.05);
+    g.add(body, fangL, fangR, sac);
+    g.userData.spinPart = sac;
+    return g;
+  }
+
+  if (hookKind === 'vortex_hook') {
+    // قلاب گردابی — Gravity Black-Hole Singularity Orb!
+    const coreMat = new THREE.MeshStandardMaterial({
+      color: 0x1e1b4b,
+      emissive: 0x6366f1,
+      emissiveIntensity: 1.5,
+      roughness: 0.1,
+    });
+    const ringMat = new THREE.MeshStandardMaterial({
+      color: 0xc4b5fd,
+      emissive: 0x8b5cf6,
+      emissiveIntensity: 1.35,
+    });
+    const spinner = new THREE.Group();
+    const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.38, 1), coreMat);
+    const r1 = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.07, 6, 16), ringMat);
+    const r2 = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.06, 6, 16), ringMat);
+    r2.rotation.y = Math.PI / 2;
+    spinner.add(orb, r1, r2);
+    g.add(spinner);
+    g.userData.spinPart = spinner;
+    return g;
+  }
+
   // Standard Forged Iron Hook
   const iron = new THREE.MeshStandardMaterial({
     color: 0xcbd5e1,
@@ -4474,6 +4923,81 @@ export function createSpecialProjectileModel(kind: ProjectileKind, team?: TeamId
       new THREE.MeshBasicMaterial({ color: 0xf5d0fe })
     );
     g.add(arc, inner);
+    return g;
+  }
+  if (kind === 'sniper_beam') {
+    const beam = new THREE.Mesh(
+      new THREE.BoxGeometry(0.18, 0.18, 2.45),
+      new THREE.MeshBasicMaterial({ color: 0x34d399 })
+    );
+    const core = new THREE.Mesh(
+      new THREE.BoxGeometry(0.1, 0.1, 2.65),
+      new THREE.MeshBasicMaterial({ color: 0xecfdf5 })
+    );
+    g.add(beam, core);
+    return g;
+  }
+  if (kind === 'shotgun_pellet') {
+    const pellet = new THREE.Mesh(
+      new THREE.BoxGeometry(0.24, 0.24, 0.56),
+      new THREE.MeshBasicMaterial({ color: 0xfb923c })
+    );
+    const tip = new THREE.Mesh(
+      new THREE.BoxGeometry(0.16, 0.16, 0.34),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a })
+    );
+    tip.position.z = 0.25;
+    g.add(pellet, tip);
+    return g;
+  }
+  if (kind === 'rpg_rocket') {
+    const body = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.22, 0.22, 1.35, 6),
+      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.7 })
+    );
+    body.rotation.x = Math.PI / 2;
+    const tip = new THREE.Mesh(
+      new THREE.ConeGeometry(0.26, 0.52, 6),
+      new THREE.MeshBasicMaterial({ color: 0xf97316 })
+    );
+    tip.rotation.x = Math.PI / 2;
+    tip.position.z = 0.92;
+    const glow = new THREE.Mesh(
+      new THREE.BoxGeometry(0.26, 0.26, 0.48),
+      new THREE.MeshBasicMaterial({ color: 0xfde047 })
+    );
+    glow.position.z = -0.82;
+    g.add(body, tip, glow);
+    return g;
+  }
+  if (kind === 'magma_ball') {
+    const core = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(0.58, 0),
+      new THREE.MeshBasicMaterial({ color: 0xfde047 })
+    );
+    const crust = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(0.76, 0),
+      new THREE.MeshStandardMaterial({
+        color: 0xdc2626,
+        emissive: 0xf97316,
+        emissiveIntensity: 1.4,
+        transparent: true,
+        opacity: 0.8,
+      })
+    );
+    g.add(core, crust);
+    return g;
+  }
+  if (kind === 'arcane_bolt') {
+    const orb = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.42, 0),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+    );
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.52, 0.08, 6, 12),
+      new THREE.MeshBasicMaterial({ color: 0xc084fc })
+    );
+    g.add(orb, ring);
     return g;
   }
   return createBulletModel(team);

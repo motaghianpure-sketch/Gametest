@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
+  ArmorId,
   CustomHeroConfig,
   SpecialWeaponId,
   getHookUpgradePreset,
@@ -18,6 +19,7 @@ import {
 interface HeroPreviewCanvasProps {
   customHero: CustomHeroConfig;
   equippedWeapon?: SpecialWeaponId | 'none';
+  equippedArmor?: ArmorId | 'none';
 }
 
 function detectSoftwareGl(): boolean {
@@ -49,6 +51,7 @@ function disposeObject3D(obj: THREE.Object3D): void {
 export function HeroPreviewCanvas({
   customHero,
   equippedWeapon = 'none',
+  equippedArmor = 'none',
 }: HeroPreviewCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const sceneRef = useRef<{
@@ -325,7 +328,8 @@ export function HeroPreviewCanvas({
       state.textures,
       'none',
       equippedWeapon,
-      customHero
+      customHero,
+      equippedArmor
     );
     rig.root.scale.setScalar(1.22);
     rig.labelSprite.visible = false;
@@ -351,7 +355,7 @@ export function HeroPreviewCanvas({
     hookModel.scale.setScalar(0.85);
     state.scene.add(hookModel);
     state.hookMesh = hookModel;
-  }, [customHero, equippedWeapon]);
+  }, [customHero, equippedWeapon, equippedArmor]);
 
   return (
     <div className="relative flex flex-col overflow-hidden rounded-2xl border border-sky-300/30 bg-[radial-gradient(ellipse_at_center,rgba(30,64,115,0.68)_0%,rgba(9,19,35,0.92)_100%)] shadow-[inset_0_1px_0_rgba(186,230,253,0.22)]">

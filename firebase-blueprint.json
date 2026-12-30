@@ -29,11 +29,29 @@
         "unlockedWeapons": {
           "type": "array",
           "items": { "type": "string" },
-          "description": "List of unlocked special weapon IDs (max 12)."
+          "description": "List of unlocked special weapon IDs (max 16)."
         },
         "equippedWeapon": {
           "type": "string",
           "description": "Currently equipped special weapon ID or 'none'."
+        },
+        "unlockedArmors": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "List of unlocked shield and armor IDs (max 14)."
+        },
+        "equippedArmor": {
+          "type": "string",
+          "description": "Currently equipped shield or armor ID or 'none'."
+        },
+        "unlockedHooks": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "List of unlocked elemental hook IDs (max 12)."
+        },
+        "equippedHook": {
+          "type": "string",
+          "description": "Currently equipped hook ID or 'standard'."
         },
         "upgrades": {
           "type": "object",
