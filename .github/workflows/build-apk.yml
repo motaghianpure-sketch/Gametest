@@ -45,9 +45,8 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Generate Release Keystore & Configure Android Project for Direct APK Install
+      - name: Generate Release Keystore & Configure Android Project
         run: |
-          # 1. Create or decode PKCS12 keystore signed with universal SHA256withRSA (Android 5.1 through 16 compatible)
           if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
             echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > android/app/release.keystore
           else
@@ -63,91 +62,7 @@ jobs:
               -keypass 123456 \
               -dname "CN=ChoganJahanami, OU=Game, O=Chogan, L=Tehran, S=Tehran, C=IR"
           fi
-
-          # 2. Configure SDK versions, native Gradle v1+v2+v3 signingConfigs, legacy jniLibs packaging & Manifest
-          node -e '
-            const fs = require("fs");
-            const runNum = parseInt(process.env.GITHUB_RUN_NUMBER || "1", 10);
-
-            // Set universal minSdkVersion=22 & targetSdkVersion=34 so Android 5.1–16 Package Installers & Google Files install cleanly
-            const varsPath = "android/variables.gradle";
-            if (fs.existsSync(varsPath)) {
-              let vars = fs.readFileSync(varsPath, "utf8");
-              vars = vars.replace(/minSdkVersion\s*=\s*\d+/, "minSdkVersion = 22");
-              vars = vars.replace(/targetSdkVersion\s*=\s*\d+/, "targetSdkVersion = 34");
-              fs.writeFileSync(varsPath, vars, "utf8");
-            }
-
-            // Inject native Gradle signingConfigs.release + uncompressed resources.arsc & legacy jniLibs packaging
-            const gradlePath = "android/app/build.gradle";
-            let gradle = fs.readFileSync(gradlePath, "utf8");
-            gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${runNum}`);
-            gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "1.0.${runNum}"`);
-
-            const signingBlock = `    signingConfigs {
-        release {
-            storeFile file("release.keystore")
-            storePassword "123456"
-            keyAlias "chogan"
-            keyPassword "123456"
-            enableV1Signing true
-            enableV2Signing true
-            enableV3Signing true
-            enableV4Signing false
-        }
-    }
-    packaging {
-        jniLibs {
-            useLegacyPackaging = true
-        }
-    }`;
-
-            if (!/buildTypes\s*\{\s*release\s*\{/.test(gradle)) {
-              throw new Error("Could not find buildTypes { release { in android/app/build.gradle");
-            }
-            gradle = gradle.replace(
-              /buildTypes\s*\{\s*release\s*\{/,
-              `${signingBlock}\n    buildTypes {\n        release {\n            signingConfig signingConfigs.release\n            debuggable false`
-            );
-            fs.writeFileSync(gradlePath, gradle, "utf8");
-
-            // Cleanly patch AndroidManifest.xml without duplicating attributes
-            const manifestPath = "android/app/src/main/AndroidManifest.xml";
-            let manifest = fs.readFileSync(manifestPath, "utf8");
-            const appOpenMatch = manifest.match(/<application\b[^>]*>/);
-            if (appOpenMatch) {
-              let tag = appOpenMatch[0];
-              if (!tag.includes("usesCleartextTraffic")) {
-                tag = tag.replace("<application", "<application android:usesCleartextTraffic=\"true\"");
-              }
-              if (!tag.includes("hardwareAccelerated")) {
-                tag = tag.replace("<application", "<application android:hardwareAccelerated=\"true\"");
-              }
-              if (!tag.includes("extractNativeLibs")) {
-                tag = tag.replace("<application", "<application android:extractNativeLibs=\"true\"");
-              }
-              manifest = manifest.replace(appOpenMatch[0], tag);
-            }
-            fs.writeFileSync(manifestPath, manifest, "utf8");
-          '
-
-          # 3. Copy launcher PNG icons ONLY into density mipmap folders (skip mipmap-anydpi-v26 to prevent Duplicate resources)
-          if [ -f public/pwa-512x512.png ]; then
-            rm -f android/app/src/main/res/mipmap-anydpi-v26/ic_launcher*.png
-            for dir in android/app/src/main/res/mipmap-*; do
-              [ -d "$dir" ] || continue
-              case "$dir" in
-                *anydpi*) continue ;;
-              esac
-              rm -f "$dir/ic_launcher.webp" "$dir/ic_launcher_round.webp" "$dir/ic_launcher_foreground.webp"
-              cp public/pwa-512x512.png "$dir/ic_launcher.png"
-              cp public/pwa-512x512.png "$dir/ic_launcher_round.png"
-              cp public/pwa-512x512.png "$dir/ic_launcher_foreground.png"
-            done
-            if [ -f android/app/src/main/res/values/ic_launcher_background.xml ]; then
-              sed -i 's/#[0-9a-fA-F]\{6,8\}/#1A0A06/g' android/app/src/main/res/values/ic_launcher_background.xml
-            fi
-          fi
+          node scripts/configure-android.mjs
 
       - name: Build Native-Signed Release APK & Verify Direct Install Compatibility
         run: |
@@ -163,7 +78,7 @@ jobs:
           cp "$APK_OUT" Chogan-e-Jahanami.apk
 
           BUILD_TOOLS=$(ls -d "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"/build-tools/* | sort -V | tail -n 1)
-          echo "=== Verifying APK alignment (4-byte uncompressed resources.arsc) ==="
+          echo "=== Verifying APK alignment ==="
           "$BUILD_TOOLS/zipalign" -c -v 4 Chogan-e-Jahanami.apk | tail -n 15
           echo "=== Checking resources.arsc is Stored (uncompressed) ==="
           unzip -lv Chogan-e-Jahanami.apk | grep resources.arsc
