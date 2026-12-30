@@ -40,6 +40,7 @@ import type {
   RealmId,
   ResourceKind,
   ResourceNodeState,
+  SafeZoneState,
   SudoDropState,
   TeamId,
   TrapState,
@@ -111,6 +112,7 @@ export class GameSimulation {
   public hooks: HookState[] = [];
   public animals: AnimalState[] = [];
   public traps: TrapState[] = [];
+  public safeZones: SafeZoneState[] = [];
   public projectiles: ProjectileState[] = [];
   public turret: TurretState | null = null;
 
@@ -130,6 +132,7 @@ export class GameSimulation {
   private weatherTickAccum = new Map<string, number>();
   private skeletonWander = new Map<string, { angle: number; timer: number }>();
   private dashPrime = new Map<string, { timer: number; targetId: string | null }>();
+  private projHitTargets = new Map<string, Set<string>>();
   private difficulty: Difficulty = 'normal';
   private centerTickAccum = 0;
   private rallyPoints: Record<TeamId, { x: number; z: number; timer: number }> = {
@@ -194,6 +197,12 @@ export class GameSimulation {
     this.hooks = [];
     this.animals = [];
     this.traps = [];
+    this.safeZones = [
+      { id: 'safe_n', x: 0, z: -30, radius: 9.5 },
+      { id: 'safe_s', x: 0, z: 30, radius: 9.5 },
+      { id: 'safe_w', x: -30, z: 0, radius: 9.5 },
+      { id: 'safe_e', x: 30, z: 0, radius: 9.5 },
+    ];
     this.projectiles = [];
     this.turret = null;
     this.pendingEvents = [];
@@ -207,6 +216,7 @@ export class GameSimulation {
     this.weatherTickAccum.clear();
     this.skeletonWander.clear();
     this.dashPrime.clear();
+    this.projHitTargets.clear();
     this.centerTickAccum = 0;
     this.rngSeed = (Date.now() & 0xfffffff) || 4242;
 
@@ -1185,8 +1195,8 @@ export class GameSimulation {
         const labelMap: Record<WeatherKind, string> = {
           clear: 'آسمان صاف شد',
           rain: 'باران بهاری! (+شفا) 🌧️',
-          acid_rain: 'باران اسیدی! (نیمه خودی امن) ☢️',
-          ash_rain: 'باران خاکستر! (نیمه خودی امن) 🌋',
+          acid_rain: 'باران اسیدی! وارد زمین بی‌طرف شوید! ☢️',
+          ash_rain: 'باران خاکستر! وارد زمین بی‌طرف شوید! 🌋',
           wind: 'تندباد شدید! 💨',
           sandstorm: 'طوفان گرد و غبار! 🏜️',
         };
@@ -1259,9 +1269,9 @@ export class GameSimulation {
           });
         }
       } else if (kind === 'acid_rain' || kind === 'ash_rain') {
-        // Safe inside your own team's half of the map! (Blue home half: x <= 0, Red home half: x >= 0)
-        const inOwnHalf = f.team === 'blue' ? f.x <= 0 : f.x >= 0;
-        if (inOwnHalf || f.invulnTimer > 0) continue;
+        // Damaging rains are completely neutralized inside any Neutral Safe Ground zone!
+        const inNeutralSafe = this.isInNeutralSafeZone(f.x, f.z);
+        if (inNeutralSafe || f.invulnTimer > 0) continue;
 
         const armor = getArmorPreset(f.armorId);
         const resist = armor?.weatherResist ?? 0;
@@ -1279,6 +1289,15 @@ export class GameSimulation {
         });
       }
     }
+  }
+
+  private isInNeutralSafeZone(x: number, z: number): boolean {
+    for (const sz of this.safeZones) {
+      if (distSq(x, z, sz.x, sz.z) <= sz.radius * sz.radius) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private findSafeRespawnPoint(team: TeamId): { x: number; z: number } {
@@ -1787,9 +1806,11 @@ export class GameSimulation {
                 ? 0.3
                 : weapon === 'pistol'
                   ? 0.34
-                  : weapon === 'cleaver'
-                    ? 0.38
-                    : 0.35;
+                  : weapon === 'rifle'
+                    ? 0.36
+                    : weapon === 'cleaver'
+                      ? 0.38
+                      : 0.35;
         const atkSpeedMult =
           f.hasteTimer > 0 ? 0.62 : f.crippledTimer > 0 ? 1.55 : 1.0;
         f.swingCooldown = (sw ? baseCd * sw.cooldownMultiplier : baseCd) * cdMul * atkSpeedMult;
@@ -1893,6 +1914,7 @@ export class GameSimulation {
             damage: Math.round(f.attackPower * sw.damageMultiplier),
             life: 0.62,
             facing: f.facing,
+            piercing: true,
           });
           this.emitEvent({
             type: 'pistol_shot',
@@ -1925,7 +1947,8 @@ export class GameSimulation {
             team: f.team,
           });
         } else if (!sw && weapon === 'rifle') {
-          const spd = 48;
+          // Equalized normal rifle shot: same 1.0x damage as every other hero, single-target hit!
+          const spd = 44;
           this.projectiles.push({
             id: `proj_${this.nextProjId++}`,
             ownerId: f.id,
@@ -1935,9 +1958,10 @@ export class GameSimulation {
             z: f.z + fz * 1.3,
             vx: fx * spd,
             vz: fz * spd,
-            damage: Math.round(f.attackPower * 1.12),
+            damage: Math.round(f.attackPower * 1.0),
             life: 0.48,
             facing: f.facing,
+            piercing: false,
           });
           this.emitEvent({
             type: 'pistol_shot',
@@ -2216,27 +2240,24 @@ export class GameSimulation {
         });
       }
     } else if (effectiveStyle === 'shahin') {
-      // Shahin's Piercing Triple Sniper Barrage!
+      // Shahin's Precision Magic Shot: cuts the struck enemy's health by 50%!
       f.swingTimer = 0.36;
-      const spd = 54;
-      for (const off of [-0.12, 0, 0.12]) {
-        const ang = f.facing + off;
-        const bx = Math.sin(ang);
-        const bz = Math.cos(ang);
-        this.projectiles.push({
-          id: `proj_${this.nextProjId++}`,
-          ownerId: f.id,
-          kind: 'sniper_beam',
-          team: f.team,
-          x: f.x + bx * 1.4,
-          z: f.z + bz * 1.4,
-          vx: bx * spd,
-          vz: bz * spd,
-          damage: Math.round(f.attackPower * 1.45),
-          life: 0.65,
-          facing: ang,
-        });
-      }
+      const spd = 56;
+      this.projectiles.push({
+        id: `proj_${this.nextProjId++}`,
+        ownerId: f.id,
+        kind: 'sniper_beam',
+        team: f.team,
+        x: f.x + fx * 1.4,
+        z: f.z + fz * 1.4,
+        vx: fx * spd,
+        vz: fz * spd,
+        damage: Math.round(f.attackPower * 1.0),
+        life: 0.72,
+        facing: f.facing,
+        halfHealthSpecial: true,
+        piercing: false,
+      });
     } else if (effectiveStyle === 'gholam') {
       // Gholam's Giant Explosive Hellfire Magma Ball!
       f.swingTimer = 0.42;
@@ -3613,6 +3634,7 @@ export class GameSimulation {
 
       // Fast projectiles: Pistol, Sniper, Shotgun, Arcane Bolt, Daggers, Turret, Frost Minigun, Plasma Wave!
       if (expired) {
+        this.projHitTargets.delete(p.id);
         this.projectiles.splice(i, 1);
         continue;
       }
@@ -3628,20 +3650,30 @@ export class GameSimulation {
       const isSniper = p.kind === 'sniper_beam';
       const isShotgun = p.kind === 'shotgun_pellet';
       const isArcane = p.kind === 'arcane_bolt';
+      const canPierce = isPlasma || Boolean(p.piercing);
+      let hitSet = this.projHitTargets.get(p.id);
 
       for (const target of this.fighters) {
         if (!target.alive || target.team === p.team || target.invulnTimer > 0) continue;
-        const hitR = isPlasma ? 2.15 : isDagger || isTurret || isSniper || isArcane ? 1.7 : 1.45;
+        if (hitSet?.has(target.id)) continue;
+        const hitR = isPlasma ? 2.15 : isDagger || isTurret || isSniper || isArcane ? 1.65 : 1.45;
         if (distSq(p.x, p.z, target.x, target.z) <= hitR * hitR) {
-          const dealt = this.applyArmorDefense(target, p.damage, attacker);
+          if (canPierce) {
+            if (!hitSet) {
+              hitSet = new Set<string>();
+              this.projHitTargets.set(p.id, hitSet);
+            }
+            hitSet.add(target.id);
+          }
+          const dealt = p.halfHealthSpecial
+            ? Math.max(1, Math.round(target.hp * 0.5))
+            : this.applyArmorDefense(target, p.damage, attacker);
           target.hp -= dealt;
           target.hitFlashTimer = 0.2;
-          target.vx += nx * (isShotgun ? 14 : isTurret ? 7.5 : isDagger || isSniper ? 12 : 10);
-          target.vz += nz * (isShotgun ? 14 : isTurret ? 7.5 : isDagger || isSniper ? 12 : 10);
+          target.vx += nx * (isShotgun ? 14 : isTurret ? 7.5 : isDagger ? 12 : 9.5);
+          target.vz += nz * (isShotgun ? 14 : isTurret ? 7.5 : isDagger ? 12 : 9.5);
           if (isFrost) {
             target.slowTimer = Math.max(target.slowTimer ?? 0, 1.8);
-          } else if (isSniper && target.berserkTimer <= 0) {
-            target.stunTimer = Math.max(target.stunTimer, 0.35);
           } else if (isShotgun) {
             target.burnTimer = Math.max(target.burnTimer, 2.2);
             if (attacker) this.burnState.set(target.id, { ownerId: attacker.id, accum: 0 });
@@ -3653,27 +3685,29 @@ export class GameSimulation {
             actorId: p.ownerId,
             targetId: target.id,
             damage: dealt,
-            comicWord: isFrost
-              ? 'یخ زدی!'
-              : isSniper
-                ? 'تک‌تیر! 🎯'
-                : isShotgun
-                  ? 'شاتگان! 💥'
-                  : isArcane
-                    ? 'آذرخش! ⚡'
-                    : isPlasma
-                      ? 'پلاسما!'
-                      : isTurret
-                        ? 'رگبار!'
-                        : isDagger
-                          ? 'چاقو!'
-                          : 'بنگ!',
+            comicWord: p.halfHealthSpecial
+              ? 'نصف جان! 🎯'
+              : isFrost
+                ? 'یخ زدی!'
+                : isSniper
+                  ? 'تک‌تیر!'
+                  : isShotgun
+                    ? 'شاتگان! 💥'
+                    : isArcane
+                      ? 'آذرخش! ⚡'
+                      : isPlasma
+                        ? 'پلاسما!'
+                        : isTurret
+                          ? 'رگبار!'
+                          : isDagger
+                            ? 'چاقو!'
+                            : 'بنگ!',
             team: p.team,
           });
           if (target.hp <= 0 && attacker) {
             this.handleFighterDefeated(attacker, target);
           }
-          if (!isPlasma && !isSniper) {
+          if (!canPierce) {
             hitBullet = true;
             break;
           }
@@ -3683,9 +3717,13 @@ export class GameSimulation {
       if (!hitBullet) {
         for (const npc of this.npcs) {
           if (!npc.alive) continue;
+          if (hitSet?.has(npc.id)) continue;
           const r = npc.radius + 0.85;
           if (distSq(p.x, p.z, npc.x, npc.z) <= r * r) {
-            npc.hp -= p.damage;
+            const npcDealt = p.halfHealthSpecial
+              ? Math.max(1, Math.round(npc.hp * 0.5))
+              : p.damage;
+            npc.hp -= npcDealt;
             npc.hitFlashTimer = 0.18;
             npc.vx += nx * 8;
             npc.vz += nz * 8;
@@ -3695,8 +3733,8 @@ export class GameSimulation {
               z: npc.z,
               actorId: p.ownerId,
               targetId: npc.id,
-              damage: p.damage,
-              comicWord: 'تق!',
+              damage: npcDealt,
+              comicWord: p.halfHealthSpecial ? 'نصف جان! 🎯' : 'تق!',
               npcKind: npc.kind,
               team: p.team,
             });
@@ -3743,6 +3781,7 @@ export class GameSimulation {
       }
 
       if (hitBullet) {
+        this.projHitTargets.delete(p.id);
         this.projectiles.splice(i, 1);
       }
     }
@@ -4383,6 +4422,7 @@ export class GameSimulation {
       hooks: this.hooks.map((h) => ({ ...h })),
       animals: this.animals.map((a) => ({ ...a })),
       traps: this.traps.map((t) => ({ ...t })),
+      safeZones: this.safeZones.map((sz) => ({ ...sz })),
       projectiles: this.projectiles.map((p) => ({ ...p })),
       turret: this.turret ? { ...this.turret } : null,
       events,

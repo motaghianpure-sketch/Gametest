@@ -1304,7 +1304,7 @@ export const HERO_PRESETS: HeroPreset[] = [
   {
     style: 'shahin',
     titleFa: 'شاهین تک‌تیرانداز',
-    subtitleFa: 'تفنگ تک‌تیر · شلیک سه‌گانه · اسرار: نامرئی شدن',
+    subtitleFa: 'تفنگ تک‌تیر · جادو: کم کردن ۵۰٪ جان · اسرار: نامرئی شدن',
     weapon: 'rifle',
     weaponNameFa: 'تک‌تیرانداز',
     specialNameFa: 'شکار شاهین',
@@ -1585,6 +1585,13 @@ export interface TrapState {
   radius: number;
 }
 
+export interface SafeZoneState {
+  id: string;
+  x: number;
+  z: number;
+  radius: number;
+}
+
 export interface ProjectileState {
   id: string;
   ownerId: string;
@@ -1598,6 +1605,8 @@ export interface ProjectileState {
   life: number;
   splashRadius?: number;
   facing?: number;
+  halfHealthSpecial?: boolean;
+  piercing?: boolean;
 }
 
 export interface NpcState {
@@ -1729,6 +1738,7 @@ export interface MatchSnapshot {
   hooks: HookState[];
   animals: AnimalState[];
   traps: TrapState[];
+  safeZones?: SafeZoneState[];
   projectiles: ProjectileState[];
   turret: TurretState | null;
   events: GameEvent[];

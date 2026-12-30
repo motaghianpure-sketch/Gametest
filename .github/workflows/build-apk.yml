@@ -45,13 +45,95 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Configure Android Manifest, Version & Launcher Icons
+      - name: Generate Release Keystore & Configure Android Project for Direct APK Install
         run: |
-          sed -i "s/versionCode [0-9]*/versionCode ${{ github.run_number }}/" android/app/build.gradle
-          sed -i "s/versionName \"[^\"]*\"/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle
+          # 1. Create or decode PKCS12 keystore signed with universal SHA256withRSA (Android 5.1 through 16 compatible)
+          if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > android/app/release.keystore
+          else
+            keytool -genkeypair -v \
+              -keystore android/app/release.keystore \
+              -storetype PKCS12 \
+              -alias chogan \
+              -keyalg RSA \
+              -sigalg SHA256withRSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass 123456 \
+              -keypass 123456 \
+              -dname "CN=ChoganJahanami, OU=Game, O=Chogan, L=Tehran, S=Tehran, C=IR"
+          fi
 
-          sed -i 's/<application/<application android:usesCleartextTraffic="true" android:hardwareAccelerated="true"/' android/app/src/main/AndroidManifest.xml
+          # 2. Configure SDK versions, native Gradle v1+v2+v3 signingConfigs, legacy jniLibs packaging & Manifest
+          node -e '
+            const fs = require("fs");
+            const runNum = parseInt(process.env.GITHUB_RUN_NUMBER || "1", 10);
 
+            // Set universal minSdkVersion=22 & targetSdkVersion=34 so Android 5.1–16 Package Installers & Google Files install cleanly
+            const varsPath = "android/variables.gradle";
+            if (fs.existsSync(varsPath)) {
+              let vars = fs.readFileSync(varsPath, "utf8");
+              vars = vars.replace(/minSdkVersion\s*=\s*\d+/, "minSdkVersion = 22");
+              vars = vars.replace(/targetSdkVersion\s*=\s*\d+/, "targetSdkVersion = 34");
+              fs.writeFileSync(varsPath, vars, "utf8");
+            }
+
+            // Inject native Gradle signingConfigs.release + uncompressed resources.arsc & legacy jniLibs packaging
+            const gradlePath = "android/app/build.gradle";
+            let gradle = fs.readFileSync(gradlePath, "utf8");
+            gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${runNum}`);
+            gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "1.0.${runNum}"`);
+
+            const signingBlock = `
+                signingConfigs {
+                    release {
+                        storeFile file("release.keystore")
+                        storePassword "123456"
+                        keyAlias "chogan"
+                        keyPassword "123456"
+                        enableV1Signing true
+                        enableV2Signing true
+                        enableV3Signing true
+                        enableV4Signing false
+                    }
+                }
+                packagingOptions {
+                    jniLibs {
+                        useLegacyPackaging = true
+                    }
+                }
+            `;
+
+            if (!gradle.includes("signingConfigs {")) {
+              gradle = gradle.replace(/buildTypes\s*\{/, `${signingBlock}\n    buildTypes {`);
+            }
+            gradle = gradle.replace(
+              /release\s*\{/,
+              "release {\n            signingConfig signingConfigs.release\n            debuggable false"
+            );
+            fs.writeFileSync(gradlePath, gradle, "utf8");
+
+            // Cleanly patch AndroidManifest.xml without duplicating attributes
+            const manifestPath = "android/app/src/main/AndroidManifest.xml";
+            let manifest = fs.readFileSync(manifestPath, "utf8");
+            const appOpenMatch = manifest.match(/<application\b[^>]*>/);
+            if (appOpenMatch) {
+              let tag = appOpenMatch[0];
+              if (!tag.includes("usesCleartextTraffic")) {
+                tag = tag.replace("<application", "<application android:usesCleartextTraffic=\"true\"");
+              }
+              if (!tag.includes("hardwareAccelerated")) {
+                tag = tag.replace("<application", "<application android:hardwareAccelerated=\"true\"");
+              }
+              if (!tag.includes("extractNativeLibs")) {
+                tag = tag.replace("<application", "<application android:extractNativeLibs=\"true\"");
+              }
+              manifest = manifest.replace(appOpenMatch[0], tag);
+            }
+            fs.writeFileSync(manifestPath, manifest, "utf8");
+          '
+
+          # 3. Copy launcher PNG icons ONLY into density mipmap folders (skip mipmap-anydpi-v26 to prevent Duplicate resources)
           if [ -f public/pwa-512x512.png ]; then
             rm -f android/app/src/main/res/mipmap-anydpi-v26/ic_launcher*.png
             for dir in android/app/src/main/res/mipmap-*; do
@@ -69,36 +151,28 @@ jobs:
             fi
           fi
 
-      - name: Build, Align and Sign Release APK (v1 + v2 + v3)
+      - name: Build Native-Signed Release APK & Verify Direct Install Compatibility
         run: |
           cd android
           chmod +x gradlew
           ./gradlew assembleRelease
           cd ..
 
-          if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
-            echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > release.keystore
-          else
-            keytool -genkeypair -v -keystore release.keystore -alias chogan \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass 123456 -keypass 123456 \
-              -dname "CN=ChoganJahanami, OU=Game, O=Chogan, L=Tehran, S=Tehran, C=IR"
+          APK_OUT="android/app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$APK_OUT" ]; then
+            APK_OUT=$(ls android/app/build/outputs/apk/release/*.apk | head -n 1)
           fi
+          cp "$APK_OUT" Chogan-e-Jahanami.apk
 
           BUILD_TOOLS=$(ls -d "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"/build-tools/* | sort -V | tail -n 1)
-          APK_IN=$(ls android/app/build/outputs/apk/release/*.apk | head -n 1)
-          "$BUILD_TOOLS/zipalign" -f -p 4 "$APK_IN" app-aligned.apk
-          "$BUILD_TOOLS/apksigner" sign \
-            --v1-signing-enabled true \
-            --v2-signing-enabled true \
-            --v3-signing-enabled true \
-            --ks release.keystore \
-            --ks-key-alias chogan \
-            --ks-pass pass:123456 \
-            --key-pass pass:123456 \
-            --out Chogan-e-Jahanami.apk \
-            app-aligned.apk
-          "$BUILD_TOOLS/apksigner" verify --verbose Chogan-e-Jahanami.apk
+          echo "=== Verifying APK alignment (4-byte uncompressed resources.arsc) ==="
+          "$BUILD_TOOLS/zipalign" -c -v 4 Chogan-e-Jahanami.apk | tail -n 15
+          echo "=== Checking resources.arsc is Stored (uncompressed) ==="
+          unzip -lv Chogan-e-Jahanami.apk | grep resources.arsc
+          echo "=== Verifying APK v1 + v2 + v3 Signatures ==="
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs Chogan-e-Jahanami.apk
+          echo "=== Verifying Manifest & Package Info ==="
+          "$BUILD_TOOLS/aapt2" dump badging Chogan-e-Jahanami.apk | head -n 20
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
@@ -111,6 +185,6 @@ jobs:
         with:
           tag_name: latest-apk
           name: "چوگان جهنمی — نسخه مستقیم اندروید (APK)"
-          body: "فایل **Chogan-e-Jahanami.apk** را مستقیماً روی گوشی اندروید دانلود و با یک لمس نصب کنید."
+          body: "فایل **Chogan-e-Jahanami.apk** را مستقیماً از همین بخش **Releases** دانلود کنید (فایل داخل Actions به صورت ZIP است و باید اکسترکت شود). هنگام نصب در گوگل فایلز، اگر پیام Play Protect دیدید روی «جزئیات بیشتر ← نصب به هر حال» بزنید و در صورت وجود نسخه قبلی، اول آن را حذف کنید."
           files: Chogan-e-Jahanami.apk
           make_latest: true

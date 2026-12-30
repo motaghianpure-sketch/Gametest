@@ -235,6 +235,7 @@ export class IceArenaEngine {
   private dropMeshes = new Map<string, THREE.Mesh>();
   private animalMeshes = new Map<string, THREE.Group>();
   private trapMeshes = new Map<string, THREE.Group>();
+  private safeZoneMeshes = new Map<string, THREE.Group>();
   private projectileMeshes = new Map<string, THREE.Group>();
   private hookVisuals = new Map<string, { head: THREE.Group; chain: THREE.Mesh }>();
   private turretRig: TurretRig | null = null;
@@ -962,6 +963,8 @@ export class IceArenaEngine {
       this.resourceMeshes.clear();
       for (const mesh of this.trapMeshes.values()) this.scene.remove(mesh);
       this.trapMeshes.clear();
+      for (const mesh of this.safeZoneMeshes.values()) this.scene.remove(mesh);
+      this.safeZoneMeshes.clear();
       this.syncVisualEntities(this.currentSnapshot, 0.016);
     }
   }
@@ -1498,6 +1501,9 @@ export class IceArenaEngine {
 
     for (const mesh of this.trapMeshes.values()) this.scene.remove(mesh);
     this.trapMeshes.clear();
+
+    for (const mesh of this.safeZoneMeshes.values()) this.scene.remove(mesh);
+    this.safeZoneMeshes.clear();
 
     for (const mesh of this.projectileMeshes.values()) this.scene.remove(mesh);
     this.projectileMeshes.clear();
@@ -2987,6 +2993,106 @@ export class IceArenaEngine {
       if (!aliveTrapKeys.has(key)) {
         this.scene.remove(mesh);
         this.trapMeshes.delete(key);
+      }
+    }
+
+    // Sync Neutral Safe Grounds (Sanctuaries that neutralize damaging acid & ash rains!)
+    const isDangerRain =
+      snap.weather?.kind === 'acid_rain' || snap.weather?.kind === 'ash_rain';
+    const aliveSafeIds = new Set<string>();
+    for (const sz of snap.safeZones ?? []) {
+      aliveSafeIds.add(sz.id);
+      let mesh = this.safeZoneMeshes.get(sz.id);
+      if (!mesh) {
+        mesh = new THREE.Group();
+        const pad = new THREE.Mesh(
+          new THREE.CylinderGeometry(sz.radius, sz.radius + 0.35, 0.14, 24),
+          new THREE.MeshStandardMaterial({
+            color: 0xdbeafe,
+            roughness: 0.72,
+            metalness: 0.08,
+            transparent: true,
+            opacity: 0.42,
+          })
+        );
+        pad.position.y = 0.07;
+        pad.receiveShadow = true;
+        mesh.add(pad);
+
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(sz.radius - 0.55, sz.radius + 0.12, 32),
+          new THREE.MeshBasicMaterial({
+            color: 0x34d399,
+            transparent: true,
+            opacity: 0.55,
+            side: THREE.DoubleSide,
+          })
+        );
+        ring.name = 'safeRing';
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.16;
+        mesh.add(ring);
+
+        // 4 neutral stone boundary lantern pillars around the sanctuary rim
+        const pillarMat = new THREE.MeshStandardMaterial({
+          color: 0xe2e8f0,
+          roughness: 0.6,
+          metalness: 0.15,
+        });
+        const orbMat = new THREE.MeshBasicMaterial({ color: 0x6ee7b7 });
+        for (let k = 0; k < 4; k++) {
+          const ang = (k / 4) * Math.PI * 2 + Math.PI / 4;
+          const px = Math.cos(ang) * (sz.radius - 0.35);
+          const pz = Math.sin(ang) * (sz.radius - 0.35);
+          const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.8, 0.65), pillarMat);
+          pillar.position.set(px, 0.9, pz);
+          mesh.add(pillar);
+          const orb = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.42), orbMat);
+          orb.position.set(px, 2.02, pz);
+          mesh.add(orb);
+        }
+
+        // Translucent protective energy dome that activates visibly during acid/ash rain!
+        const dome = new THREE.Mesh(
+          new THREE.SphereGeometry(sz.radius, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5),
+          new THREE.MeshBasicMaterial({
+            color: 0x34d399,
+            transparent: true,
+            opacity: 0.16,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+          })
+        );
+        dome.name = 'safeDome';
+        dome.position.y = 0.1;
+        dome.visible = false;
+        mesh.add(dome);
+
+        mesh.position.set(sz.x, 0, sz.z);
+        this.scene.add(mesh);
+        this.safeZoneMeshes.set(sz.id, mesh);
+      }
+
+      const ringObj = mesh.getObjectByName('safeRing') as THREE.Mesh | undefined;
+      const domeObj = mesh.getObjectByName('safeDome') as THREE.Mesh | undefined;
+      if (ringObj) {
+        const rm = ringObj.material as THREE.MeshBasicMaterial;
+        rm.opacity = isDangerRain
+          ? 0.72 + Math.sin(this.elapsed * 5 + sz.x) * 0.2
+          : 0.32 + Math.sin(this.elapsed * 2 + sz.z) * 0.08;
+      }
+      if (domeObj) {
+        domeObj.visible = isDangerRain;
+        if (isDangerRain) {
+          const dm = domeObj.material as THREE.MeshBasicMaterial;
+          dm.opacity = 0.14 + Math.sin(this.elapsed * 4 + sz.z) * 0.05;
+        }
+      }
+    }
+    for (const [id, mesh] of this.safeZoneMeshes.entries()) {
+      if (!aliveSafeIds.has(id)) {
+        this.scene.remove(mesh);
+        this.safeZoneMeshes.delete(id);
       }
     }
 

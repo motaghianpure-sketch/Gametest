@@ -589,27 +589,33 @@ export function GameHud({
           {/* Active Temporary Weather Status Pill */}
           {snapshot.weather && snapshot.weather.kind !== 'clear' && (() => {
             const w = snapshot.weather;
-            const inOwnHalf = me
-              ? me.team === 'blue'
-                ? me.x <= 0
-                : me.x >= 0
+            const inNeutralSafe = me
+              ? (snapshot.safeZones ?? []).some((sz) => {
+                  const dx = me.x - sz.x;
+                  const dz = me.z - sz.z;
+                  return dx * dx + dz * dz <= sz.radius * sz.radius;
+                })
               : false;
             const meta =
               w.kind === 'acid_rain'
                 ? {
-                    label: inOwnHalf ? 'باران اسیدی · نیمه خودی امن' : 'باران اسیدی · برگرد به نیمه خودی!',
-                    cls: inOwnHalf
-                      ? 'bg-emerald-950/75 border-emerald-400/45 text-emerald-200'
+                    label: inNeutralSafe
+                      ? 'باران اسیدی · زمین بی‌طرف (امن)'
+                      : 'باران اسیدی · برو به زمین بی‌طرف!',
+                    cls: inNeutralSafe
+                      ? 'bg-emerald-950/75 border-emerald-400/50 text-emerald-200'
                       : 'bg-lime-950/80 border-lime-400/60 text-lime-200',
-                    icon: inOwnHalf ? ShieldCheck : CloudRain,
+                    icon: inNeutralSafe ? ShieldCheck : CloudRain,
                   }
                 : w.kind === 'ash_rain'
                   ? {
-                      label: inOwnHalf ? 'باران خاکستر · نیمه خودی امن' : 'باران خاکستر · برگرد به نیمه خودی!',
-                      cls: inOwnHalf
-                        ? 'bg-emerald-950/75 border-emerald-400/45 text-emerald-200'
+                      label: inNeutralSafe
+                        ? 'باران خاکستر · زمین بی‌طرف (امن)'
+                        : 'باران خاکستر · برو به زمین بی‌طرف!',
+                      cls: inNeutralSafe
+                        ? 'bg-emerald-950/75 border-emerald-400/50 text-emerald-200'
                         : 'bg-orange-950/80 border-orange-400/60 text-orange-200',
-                      icon: inOwnHalf ? ShieldCheck : Flame,
+                      icon: inNeutralSafe ? ShieldCheck : Flame,
                     }
                   : w.kind === 'rain'
                     ? {
@@ -713,6 +719,28 @@ export function GameHud({
                         cy={(t.z / ARENA_RADIUS) * 43}
                         r={Math.max(1.5, (t.radius / ARENA_RADIUS) * 43)}
                         fill={fill}
+                      />
+                    );
+                  })}
+                  {/* Neutral Safe Grounds (Neutralize Damaging Acid/Ash Rains) */}
+                  {(snapshot.safeZones ?? []).map((sz) => {
+                    const isDangerRain =
+                      snapshot.weather?.kind === 'acid_rain' ||
+                      snapshot.weather?.kind === 'ash_rain';
+                    return (
+                      <circle
+                        key={sz.id}
+                        cx={(sz.x / ARENA_RADIUS) * 43}
+                        cy={(sz.z / ARENA_RADIUS) * 43}
+                        r={Math.max(3.6, (sz.radius / ARENA_RADIUS) * 43)}
+                        fill={
+                          isDangerRain
+                            ? 'rgba(52, 211, 153, 0.38)'
+                            : 'rgba(226, 232, 240, 0.16)'
+                        }
+                        stroke={isDangerRain ? '#34d399' : '#cbd5e1'}
+                        strokeWidth={isDangerRain ? '1.3' : '0.8'}
+                        strokeDasharray="2 1.4"
                       />
                     );
                   })}
