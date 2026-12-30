@@ -84,32 +84,30 @@ jobs:
             gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${runNum}`);
             gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "1.0.${runNum}"`);
 
-            const signingBlock = `
-                signingConfigs {
-                    release {
-                        storeFile file("release.keystore")
-                        storePassword "123456"
-                        keyAlias "chogan"
-                        keyPassword "123456"
-                        enableV1Signing true
-                        enableV2Signing true
-                        enableV3Signing true
-                        enableV4Signing false
-                    }
-                }
-                packagingOptions {
-                    jniLibs {
-                        useLegacyPackaging = true
-                    }
-                }
-            `;
+            const signingBlock = `    signingConfigs {
+        release {
+            storeFile file("release.keystore")
+            storePassword "123456"
+            keyAlias "chogan"
+            keyPassword "123456"
+            enableV1Signing true
+            enableV2Signing true
+            enableV3Signing true
+            enableV4Signing false
+        }
+    }
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }`;
 
-            if (!gradle.includes("signingConfigs {")) {
-              gradle = gradle.replace(/buildTypes\s*\{/, `${signingBlock}\n    buildTypes {`);
+            if (!/buildTypes\s*\{\s*release\s*\{/.test(gradle)) {
+              throw new Error("Could not find buildTypes { release { in android/app/build.gradle");
             }
             gradle = gradle.replace(
-              /release\s*\{/,
-              "release {\n            signingConfig signingConfigs.release\n            debuggable false"
+              /buildTypes\s*\{\s*release\s*\{/,
+              `${signingBlock}\n    buildTypes {\n        release {\n            signingConfig signingConfigs.release\n            debuggable false`
             );
             fs.writeFileSync(gradlePath, gradle, "utf8");
 
