@@ -57,7 +57,8 @@ writeFile(
 `
 );
 
-// 2. Zero-dependency app/build.gradle covering Android 6.0 (API 23) through Android 16+ (targetSdk 35)
+// 2. Zero-dependency app/build.gradle covering Android 6.0 (API 23) through Android 16+
+// Signed explicitly via zipalign -p 4 + apksigner (V1 + V2 + V3) in CI for universal install compatibility
 writeFile(
   'app/build.gradle',
   `plugins {
@@ -65,15 +66,15 @@ writeFile(
 }
 
 android {
-    namespace 'com.choganjahanami.game'
+    namespace 'com.choganjahanami.arena'
     compileSdk 35
 
     defaultConfig {
-        applicationId 'com.choganjahanami.game'
+        applicationId 'com.choganjahanami.arena'
         minSdk 23
-        targetSdk 35
+        targetSdk 34
         versionCode ${runNum}
-        versionName "2.0.${runNum}"
+        versionName "2.1.${runNum}"
     }
 
     compileOptions {
@@ -81,28 +82,11 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 
-    signingConfigs {
-        release {
-            storeFile file('release.keystore')
-            storePassword 'chogan_release_2026'
-            keyAlias 'chogan'
-            keyPassword 'chogan_release_2026'
-            enableV1Signing true
-            enableV2Signing true
-            enableV3Signing false
-            enableV4Signing false
-        }
-    }
-
     buildTypes {
         release {
-            signingConfig signingConfigs.release
             minifyEnabled false
             shrinkResources false
             debuggable false
-        }
-        debug {
-            debuggable true
         }
     }
 }
@@ -116,7 +100,8 @@ dependencies {
 writeFile(
   'app/src/main/AndroidManifest.xml',
   `<?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    android:installLocation="auto">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -160,8 +145,8 @@ writeFile(
 
 // 5. Pure native Android WebView Activity serving dist/ from https://localhost (Android 6–16)
 writeFile(
-  'app/src/main/java/com/choganjahanami/game/MainActivity.java',
-  `package com.choganjahanami.game;
+  'app/src/main/java/com/choganjahanami/arena/MainActivity.java',
+  `package com.choganjahanami.arena;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
@@ -392,10 +377,14 @@ public class MainActivity extends Activity {
 `
 );
 
-// 6. Copy built dist/ web assets into android/app/src/main/assets/public/
+// 6. Copy built dist/ web assets into android/app/src/main/assets/public/ (excluding unused debug screenshots)
 const publicAssetsDir = path.join(androidDir, 'app/src/main/assets/public');
 fs.mkdirSync(publicAssetsDir, { recursive: true });
-fs.cpSync(distDir, publicAssetsDir, { recursive: true, force: true });
+fs.cpSync(distDir, publicAssetsDir, {
+  recursive: true,
+  force: true,
+  filter: (src) => !src.includes(`${path.sep}aistudio`) && !src.endsWith(`${path.sep}sw.js`),
+});
 
 // 7. Copy launcher icon into standard density mipmap folders (CI resizes per density when ImageMagick is present)
 const srcIcon = fs.existsSync(path.resolve('public/pwa-192x192.png'))
@@ -410,4 +399,4 @@ if (fs.existsSync(srcIcon)) {
   }
 }
 
-console.log(`[generate-android-project] Built pure native Android project (minSdk=23, targetSdk=35, versionCode=${runNum})`);
+console.log(`[generate-android-project] Built pure native Android project (id=com.choganjahanami.arena, minSdk=23, targetSdk=34, versionCode=${runNum})`);

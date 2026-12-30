@@ -35,19 +35,19 @@ jobs:
         run: |
           node scripts/generate-android-project.mjs
           if command -v convert >/dev/null 2>&1 && [ -f public/pwa-512x512.png ]; then
-            convert public/pwa-512x512.png -resize 48x48 android/app/src/main/res/mipmap-mdpi/ic_launcher.png
-            convert public/pwa-512x512.png -resize 72x72 android/app/src/main/res/mipmap-hdpi/ic_launcher.png
-            convert public/pwa-512x512.png -resize 96x96 android/app/src/main/res/mipmap-xhdpi/ic_launcher.png
-            convert public/pwa-512x512.png -resize 144x144 android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png
-            convert public/pwa-512x512.png -resize 192x192 android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
-            echo "Generated exact density PNG icons (48..192px)"
+            convert public/pwa-512x512.png -strip -resize 48x48 PNG32:android/app/src/main/res/mipmap-mdpi/ic_launcher.png
+            convert public/pwa-512x512.png -strip -resize 72x72 PNG32:android/app/src/main/res/mipmap-hdpi/ic_launcher.png
+            convert public/pwa-512x512.png -strip -resize 96x96 PNG32:android/app/src/main/res/mipmap-xhdpi/ic_launcher.png
+            convert public/pwa-512x512.png -strip -resize 144x144 PNG32:android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png
+            convert public/pwa-512x512.png -strip -resize 192x192 PNG32:android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+            echo "Generated clean RGBA PNG icons (48..192px)"
           fi
 
       - name: Restore Persistent Signing Keystore Cache
         uses: actions/cache@v4
         with:
           path: .android-signing
-          key: chogan-jahanami-keystore-v2
+          key: chogan-arena-keystore-v3
 
       - name: Generate or Reuse Release Keystore
         run: |
@@ -72,30 +72,49 @@ jobs:
             cp .android-signing/release.keystore android/app/release.keystore
           fi
 
-      - name: Build & Strictly Verify Universal APKs (Android 6.0 - 16)
+      - name: Build, Zipalign, Sign (V1+V2+V3) & Verify Release APK
         run: |
           set -euo pipefail
           cd android
-          gradle assembleRelease assembleDebug --no-daemon
+          gradle assembleRelease --no-daemon
           cd ..
 
-          cp android/app/build/outputs/apk/release/app-release.apk ChoganJahanami.apk
-          cp android/app/build/outputs/apk/debug/app-debug.apk ChoganJahanami_debug.apk
+          UNSIGNED_APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
+          if [ ! -f "$UNSIGNED_APK" ]; then
+            echo "Unsigned release APK not found at $UNSIGNED_APK"
+            ls -la android/app/build/outputs/apk/release/
+            exit 1
+          fi
 
           BUILD_TOOLS=$(ls -d "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"/build-tools/* | sort -V | tail -n 1)
           echo "Using Android Build Tools: $BUILD_TOOLS"
 
-          for APK in ChoganJahanami.apk ChoganJahanami_debug.apk; do
-            echo "========================================"
-            echo "Verifying $APK"
-            file "$APK"
-            "$BUILD_TOOLS/zipalign" -c 4 "$APK"
-            echo "zipalign -c 4: OK"
-            "$BUILD_TOOLS/apksigner" verify --verbose --min-sdk-version 23 --max-sdk-version 35 --print-certs "$APK"
-            BADGING=$("$BUILD_TOOLS/aapt2" dump badging "$APK")
-            printf '%s\n' "$BADGING" | head -n 20
-            unzip -lv "$APK" | grep resources.arsc
-          done
+          "$BUILD_TOOLS/zipalign" -f -p 4 "$UNSIGNED_APK" ChoganJahanami-aligned.apk
+
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks android/app/release.keystore \
+            --ks-type PKCS12 \
+            --ks-key-alias chogan \
+            --ks-pass pass:chogan_release_2026 \
+            --key-pass pass:chogan_release_2026 \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --v4-signing-enabled false \
+            --min-sdk-version 23 \
+            --out ChoganJahanami.apk \
+            ChoganJahanami-aligned.apk
+
+          rm -f ChoganJahanami-aligned.apk
+
+          echo "========================================"
+          echo "Strictly Verifying ChoganJahanami.apk"
+          file ChoganJahanami.apk
+          "$BUILD_TOOLS/zipalign" -c -p 4 ChoganJahanami.apk
+          echo "zipalign -c -p 4: OK"
+          "$BUILD_TOOLS/apksigner" verify --verbose --min-sdk-version 23 --max-sdk-version 35 --print-certs ChoganJahanami.apk
+          "$BUILD_TOOLS/aapt2" dump badging ChoganJahanami.apk | head -n 25
+          unzip -lv ChoganJahanami.apk | grep resources.arsc
 
           REL_BYTES=$(stat -c%s ChoganJahanami.apk)
           REL_MB=$(awk "BEGIN {printf \"%.2f\", $REL_BYTES/1048576}")
@@ -104,31 +123,27 @@ jobs:
           echo "REL_MB=$REL_MB" >> "$GITHUB_ENV"
           echo "REL_SHA=$REL_SHA" >> "$GITHUB_ENV"
 
-      - name: Upload APK Artifacts
+      - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ChoganJahanami-v2.0.${{ github.run_number }}
-          path: |
-            ChoganJahanami.apk
-            ChoganJahanami_debug.apk
+          name: ChoganJahanami-v2.1.${{ github.run_number }}
+          path: ChoganJahanami.apk
 
-      - name: Publish Direct Downloadable APK Release
+      - name: Publish Direct Downloadable Release APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.0.${{ github.run_number }}
-          name: "چوگان جهنمی v2.0.${{ github.run_number }} (اندروید ۶ تا ۱۶)"
+          tag_name: v2.1.${{ github.run_number }}
+          name: "چوگان جهنمی v2.1.${{ github.run_number }} (اندروید ۶ تا ۱۶)"
           body: |
             ### دانلود مستقیم فایل نصبی اندروید (سازگار با اندروید ۶ تا آخرین نسخه — ۳۲ و ۶۴ بیتی)
-            - **فایل اصلی:** `ChoganJahanami.apk`
+            - **فایل نصبی:** `ChoganJahanami.apk`
             - **حجم دقیق فایل:** `${{ env.REL_MB }} MB` (`${{ env.REL_BYTES }}` بایت)
             - **SHA-256:** `${{ env.REL_SHA }}`
-            - **فایل پشتیبان:** `ChoganJahanami_debug.apk`
+            - **شناسه پکیج:** `com.choganjahanami.arena`
 
             ⚠️ **نکات نصب بدون خطا:**
-            1. حتماً فایل `ChoganJahanami.apk` را از بخش **Assets** همین صفحه **Releases** دانلود کنید (فایل بخش Actions فشرده ZIP است).
-            2. پس از دانلود مطمئن شوید حجم فایل روی گوشی دقیقاً **${{ env.REL_MB }} مگابایت** باشد؛ اگر کمتر باشد یعنی دانلود ناقص قطع شده و اندروید پیام *Unable to parse the package* می‌دهد.
-            3. این نسخه کاملاً بدون وابستگی Capacitor/Cordova با شناسه جدید (`com.choganjahanami.game`) ساخته شده تا با هیچ نسخه قدیمی تداخل نداشته باشد.
-          files: |
-            ChoganJahanami.apk
-            ChoganJahanami_debug.apk
+            1. فایل `ChoganJahanami.apk` را مستقیماً از بخش **Assets** همین صفحه **Releases** دانلود کنید.
+            2. در صورت نمایش هشدار **Google Play Protect** روی گوشی، روی **More details ← Install anyway** بزنید (یا موقتاً در Google Play ← Play Protect اسکن را خاموش کنید).
+            3. در گوشی‌های سامسونگ (One UI 6/7) اگر **Auto Blocker** روشن است، از *Settings ← Security and privacy ← Auto Blocker* آن را خاموش کنید تا نصب APK آزاد شود.
+          files: ChoganJahanami.apk
           make_latest: true
