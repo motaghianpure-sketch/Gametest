@@ -264,7 +264,9 @@ export function GameHud({
                     ? 'radial-gradient(ellipse at center, rgba(0,0,0,0) 60%, rgba(168,85,247,0.16) 91%, rgba(88,28,135,0.28) 100%)'
                     : snapshot.realm === 'desert'
                       ? 'radial-gradient(ellipse at center, rgba(0,0,0,0) 64%, rgba(234,179,8,0.14) 92%, rgba(253,224,71,0.24) 100%)'
-                      : 'radial-gradient(ellipse at center, rgba(0,0,0,0) 62%, rgba(125,211,252,0.16) 91%, rgba(186,230,253,0.3) 100%)',
+                      : snapshot.realm === 'storm_temple'
+                        ? 'radial-gradient(ellipse at center, rgba(0,0,0,0) 60%, rgba(56,189,248,0.16) 90%, rgba(14,116,144,0.3) 100%)'
+                        : 'radial-gradient(ellipse at center, rgba(0,0,0,0) 62%, rgba(125,211,252,0.16) 91%, rgba(186,230,253,0.3) 100%)',
         }}
       />
 
@@ -432,11 +434,12 @@ export function GameHud({
               onClick={onCycleTrack}
               aria-label="تعویض موسیقی بازی"
               title={`تعویض موسیقی بازی: ${ROCK_TRACK_NAMES[rockTrackIndex]}`}
-              className="flex h-8 items-center gap-1 rounded-full bg-slate-950/65 border border-amber-300/30 px-2.5 text-[10px] font-black text-amber-200 hover:bg-amber-900/60 transition cursor-pointer tabular-nums-fa"
+              className="flex h-8 items-center gap-1 rounded-full bg-slate-950/65 border border-amber-300/30 px-2 sm:px-2.5 text-[10px] font-black text-amber-200 hover:bg-amber-900/60 transition cursor-pointer tabular-nums-fa whitespace-nowrap"
             >
-              <Disc3 className="h-3.5 w-3.5 text-amber-300" />
+              <Disc3 className="h-3.5 w-3.5 text-amber-300 shrink-0" />
               <span>
-                آهنگ {formatPersianNumber(rockTrackIndex + 1)}/{formatPersianNumber(ROCK_TRACK_NAMES.length)}
+                <span className="hidden sm:inline">آهنگ </span>
+                {formatPersianNumber(rockTrackIndex + 1)}/{formatPersianNumber(ROCK_TRACK_NAMES.length)}
               </span>
             </button>
             <button
@@ -629,15 +632,25 @@ export function GameHud({
                           cls: 'bg-amber-950/80 border-amber-400/55 text-amber-200',
                           icon: Wind,
                         }
-                      : {
-                          label: 'هوای بادی شدید',
-                          cls: 'bg-cyan-950/75 border-cyan-300/45 text-cyan-200',
-                          icon: Wind,
-                        };
+                      : w.kind === 'thunderstorm'
+                        ? {
+                            label: inNeutralSafe
+                              ? 'طوفان آذرخش · زمین بی‌طرف (امن)'
+                              : 'طوفان آذرخش (+انرژی · صاعقه)',
+                            cls: inNeutralSafe
+                              ? 'bg-emerald-950/85 border-emerald-400/50 text-emerald-200'
+                              : 'bg-sky-950/88 border-cyan-300/65 text-cyan-100',
+                            icon: inNeutralSafe ? ShieldCheck : Zap,
+                          }
+                        : {
+                            label: 'هوای بادی شدید',
+                            cls: 'bg-cyan-950/82 border-cyan-300/45 text-cyan-200',
+                            icon: Wind,
+                          };
             const WIcon = meta.icon;
             return (
               <div
-                className={`flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-black shadow-sm backdrop-blur-sm tabular-nums-fa ${meta.cls}`}
+                className={`flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-black shadow-sm tabular-nums-fa ${meta.cls}`}
               >
                 <WIcon className="h-3 w-3 shrink-0" />
                 <span>{meta.label}</span>
@@ -664,7 +677,9 @@ export function GameHud({
                           ? 'rgba(18, 16, 34, 0.92)'
                           : snapshot.realm === 'desert'
                             ? 'rgba(92, 52, 14, 0.88)'
-                            : 'rgba(10, 32, 54, 0.86)';
+                            : snapshot.realm === 'storm_temple'
+                              ? 'rgba(13, 27, 48, 0.92)'
+                              : 'rgba(10, 32, 54, 0.86)';
               const rimStroke =
                 snapshot.realm === 'volcano'
                   ? 'rgba(249, 115, 22, 0.55)'
@@ -678,7 +693,9 @@ export function GameHud({
                           ? 'rgba(168, 85, 247, 0.58)'
                           : snapshot.realm === 'desert'
                             ? 'rgba(250, 204, 21, 0.58)'
-                            : 'rgba(125, 211, 252, 0.45)';
+                            : snapshot.realm === 'storm_temple'
+                              ? 'rgba(34, 211, 238, 0.72)'
+                              : 'rgba(125, 211, 252, 0.45)';
               const laneStroke =
                 snapshot.realm === 'volcano'
                   ? 'rgba(251, 146, 60, 0.25)'
@@ -690,7 +707,9 @@ export function GameHud({
                         ? 'rgba(148, 163, 184, 0.22)'
                         : snapshot.realm === 'desert'
                           ? 'rgba(253, 224, 71, 0.28)'
-                          : 'rgba(186, 230, 253, 0.22)';
+                          : snapshot.realm === 'storm_temple'
+                            ? 'rgba(56, 189, 248, 0.36)'
+                            : 'rgba(186, 230, 253, 0.22)';
               return (
                 <div className="hud-minimap-box relative h-[78px] w-[78px] sm:h-[104px] sm:w-[104px] rounded-full bg-slate-950/82 border border-sky-200/30 p-1 shadow-[0_4px_16px_rgba(0,0,0,0.55)]">
                   <svg viewBox="-50 -50 100 100" className="h-full w-full">
@@ -698,7 +717,7 @@ export function GameHud({
                   {/* Causeway cross lanes */}
                   <line x1="-38" y1="0" x2="38" y2="0" stroke={laneStroke} strokeWidth="3.5" />
                   <line x1="0" y1="-38" x2="0" y2="38" stroke={laneStroke} strokeWidth="2.5" />
-                  {/* Environmental Hazards (Lava River, Swamp, Grave Traps, Caramel, Quicksand) */}
+                  {/* Environmental Hazards (Lava River, Swamp, Grave Traps, Caramel, Quicksand, Lightning Coils) */}
                   {(snapshot.traps ?? []).map((t) => {
                     const fill =
                       t.kind === 'lava_river'
@@ -711,7 +730,9 @@ export function GameHud({
                               ? 'rgba(245, 158, 11, 0.55)'
                               : t.kind === 'quicksand'
                                 ? 'rgba(217, 119, 6, 0.58)'
-                                : 'rgba(239, 68, 68, 0.45)';
+                                : t.kind === 'lightning_coil'
+                                  ? 'rgba(34, 211, 238, 0.72)'
+                                  : 'rgba(239, 68, 68, 0.45)';
                     return (
                       <circle
                         key={t.id}
@@ -722,11 +743,12 @@ export function GameHud({
                       />
                     );
                   })}
-                  {/* Neutral Safe Grounds (Neutralize Damaging Acid/Ash Rains) */}
+                  {/* Neutral Safe Grounds (Neutralize Damaging Acid/Ash Rains & Thunderstorms) */}
                   {(snapshot.safeZones ?? []).map((sz) => {
                     const isDangerRain =
                       snapshot.weather?.kind === 'acid_rain' ||
-                      snapshot.weather?.kind === 'ash_rain';
+                      snapshot.weather?.kind === 'ash_rain' ||
+                      snapshot.weather?.kind === 'thunderstorm';
                     return (
                       <circle
                         key={sz.id}
@@ -802,7 +824,7 @@ export function GameHud({
                         fill="#fbbf24"
                       />
                     ))}
-                  {/* Armed Volcano Traps */}
+                  {/* Armed Volcano & Lightning Coil Traps */}
                   {(snapshot.traps ?? [])
                     .filter((t) => t.armed)
                     .map((t) => (
@@ -811,7 +833,7 @@ export function GameHud({
                         cx={(t.x / ARENA_RADIUS) * 43}
                         cy={(t.z / ARENA_RADIUS) * 43}
                         r={1.7}
-                        fill="#f97316"
+                        fill={t.kind === 'lightning_coil' ? '#22d3ee' : '#f97316'}
                       />
                     ))}
                   {/* NPCs */}
@@ -822,8 +844,8 @@ export function GameHud({
                         key={n.id}
                         cx={(n.x / ARENA_RADIUS) * 43}
                         cy={(n.z / ARENA_RADIUS) * 43}
-                        r={n.kind === 'yeti' || n.kind === 'grizzly' ? 2.9 : 1.9}
-                        fill={n.kind === 'demon' ? '#ef4444' : '#fb923c'}
+                        r={n.kind === 'yeti' || n.kind === 'grizzly' || n.kind === 'storm_golem' ? 2.9 : 1.9}
+                        fill={n.kind === 'demon' ? '#ef4444' : n.kind === 'storm_golem' ? '#38bdf8' : '#fb923c'}
                       />
                     ))}
                   {/* Active Stationary Random Machine Gun Turret Marker */}
@@ -922,10 +944,10 @@ export function GameHud({
                   )}
                 </div>
 
-                {/* Translucent Cloud Dialogue Bubble */}
+                {/* Crisp Translucent Cloud Dialogue Bubble (zero backdrop-blur for smooth WebGL compositing) */}
                 <div
                   dir="rtl"
-                  className="relative rounded-2xl rounded-tl-sm bg-white/84 backdrop-blur-[2px] border border-slate-900/70 px-2.5 py-1 shadow-[0_3px_10px_rgba(15,23,42,0.42)]"
+                  className="relative rounded-2xl rounded-tl-sm bg-white/95 border border-slate-900/70 px-2.5 py-1 shadow-[0_3px_10px_rgba(15,23,42,0.42)]"
                 >
                   <div className="flex items-center gap-1 text-[9px] font-black leading-none text-slate-600 mb-0.5">
                     <span

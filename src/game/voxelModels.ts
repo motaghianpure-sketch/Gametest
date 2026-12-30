@@ -43,19 +43,40 @@ function makePixelCanvasTexture(
   size: number,
   draw: (ctx: CanvasRenderingContext2D, s: number) => void,
   repeat = 1,
-  maxAnisotropy = 8
+  maxAnisotropy = 8,
+  applyContrastPass = true
 ): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d')!;
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = true;
   draw(ctx, size);
+
+  // 64-bit HD contrast & micro-detail pass: deepens shadows & enriches color depth while keeping midtone brightness identical!
+  if (applyContrastPass) {
+    const img = ctx.getImageData(0, 0, size, size);
+    const data = img.data;
+    const contrast = 1.15;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] === 0) continue;
+      // Subtle 1px 64-bit micro-grain shimmer anchored around 0
+      const pIdx = i >>> 2;
+      const grain = (((pIdx * 1664525 + 1013904223) >>> 28) - 7.5) * 0.48;
+      let r = (data[i] - 128) * contrast + 128 + grain;
+      let g = (data[i + 1] - 128) * contrast + 128 + grain;
+      let b = (data[i + 2] - 128) * contrast + 128 + grain;
+      data[i] = r < 0 ? 0 : r > 255 ? 255 : r;
+      data[i + 1] = g < 0 ? 0 : g > 255 ? 255 : g;
+      data[i + 2] = b < 0 ? 0 : b > 255 ? 255 : b;
+    }
+    ctx.putImageData(img, 0, 0);
+  }
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  // 32-bit HD pixel-art filtering: razor-crisp pixel edges up close, silky anti-aliased mipmaps at distance
-  tex.magFilter = THREE.NearestFilter;
+  // 64-bit HD crisp linear filtering + high anisotropy for silky-smooth close-ups & sharp depth
+  tex.magFilter = THREE.LinearFilter;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.anisotropy = maxAnisotropy;
   if (repeat > 1) {
@@ -640,6 +661,63 @@ export function createVoxelTexturePack(maxAnisotropy: number): VoxelTexturePack 
     maxAnisotropy
   );
 
+  // 8. 64-BIT HD Storm Temple Obsidian-Slate & Electric Tesla Conduit Floor (معبد آذرخش)
+  const stormTempleFloor = makePixelCanvasTexture(
+    512,
+    (ctx, s) => {
+      const ramp = [
+        '#0c1626',
+        '#122036',
+        '#182b47',
+        '#1f3758',
+        '#27446b',
+        '#30537f',
+        '#3b6494',
+        '#4a77aa',
+      ];
+      const px = 2;
+      for (let by = 0; by < s; by += 128) {
+        for (let bx = 0; bx < s; bx += 128) {
+          const seed = ((bx * 7 + by * 13) / 128) & 7;
+          for (let ly = 0; ly < 128; ly += px) {
+            for (let lx = 0; lx < 128; lx += px) {
+              const distCenter = Math.hypot(lx - 64, ly - 64) / 90;
+              const wave =
+                Math.sin((lx + seed * 11) * 0.08) * 0.08 +
+                Math.cos((ly - seed * 7) * 0.08) * 0.07;
+              const t = Math.max(0.05, Math.min(0.95, 0.72 - distCenter * 0.44 + wave));
+              ctx.fillStyle = bayerPick((bx + lx) / px, (by + ly) / px, t, ramp);
+              ctx.fillRect(bx + lx, by + ly, px, px);
+            }
+          }
+          // Chiseled temple stone mortar & glowing electric cyan conduit inlay
+          ctx.fillStyle = '#060c18';
+          ctx.fillRect(bx, by + 124, 128, 4);
+          ctx.fillRect(bx + 124, by, 4, 128);
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillRect(bx + 2, by + 62, 120, 3);
+          ctx.fillRect(bx + 62, by + 2, 3, 120);
+          ctx.fillStyle = '#bae6fd';
+          ctx.fillRect(bx + 4, by + 63, 116, 1);
+          ctx.fillRect(bx + 63, by + 4, 1, 116);
+          // Bronze-gold temple keystone nodes at tile center & corners
+          ctx.fillStyle = '#b45309';
+          ctx.fillRect(bx + 54, by + 54, 18, 18);
+          ctx.fillStyle = '#facc15';
+          ctx.fillRect(bx + 56, by + 56, 14, 14);
+          ctx.fillStyle = '#22d3ee';
+          ctx.fillRect(bx + 60, by + 60, 6, 6);
+          // Top-left bevel catch-light
+          ctx.fillStyle = 'rgba(186, 230, 253, 0.42)';
+          ctx.fillRect(bx, by, 124, 2);
+          ctx.fillRect(bx, by, 2, 124);
+        }
+      }
+    },
+    14,
+    maxAnisotropy
+  );
+
   const realmFloors: Record<RealmId, THREE.CanvasTexture> = {
     glacier: glacierFloor,
     volcano: volcanoFloor,
@@ -648,6 +726,7 @@ export function createVoxelTexturePack(maxAnisotropy: number): VoxelTexturePack 
     candy_land: candyLandFloor,
     graveyard: graveyardFloor,
     desert: desertFloor,
+    storm_temple: stormTempleFloor,
   };
 
   // High-precision 32-bit 512x512 bump map aligned with the 128x128 beveled slabs + fine 2px micro-relief!
@@ -1041,6 +1120,7 @@ export function createVoxelTexturePack(maxAnisotropy: number): VoxelTexturePack 
     candyLandFloor,
     graveyardFloor,
     desertFloor,
+    stormTempleFloor,
     floorBump,
     snowBank,
     pineBark,
@@ -3301,6 +3381,67 @@ export function createNpcVoxelModel(kind: NpcKind, textures: VoxelTexturePack): 
     rightArm.add(armR, bandR);
 
     bodyGroup.add(legL, legR, chest, collar, coreRune, head, crest, eL, eR, leftArm, rightArm);
+  } else if (kind === 'storm_golem') {
+    // Storm Temple Electric Colossus (گولم آذرخش): dark obsidian armor + bronze trim + glowing cyan arc core!
+    const slateMat = reg(new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42, metalness: 0.55 }));
+    const darkArmor = reg(new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.36, metalness: 0.72 }));
+    const bronzeMat = new THREE.MeshStandardMaterial({
+      color: 0xf59e0b,
+      roughness: 0.24,
+      metalness: 0.85,
+    });
+    const arcMat = new THREE.MeshStandardMaterial({
+      color: 0x67e8f9,
+      emissive: 0x06b6d4,
+      emissiveIntensity: 1.75,
+      roughness: 0.14,
+    });
+
+    const legL = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.9, 0.64), darkArmor);
+    legL.position.set(-0.46, 0.45, 0);
+    legL.castShadow = true;
+    const legR = legL.clone();
+    legR.position.x = 0.46;
+
+    const chest = new THREE.Mesh(new THREE.BoxGeometry(1.84, 1.52, 1.18), slateMat);
+    chest.position.y = 1.58;
+    chest.castShadow = true;
+    const pauldronL = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.42, 0.72), bronzeMat);
+    pauldronL.position.set(-1.02, 2.22, 0);
+    const pauldronR = pauldronL.clone();
+    pauldronR.position.x = 1.02;
+    const reactor = new THREE.Mesh(new THREE.OctahedronGeometry(0.46, 0), arcMat);
+    reactor.position.set(0, 1.62, 0.46);
+
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.86, 0.9), darkArmor);
+    head.position.set(0, 2.76, 0.06);
+    head.castShadow = true;
+    const hornL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.64, 0.18), bronzeMat);
+    hornL.position.set(-0.44, 3.3, 0.04);
+    hornL.rotation.z = 0.25;
+    const hornR = hornL.clone();
+    hornR.position.x = 0.44;
+    hornR.rotation.z = -0.25;
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.16, 0.1), arcMat);
+    visor.position.set(0, 2.8, 0.52);
+
+    leftArm.position.set(-1.18, 2.0, 0);
+    const armL = new THREE.Mesh(new THREE.BoxGeometry(0.58, 1.48, 0.6), slateMat);
+    armL.position.y = -0.62;
+    armL.castShadow = true;
+    const coilL = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.24, 0.68), arcMat);
+    coilL.position.y = -1.16;
+    leftArm.add(armL, coilL);
+
+    rightArm.position.set(1.18, 2.0, 0);
+    const armR = new THREE.Mesh(new THREE.BoxGeometry(0.58, 1.48, 0.6), slateMat);
+    armR.position.y = -0.62;
+    armR.castShadow = true;
+    const coilR = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.24, 0.68), arcMat);
+    coilR.position.y = -1.16;
+    rightArm.add(armR, coilR);
+
+    bodyGroup.add(legL, legR, chest, pauldronL, pauldronR, reactor, head, hornL, hornR, visor, leftArm, rightArm);
   } else {
     const furMat = reg(
       new THREE.MeshStandardMaterial({ color: 0xe2f3ff, roughness: 0.85, metalness: 0.05 })
@@ -3358,8 +3499,8 @@ export function createNpcVoxelModel(kind: NpcKind, textures: VoxelTexturePack): 
   labelSprite.position.y =
     kind === 'yeti'
       ? 4.3
-      : kind === 'sand_golem'
-        ? 4.0
+      : kind === 'sand_golem' || kind === 'storm_golem'
+        ? 4.05
         : kind === 'demon'
           ? 3.7
           : kind === 'snowman' || kind === 'gingerbread'
@@ -3490,6 +3631,32 @@ export function createResourceVoxelModel(
       const flower = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.34, 0.46), blossomMat);
       flower.position.y = 3.56;
       group.add(mainStem, armLBase, armLUp, armRBase, armRUp, flower);
+    } else if (realm === 'storm_temple') {
+      // Storm Temple Conductive Crystal-Pillar Tree (درخت کریستال آذرخش)
+      const pillarMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.48, metalness: 0.55 });
+      const goldBand = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.26, metalness: 0.85 });
+      const stormCrystal = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        emissive: 0x0284c7,
+        emissiveIntensity: 1.05,
+        roughness: 0.16,
+        metalness: 0.4,
+      });
+      const trunk = new THREE.Mesh(new THREE.BoxGeometry(0.72, 2.2, 0.72), pillarMat);
+      trunk.position.y = 1.1;
+      trunk.castShadow = true;
+      const band1 = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.2, 0.92), goldBand);
+      band1.position.y = 1.5;
+      const c1 = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.78, 1.85), stormCrystal);
+      c1.position.y = 2.4;
+      c1.rotation.y = Math.PI / 4;
+      c1.castShadow = true;
+      const c2 = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.72, 1.25), stormCrystal);
+      c2.position.y = 3.16;
+      c2.castShadow = true;
+      const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.54, 0), goldBand);
+      tip.position.y = 3.92;
+      group.add(trunk, band1, c1, c2, tip);
     } else {
       const trunkMat = new THREE.MeshStandardMaterial({
         map: textures.pineBark,
@@ -3556,9 +3723,11 @@ export function createResourceVoxelModel(
             ? 0x334155
             : realm === 'desert'
               ? 0xd97706
-              : realm === 'citadel'
-                ? 0x94a3b8
-                : 0xffffff;
+              : realm === 'storm_temple'
+                ? 0x1e293b
+                : realm === 'citadel'
+                  ? 0x94a3b8
+                  : 0xffffff;
     const oreColor =
       realm === 'volcano'
         ? 0xfdba74
@@ -3568,7 +3737,9 @@ export function createResourceVoxelModel(
             ? 0x34d399
             : realm === 'desert'
               ? 0xfde047
-              : 0xe2e8f0;
+              : realm === 'storm_temple'
+                ? 0x38bdf8
+                : 0xe2e8f0;
     const rockMat = new THREE.MeshStandardMaterial({
       map: textures.ironRock,
       color: rockColor,
@@ -3584,8 +3755,13 @@ export function createResourceVoxelModel(
             ? 0x059669
             : realm === 'candy_land'
               ? 0xbe185d
-              : 0x000000,
-      emissiveIntensity: realm === 'volcano' || realm === 'graveyard' || realm === 'candy_land' ? 0.38 : 0,
+              : realm === 'storm_temple'
+                ? 0x0284c7
+                : 0x000000,
+      emissiveIntensity:
+        realm === 'volcano' || realm === 'graveyard' || realm === 'candy_land' || realm === 'storm_temple'
+          ? 0.45
+          : 0,
       roughness: 0.18,
       metalness: 0.94,
     });
@@ -3693,7 +3869,9 @@ export function createRealmLandmarkPillar(
               ? 0x334155
               : realm === 'desert'
                 ? 0xd97706
-                : 0x3b82c4;
+                : realm === 'storm_temple'
+                  ? 0x1e293b
+                  : 0x3b82c4;
   const glowCol =
     realm === 'volcano'
       ? 0xf97316
@@ -3707,7 +3885,9 @@ export function createRealmLandmarkPillar(
               ? 0x34d399
               : realm === 'desert'
                 ? 0xfde047
-                : 0x7dd3fc;
+                : realm === 'storm_temple'
+                  ? 0x22d3ee
+                  : 0x7dd3fc;
 
   const baseMat = new THREE.MeshStandardMaterial({
     map: textures.ironRock,
@@ -4279,6 +4459,52 @@ export function createTrapVoxelModel(kind: TrapKind, radius = 2.35): THREE.Group
     ring.name = 'trapRing';
 
     group.add(tier1, tier2, pit, core, ring);
+    return group;
+  }
+
+  if (kind === 'lightning_coil') {
+    // Crackling Storm Temple Tesla Lightning Coil Trap (ستون آذرخش تسلا)
+    const baseMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42, metalness: 0.68 });
+    const copperMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.25, metalness: 0.88 });
+    const arcMat = new THREE.MeshStandardMaterial({
+      color: 0x67e8f9,
+      emissive: 0x06b6d4,
+      emissiveIntensity: 1.75,
+      roughness: 0.14,
+    });
+
+    const ped = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.35, 0.24, 8), baseMat);
+    ped.position.y = 0.12;
+    ped.castShadow = true;
+    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 1.45, 8), baseMat);
+    spire.position.y = 0.92;
+    spire.castShadow = true;
+    const coil1 = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.08, 6, 16).rotateX(Math.PI / 2), copperMat);
+    coil1.position.y = 0.72;
+    const coil2 = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.07, 6, 16).rotateX(Math.PI / 2), copperMat);
+    coil2.position.y = 1.15;
+
+    const core = new THREE.Group();
+    core.name = 'trapCore';
+    core.position.y = 1.85;
+    const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), arcMat);
+    const sparkRing = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.05, 6, 16), arcMat);
+    core.add(orb, sparkRing);
+
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(radius - 0.32, radius, 24).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({
+        color: 0x22d3ee,
+        transparent: true,
+        opacity: 0.52,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    ring.position.y = 0.05;
+    ring.name = 'trapRing';
+
+    group.add(ped, spire, coil1, coil2, core, ring);
     return group;
   }
 
@@ -5260,4 +5486,231 @@ export function createPetBoltModel(petId?: PetId): THREE.Group {
   g.add(core, shell);
   return g;
 }
+
+/**
+ * Standalone 3D Special Weapon Preview Model for Shop Showcase Menu
+ */
+export function createSpecialWeaponModel(weaponId: SpecialWeaponId): THREE.Group {
+  const root = new THREE.Group();
+  const pivot = new THREE.Group();
+
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.2, metalness: 0.9 });
+  const darkIronMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.32, metalness: 0.84 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.22, metalness: 0.88 });
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x854d0e, roughness: 0.62, metalness: 0.1 });
+
+  if (weaponId === 'thunder_hammer') {
+    const thunderGlow = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x0ea5e9, emissiveIntensity: 1.25, roughness: 0.16, metalness: 0.6 });
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 2.05), darkIronMat);
+    shaft.position.set(0, 0, -0.2);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.68, 1.12), steelMat);
+    head.position.set(0, 0, 0.95);
+    const runeBand = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.26, 0.44), thunderGlow);
+    runeBand.position.set(0, 0, 0.95);
+    const capF = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.6, 0.14), goldMat);
+    capF.position.set(0, 0, 1.54);
+    const pommel = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.26, 0.24), goldMat);
+    pommel.position.set(0, 0, -1.25);
+    pivot.add(shaft, head, runeBand, capF, pommel);
+  } else if (weaponId === 'plasma_katana') {
+    const plasmaMat = new THREE.MeshStandardMaterial({ color: 0xf5d0fe, emissive: 0xd946ef, emissiveIntensity: 1.3, roughness: 0.12, metalness: 0.5 });
+    const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.13, 0.62), darkIronMat);
+    hilt.position.set(0, 0, -1.15);
+    const tsuba = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.26, 0.12), goldMat);
+    tsuba.position.set(0, 0, -0.82);
+    const spine = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.09, 2.34), darkIronMat);
+    spine.position.set(-0.04, 0, 0.36);
+    const plasmaEdge = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 2.4), plasmaMat);
+    plasmaEdge.position.set(0.06, 0, 0.38);
+    pivot.add(hilt, tsuba, spine, plasmaEdge);
+  } else if (weaponId === 'dragon_flamethrower') {
+    const flameMat = new THREE.MeshStandardMaterial({ color: 0xfdba74, emissive: 0xf97316, emissiveIntensity: 1.3, roughness: 0.2 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.38, 1.3), darkIronMat);
+    body.position.set(0, 0.08, -0.15);
+    const fuelTank = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.62), new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.32, metalness: 0.55 }));
+    fuelTank.position.set(0, -0.24, -0.18);
+    const dragonNozzle = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.48, 0.56), goldMat);
+    dragonNozzle.position.set(0, 0.1, 0.72);
+    const pilotFlame = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), flameMat);
+    pilotFlame.position.set(0, 0.1, 1.15);
+    pivot.add(body, fuelTank, dragonNozzle, pilotFlame);
+  } else if (weaponId === 'vampire_scythe') {
+    const bloodGlow = new THREE.MeshStandardMaterial({ color: 0xfda4af, emissive: 0xe11d48, emissiveIntensity: 1.2, roughness: 0.18 });
+    const pole = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 2.55), darkIronMat);
+    pole.position.set(0.2, 0, -0.1);
+    const collar = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.3), goldMat);
+    collar.position.set(0.2, 0, 1.12);
+    const blade1 = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.13, 0.38), steelMat);
+    blade1.position.set(-0.36, 0, 1.22);
+    blade1.rotation.y = 0.22;
+    const blade2 = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.11, 0.3), bloodGlow);
+    blade2.position.set(-0.92, 0, 0.92);
+    blade2.rotation.y = 0.85;
+    pivot.add(pole, collar, blade1, blade2);
+  } else if (weaponId === 'frost_minigun') {
+    const cryoGlow = new THREE.MeshStandardMaterial({ color: 0xbae6fd, emissive: 0x06b6d4, emissiveIntensity: 1.15, roughness: 0.16 });
+    const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.76), darkIronMat);
+    receiver.position.set(0, 0.04, -0.45);
+    const drum = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.38, 0.38), cryoGlow);
+    drum.position.set(0, -0.28, -0.4);
+    const offsets: Array<[number, number]> = [[0, 0.14], [-0.13, -0.07], [0.13, -0.07]];
+    for (const [ox, oy] of offsets) {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 1.45), steelMat);
+      b.position.set(ox, 0.06 + oy, 0.48);
+      pivot.add(b);
+    }
+    const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.16), cryoGlow);
+    clamp.position.set(0, 0.06, 0.88);
+    pivot.add(receiver, drum, clamp);
+  } else if (weaponId === 'hell_shotgun') {
+    const magmaGlow = new THREE.MeshStandardMaterial({ color: 0xfdba74, emissive: 0xea580c, emissiveIntensity: 1.35, roughness: 0.18 });
+    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.32, 0.68), woodMat);
+    stock.position.set(0, -0.04, -0.68);
+    const barrelL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 1.52), darkIronMat);
+    barrelL.position.set(-0.11, 0.12, 0.24);
+    const barrelR = barrelL.clone();
+    barrelR.position.x = 0.11;
+    const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.24, 0.26), magmaGlow);
+    muzzle.position.set(0, 0.12, 0.98);
+    pivot.add(stock, barrelL, barrelR, muzzle);
+  } else if (weaponId === 'laser_sniper') {
+    const laserMat = new THREE.MeshStandardMaterial({ color: 0x6ee7b7, emissive: 0x10b981, emissiveIntensity: 1.4, roughness: 0.14 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.3, 0.94), darkIronMat);
+    body.position.set(0, 0.04, -0.68);
+    const longBarrel = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 2.02), steelMat);
+    longBarrel.position.set(0, 0.12, 0.56);
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.2, 1.9), laserMat);
+    rail.position.set(0, 0.12, 0.56);
+    const scope = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.66), laserMat);
+    scope.position.set(0, 0.32, -0.46);
+    pivot.add(body, longBarrel, rail, scope);
+  } else if (weaponId === 'plasma_rpg') {
+    const rpgCore = new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 1.35, roughness: 0.18 });
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 2.25, 10), darkIronMat);
+    tube.rotation.x = Math.PI / 2;
+    tube.position.set(0, 0.06, -0.15);
+    const warhead = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.68, 8), rpgCore);
+    warhead.rotation.x = Math.PI / 2;
+    warhead.position.set(0, 0.06, 1.24);
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.52, 0.22), goldMat);
+    band.position.set(0, 0.06, 0.42);
+    pivot.add(tube, warhead, band);
+  } else if (weaponId === 'inferno_blade') {
+    const lavaEdge = new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf97316, emissiveIntensity: 1.45, roughness: 0.16 });
+    const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.62), darkIronMat);
+    hilt.position.set(0, 0, -1.15);
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.24, 0.2), goldMat);
+    guard.position.set(0, 0, -0.8);
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.11, 2.28), darkIronMat);
+    blade.position.set(0, 0, 0.4);
+    const flameCore = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 2.18), lavaEdge);
+    flameCore.position.set(0, 0, 0.44);
+    pivot.add(hilt, guard, blade, flameCore);
+  } else if (weaponId === 'frostbite_claymore') {
+    const iceBlade = new THREE.MeshStandardMaterial({ color: 0xbae6fd, emissive: 0x0284c7, emissiveIntensity: 1.25, roughness: 0.12, metalness: 0.45 });
+    const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.64), steelMat);
+    hilt.position.set(0, 0, -1.32);
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.22, 0.22), iceBlade);
+    guard.position.set(0, 0, -0.96);
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.12, 2.28), iceBlade);
+    blade.position.set(0, 0, 0.24);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.56, 4), iceBlade);
+    tip.rotation.x = Math.PI / 2;
+    tip.position.set(0, 0, 1.56);
+    pivot.add(hilt, guard, blade, tip);
+  } else {
+    // shadow_scimitar
+    const shadowEdge = new THREE.MeshStandardMaterial({ color: 0xe9d5ff, emissive: 0x9333ea, emissiveIntensity: 1.45, roughness: 0.15 });
+    const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.56), goldMat);
+    hilt.position.set(0, 0, -1.12);
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.18, 0.16), goldMat);
+    guard.position.set(0, 0, -0.82);
+    const seg1 = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.09, 1.26), darkIronMat);
+    seg1.position.set(0.06, 0, -0.18);
+    seg1.rotation.y = 0.12;
+    const seg2 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.1, 1.24), shadowEdge);
+    seg2.position.set(0.26, 0, 0.92);
+    seg2.rotation.y = 0.34;
+    pivot.add(hilt, guard, seg1, seg2);
+  }
+
+  // Angle slightly diagonally like a hero weapon showcase rack
+  pivot.rotation.set(-0.28, 0.45, 0.35);
+  pivot.scale.setScalar(0.95);
+  root.add(pivot);
+  return root;
+}
+
+/**
+ * Standalone 3D Shield / Armor Preview Model for Shop Showcase Menu
+ */
+export function createArmorPreviewModel(armorId: ArmorId): THREE.Group {
+  const armor = getArmorPreset(armorId);
+  const root = new THREE.Group();
+  const mainColor = new THREE.Color(armor?.primaryHex ?? '#64748b');
+  const accentColor = new THREE.Color(armor?.accentHex ?? '#38bdf8');
+  const isShield = armor?.kind === 'shield';
+
+  const mainMat = new THREE.MeshStandardMaterial({
+    color: mainColor,
+    roughness: 0.28,
+    metalness: 0.78,
+  });
+  const rimMat = new THREE.MeshStandardMaterial({
+    color: accentColor,
+    emissive: accentColor,
+    emissiveIntensity: 0.62,
+    roughness: 0.2,
+    metalness: 0.86,
+  });
+  const darkMat = new THREE.MeshStandardMaterial({
+    color: 0x0f172a,
+    roughness: 0.55,
+    metalness: 0.45,
+  });
+
+  if (isShield) {
+    // Detailed 3D Voxel Hero Shield with layered rim, emblem boss & back grip!
+    const face = new THREE.Mesh(new THREE.BoxGeometry(1.18, 1.48, 0.18), mainMat);
+    const rim = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.6, 0.12), rimMat);
+    const lowerTip = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.34, 0.17), mainMat);
+    lowerTip.position.y = -0.84;
+    const lowerRim = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.4, 0.12), rimMat);
+    lowerRim.position.y = -0.86;
+    const boss = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), rimMat);
+    boss.position.set(0, 0.06, 0.16);
+    const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.14, 0.22), rimMat);
+    crossH.position.y = 0.06;
+    const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.18, 0.22), rimMat);
+    crossV.position.y = 0.02;
+    const strap = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.16, 0.22), darkMat);
+    strap.position.set(0, 0, -0.16);
+    root.add(face, rim, lowerTip, lowerRim, boss, crossH, crossV, strap);
+  } else {
+    // Full 3D Voxel Cuirass Breastplate + Layered Pauldrons + Glowing Core Crest!
+    const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.46, 0.42, 8), darkMat);
+    stand.position.y = -0.82;
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(1.18, 1.16, 0.68), mainMat);
+    torso.position.y = 0.02;
+    const chestPlate = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.64, 0.78), mainMat);
+    chestPlate.position.set(0, 0.2, 0.02);
+    const belt = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.22, 0.76), rimMat);
+    belt.position.y = -0.44;
+    const collar = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.24, 0.74), rimMat);
+    collar.position.y = 0.68;
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), rimMat);
+    core.position.set(0, 0.22, 0.46);
+    const pauldronL = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.44, 0.76), rimMat);
+    pauldronL.position.set(-0.78, 0.46, 0);
+    pauldronL.rotation.z = 0.22;
+    const pauldronR = pauldronL.clone();
+    pauldronR.position.x = 0.78;
+    pauldronR.rotation.z = -0.22;
+    root.add(stand, torso, chestPlate, belt, collar, core, pauldronL, pauldronR);
+  }
+
+  root.scale.setScalar(0.95);
+  return root;
+}
+
 

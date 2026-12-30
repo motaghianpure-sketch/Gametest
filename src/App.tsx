@@ -267,6 +267,11 @@ export default function App() {
     };
   }, [commitAccount]);
 
+  // Pause background 3D arena rendering while ShopModal's interactive 3D showcase is open
+  useEffect(() => {
+    engineRef.current?.setSuspended(shopOpen);
+  }, [shopOpen]);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;

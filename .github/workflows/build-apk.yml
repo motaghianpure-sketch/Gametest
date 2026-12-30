@@ -31,36 +31,38 @@ jobs:
           npm install --legacy-peer-deps
           npm run build
 
-      - name: Generate Pure Native Android Project (Android 5 - 16)
+      - name: Generate Standard Native Android Project (Android 5 - 16)
         run: |
           node scripts/generate-android-project.mjs
           if command -v convert >/dev/null 2>&1 && [ -f public/pwa-512x512.png ]; then
-            convert public/pwa-512x512.png -strip -resize 48x48 PNG32:android/app/src/main/res/mipmap-mdpi/ic_launcher.png
-            convert public/pwa-512x512.png -strip -resize 72x72 PNG32:android/app/src/main/res/mipmap-hdpi/ic_launcher.png
-            convert public/pwa-512x512.png -strip -resize 96x96 PNG32:android/app/src/main/res/mipmap-xhdpi/ic_launcher.png
-            convert public/pwa-512x512.png -strip -resize 144x144 PNG32:android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png
-            convert public/pwa-512x512.png -strip -resize 192x192 PNG32:android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
-            echo "Generated clean RGBA PNG icons (48..192px)"
+            convert public/pwa-512x512.png -strip -resize 432x432 PNG32:android/app/src/main/res/drawable-nodpi/ic_launcher_fg.png
+            for pair in "mipmap-mdpi:48" "mipmap-hdpi:72" "mipmap-xhdpi:96" "mipmap-xxhdpi:144" "mipmap-xxxhdpi:192"; do
+              DIR="${pair%%:*}"
+              SZ="${pair##*:}"
+              convert public/pwa-512x512.png -strip -resize "${SZ}x${SZ}" "PNG32:android/app/src/main/res/${DIR}/ic_launcher.png"
+              cp "android/app/src/main/res/${DIR}/ic_launcher.png" "android/app/src/main/res/${DIR}/ic_launcher_round.png"
+            done
+            echo "Generated clean RGBA PNG + Adaptive icons"
           fi
 
-      - name: Restore Persistent Signing Keystore Cache
+      - name: Restore Persistent JKS Signing Keystore Cache
         uses: actions/cache@v4
         with:
           path: .android-signing
-          key: chogan-arena-keystore-v3
+          key: chogan-arena-jks-v4
 
-      - name: Generate or Reuse Release Keystore
+      - name: Generate or Reuse Release JKS Keystore
         run: |
           mkdir -p .android-signing
           if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
             echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > android/app/release.keystore
           elif [ -f .android-signing/release.keystore ]; then
-            echo "Reusing cached signing certificate (seamless updates enabled)"
+            echo "Reusing cached JKS signing certificate (seamless updates enabled)"
             cp .android-signing/release.keystore android/app/release.keystore
           else
             keytool -genkeypair -v \
               -keystore .android-signing/release.keystore \
-              -storetype PKCS12 \
+              -storetype JKS \
               -alias chogan \
               -keyalg RSA \
               -sigalg SHA256withRSA \
@@ -68,25 +70,19 @@ jobs:
               -validity 3650 \
               -storepass chogan_release_2026 \
               -keypass chogan_release_2026 \
-              -dname "CN=ChoganJahanami, OU=Game, O=Chogan, L=Tehran, S=Tehran, C=IR"
+              -dname "CN=ChoganJahanami, OU=Games, O=ChoganStudio"
             cp .android-signing/release.keystore android/app/release.keystore
           fi
 
-      - name: Build, Zipalign, Sign (V1+V2+V3) & Strictly Verify Release APK
+      - name: Build & Strictly Verify Release APK (Atomic AGP Zipalign + V1/V2/V3)
         run: |
           set -euo pipefail
           cd android
           gradle assembleRelease --no-daemon
           cd ..
 
-          UNSIGNED_APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
-          if [ ! -f "$UNSIGNED_APK" ]; then
-            echo "Unsigned release APK not found at $UNSIGNED_APK"
-            ls -la android/app/build/outputs/apk/release/
-            exit 1
-          fi
+          cp android/app/build/outputs/apk/release/app-release.apk ChoganJahanami.apk
 
-          # Prefer stable Build Tools 34.x (matching compileSdk 34), fallback to 35.x (excluding rc/preview)
           SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           BUILD_TOOLS=$(ls -d "$SDK_ROOT"/build-tools/34.* 2>/dev/null | grep -v rc | sort -V | tail -n 1 || true)
           if [ -z "$BUILD_TOOLS" ]; then
@@ -97,31 +93,12 @@ jobs:
           fi
           echo "Using stable Android Build Tools: $BUILD_TOOLS"
 
-          "$BUILD_TOOLS/zipalign" -f 4 "$UNSIGNED_APK" ChoganJahanami-aligned.apk
-
-          "$BUILD_TOOLS/apksigner" sign \
-            --ks android/app/release.keystore \
-            --ks-type PKCS12 \
-            --ks-key-alias chogan \
-            --ks-pass pass:chogan_release_2026 \
-            --key-pass pass:chogan_release_2026 \
-            --v1-signing-enabled true \
-            --v2-signing-enabled true \
-            --v3-signing-enabled true \
-            --v4-signing-enabled false \
-            --min-sdk-version 21 \
-            --out ChoganJahanami.apk \
-            ChoganJahanami-aligned.apk
-
-          rm -f ChoganJahanami-aligned.apk
-
           echo "========================================"
           echo "Strictly Verifying ChoganJahanami.apk"
           file ChoganJahanami.apk
           "$BUILD_TOOLS/zipalign" -c -v 4 ChoganJahanami.apk | tail -n 5
           "$BUILD_TOOLS/apksigner" verify --verbose --min-sdk-version 21 --max-sdk-version 35 --print-certs ChoganJahanami.apk
 
-          # Hard assertions for Android 5..16 PackageInstaller compatibility
           ARSC_LINE=$(unzip -lv ChoganJahanami.apk | grep "resources.arsc")
           echo "resources.arsc: $ARSC_LINE"
           echo "$ARSC_LINE" | grep -q "Stored" || { echo "ERROR: resources.arsc is compressed!"; exit 1; }
@@ -149,20 +126,20 @@ jobs:
       - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ChoganJahanami-v2.2.${{ github.run_number }}
+          name: ChoganJahanami-v2.3.${{ github.run_number }}
           path: ChoganJahanami.apk
 
       - name: Publish Direct Downloadable Release APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.2.${{ github.run_number }}
-          name: "چوگان جهنمی v2.2.${{ github.run_number }} (اندروید ۵ تا ۱۶)"
+          tag_name: v2.3.${{ github.run_number }}
+          name: "چوگان جهنمی v2.3.${{ github.run_number }} (اندروید ۵ تا ۱۶)"
           body: |
             ### دانلود مستقیم فایل نصبی اندروید (سازگار با اندروید ۵ تا ۱۶ — ۳۲ و ۶۴ بیتی)
             - **فایل نصبی:** `ChoganJahanami.apk`
             - **حجم دقیق فایل:** `${{ env.REL_MB }} MB` (`${{ env.REL_BYTES }}` بایت)
             - **SHA-256:** `${{ env.REL_SHA }}`
             - **شناسه پکیج:** `com.choganjahanami.arena` (`minSdk 21` / `targetSdk 34`)
-            - **بررسی‌های خودکار CI:** `zipalign 4-byte OK` · `resources.arsc Stored OK` · `V1+V2+V3 Signed OK` · `testOnly=false OK`
+            - **بررسی‌های خودکار CI:** `zipalign 4-byte OK` · `resources.arsc Stored OK` · `V1+V2+V3 JKS Signed OK` · `Adaptive Icon OK` · `testOnly=false OK`
           files: ChoganJahanami.apk
           make_latest: true

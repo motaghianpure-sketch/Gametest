@@ -45,6 +45,7 @@ import {
   getUpgradeCost,
 } from '../shared/types.ts';
 import { HeroPreviewCanvas } from './HeroPreviewCanvas.tsx';
+import { ShopShowcaseCanvas } from './ShopShowcaseCanvas.tsx';
 
 export type ShopTab = 'pets' | 'skins' | 'armor' | 'weapons' | 'hooks' | 'upgrades' | 'custom';
 
@@ -146,14 +147,40 @@ export function ShopModal({
 }: ShopModalProps) {
   const [tab, setTab] = useState<ShopTab>(initialTab);
   const [randomResult, setRandomResult] = useState<string | null>(null);
+  const [previewPetId, setPreviewPetId] = useState<PetId>(
+    account.equippedPet !== 'none' ? account.equippedPet : PET_PRESETS[0].id
+  );
+  const [previewSkinId, setPreviewSkinId] = useState<SkinId>(
+    account.equippedSkin !== 'none' ? account.equippedSkin : SHOP_SKINS[0].id
+  );
+  const [previewArmorId, setPreviewArmorId] = useState<ArmorId>(
+    account.equippedArmor !== 'none' ? account.equippedArmor : ARMOR_PRESETS[0].id
+  );
+  const [previewWeaponId, setPreviewWeaponId] = useState<SpecialWeaponId>(
+    account.equippedWeapon !== 'none' ? account.equippedWeapon : SPECIAL_WEAPONS[0].id
+  );
+  const [previewHookId, setPreviewHookId] = useState<HookUpgradeId>(
+    account.equippedHook !== 'standard' ? account.equippedHook : HOOK_UPGRADES[0].id
+  );
 
   useEffect(() => {
     if (open) {
       setTab(initialTab);
+      if (account.equippedPet !== 'none') setPreviewPetId(account.equippedPet);
+      if (account.equippedSkin !== 'none') setPreviewSkinId(account.equippedSkin);
+      if (account.equippedArmor !== 'none') setPreviewArmorId(account.equippedArmor);
+      if (account.equippedWeapon !== 'none') setPreviewWeaponId(account.equippedWeapon);
+      if (account.equippedHook !== 'standard') setPreviewHookId(account.equippedHook);
     }
   }, [open, initialTab]);
 
   if (!open) return null;
+
+  const activePreviewPet = PET_PRESETS.find((p) => p.id === previewPetId) ?? PET_PRESETS[0];
+  const activePreviewSkin = SHOP_SKINS.find((s) => s.id === previewSkinId) ?? SHOP_SKINS[0];
+  const activePreviewArmor = ARMOR_PRESETS.find((a) => a.id === previewArmorId) ?? ARMOR_PRESETS[0];
+  const activePreviewWeapon = SPECIAL_WEAPONS.find((w) => w.id === previewWeaponId) ?? SPECIAL_WEAPONS[0];
+  const activePreviewHook = HOOK_UPGRADES.find((h) => h.id === previewHookId) ?? HOOK_UPGRADES[0];
 
   const remainingLockedSkins = SHOP_SKINS.filter(
     (s) => !account.unlockedSkins.includes(s.id)
@@ -247,6 +274,13 @@ export function ShopModal({
           {/* TAB 0: 10 MINI COMPANION PETS (UPGRADEABLE: 10 BASE + 30 PER LEVEL) */}
           {tab === 'pets' && (
             <div className="flex flex-col gap-3.5">
+              <ShopShowcaseCanvas
+                item={{ kind: 'pet', id: activePreviewPet.id, accentHex: activePreviewPet.badgeColor }}
+                titleFa={`${activePreviewPet.emoji} ${activePreviewPet.titleFa}`}
+                subtitleFa={`ضربه: ${activePreviewPet.attackNameFa} · ${activePreviewPet.perkFa}`}
+                badgeTextFa={activePreviewPet.rarityFa}
+              />
+
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-2xl bg-gradient-to-l from-emerald-950/70 via-teal-950/60 to-sky-950/65 border border-emerald-300/35 p-3.5">
                 <div className="flex items-center gap-3 text-right">
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-400/20 border border-emerald-300/45 text-emerald-300">
@@ -257,7 +291,7 @@ export function ShopModal({
                       حیوان یار کوچولوی همراه بازیکن (۱۰ مدل مختلف)
                     </div>
                     <div className="text-xs text-emerald-100/85 tabular-nums-fa">
-                      هر حیوان کنار شما می‌دود یا پرواز می‌کند و ضربه اختصاصی می‌زند · شروع قدرت از{' '}
+                      روی هر حیوان کلیک کنید تا مدل سه‌بعدی آن را ببینید · شروع قدرت از{' '}
                       <span className="font-black text-amber-300">{formatPersianNumber(PET_BASE_DAMAGE)}</span>{' '}
                       و با هر ارتقا{' '}
                       <span className="font-black text-emerald-300">+{formatPersianNumber(PET_DAMAGE_PER_UPGRADE)}</span>{' '}
@@ -280,6 +314,7 @@ export function ShopModal({
                 {PET_PRESETS.map((pet) => {
                   const owned = account.unlockedPets.includes(pet.id);
                   const equipped = account.equippedPet === pet.id;
+                  const isPreviewing = activePreviewPet.id === pet.id;
                   const level = account.petLevels[pet.id] ?? 1;
                   const isMax = level >= PET_MAX_LEVEL;
                   const currentDmg = getPetDamage(level);
@@ -290,12 +325,15 @@ export function ShopModal({
                   return (
                     <div
                       key={pet.id}
-                      className={`flex flex-col justify-between rounded-2xl border-2 p-3.5 transition ${
+                      onClick={() => setPreviewPetId(pet.id)}
+                      className={`flex flex-col justify-between rounded-2xl border-2 p-3.5 transition cursor-pointer ${
                         equipped
                           ? 'bg-emerald-500/15 border-amber-300 shadow-[0_0_20px_rgba(251,191,36,0.28)]'
-                          : owned
-                            ? 'bg-slate-950/65 border-emerald-400/35'
-                            : 'bg-slate-950/55 border-white/10'
+                          : isPreviewing
+                            ? 'bg-sky-500/15 border-cyan-400 shadow-[0_0_16px_rgba(34,211,238,0.25)]'
+                            : owned
+                              ? 'bg-slate-950/65 border-emerald-400/35'
+                              : 'bg-slate-950/55 border-white/10 hover:border-white/25'
                       }`}
                     >
                       <div>
@@ -409,6 +447,13 @@ export function ShopModal({
           {/* TAB 1: 10 SKINS + RANDOM SKIN BOX */}
           {tab === 'skins' && (
             <div className="flex flex-col gap-4">
+              <ShopShowcaseCanvas
+                item={{ kind: 'skin', id: activePreviewSkin.id, accentHex: activePreviewSkin.glowHex }}
+                titleFa={activePreviewSkin.titleFa}
+                subtitleFa="پیش‌نمایش زنده زره و شنل اسکین روی قهرمان سه‌بعدی"
+                badgeTextFa={activePreviewSkin.rarityFa}
+              />
+
               {/* Random Skin Lucky Box Banner */}
               <div className="flex flex-col sm:flex-row items-center justify-between gap-3 rounded-2xl bg-gradient-to-l from-purple-900/60 via-indigo-900/60 to-sky-900/60 border border-purple-300/35 p-4">
                 <div className="flex items-center gap-3 text-right">
@@ -464,16 +509,20 @@ export function ShopModal({
                 {SHOP_SKINS.map((skin) => {
                   const owned = account.unlockedSkins.includes(skin.id);
                   const equipped = account.equippedSkin === skin.id;
+                  const isPreviewing = activePreviewSkin.id === skin.id;
                   const canAfford = account.bankSudo >= skin.price;
                   return (
                     <div
                       key={skin.id}
-                      className={`flex flex-col justify-between rounded-xl border-2 p-2.5 transition ${
+                      onClick={() => setPreviewSkinId(skin.id)}
+                      className={`flex flex-col justify-between rounded-xl border-2 p-2.5 transition cursor-pointer ${
                         equipped
                           ? 'bg-sky-500/20 border-amber-300 shadow-[0_0_16px_rgba(251,191,36,0.28)]'
-                          : owned
-                            ? 'bg-slate-950/60 border-emerald-400/35'
-                            : 'bg-slate-950/50 border-white/10'
+                          : isPreviewing
+                            ? 'bg-sky-500/15 border-cyan-400 shadow-[0_0_14px_rgba(34,211,238,0.25)]'
+                            : owned
+                              ? 'bg-slate-950/60 border-emerald-400/35'
+                              : 'bg-slate-950/50 border-white/10 hover:border-white/25'
                       }`}
                     >
                       <div>
@@ -536,9 +585,16 @@ export function ShopModal({
           {/* TAB 1.5: 10 SHIELDS & ARMORS */}
           {tab === 'armor' && (
             <div className="flex flex-col gap-3">
+              <ShopShowcaseCanvas
+                item={{ kind: 'armor', id: activePreviewArmor.id, accentHex: activePreviewArmor.badgeColor }}
+                titleFa={activePreviewArmor.titleFa}
+                subtitleFa={activePreviewArmor.perkFa}
+                badgeTextFa={activePreviewArmor.kind === 'shield' ? 'سپر' : 'زره'}
+              />
+
               <div className="flex items-center justify-between gap-2 text-xs text-sky-200/80">
                 <span>
-                  ۱۰ مدل سپر و زره سه‌بعدی که جان، کاهش آسیب، بازگشت ضربه و مقاومت در برابر باران اسیدی/خاکستر می‌دهند.
+                  روی هر سپر یا زره کلیک کنید تا پیش‌نمایش سه‌بعدی آن را بچرخانید و بررسی کنید.
                 </span>
                 {account.equippedArmor !== 'none' && (
                   <button
@@ -555,16 +611,20 @@ export function ShopModal({
                 {ARMOR_PRESETS.map((ar) => {
                   const owned = account.unlockedArmors.includes(ar.id);
                   const equipped = account.equippedArmor === ar.id;
+                  const isPreviewing = activePreviewArmor.id === ar.id;
                   const canAfford = account.bankSudo >= ar.price;
                   return (
                     <div
                       key={ar.id}
-                      className={`flex flex-col justify-between rounded-2xl border-2 p-3.5 transition ${
+                      onClick={() => setPreviewArmorId(ar.id)}
+                      className={`flex flex-col justify-between rounded-2xl border-2 p-3.5 transition cursor-pointer ${
                         equipped
                           ? 'bg-sky-500/20 border-amber-300 shadow-[0_0_20px_rgba(251,191,36,0.28)]'
-                          : owned
-                            ? 'bg-slate-950/60 border-emerald-400/35'
-                            : 'bg-slate-950/55 border-white/10'
+                          : isPreviewing
+                            ? 'bg-sky-500/15 border-cyan-400 shadow-[0_0_16px_rgba(34,211,238,0.25)]'
+                            : owned
+                              ? 'bg-slate-950/60 border-emerald-400/35'
+                              : 'bg-slate-950/55 border-white/10 hover:border-white/25'
                       }`}
                     >
                       <div>
@@ -642,12 +702,25 @@ export function ShopModal({
             </div>
           )}
 
-          {/* TAB 2: 11 SPECIAL SUPER-WEAPONS (GUNS, SWORDS & HEAVY) */}
+          {/* TAB 2: 11 SPECIAL WEAPONS (BALANCED POWER + UNIQUE STYLE) */}
           {tab === 'weapons' && (
             <div className="flex flex-col gap-3">
+              <ShopShowcaseCanvas
+                item={{ kind: 'weapon', id: activePreviewWeapon.id, accentHex: activePreviewWeapon.badgeColor }}
+                titleFa={activePreviewWeapon.titleFa}
+                subtitleFa={activePreviewWeapon.perkFa}
+                badgeTextFa={
+                  activePreviewWeapon.category === 'gun'
+                    ? 'تفنگ'
+                    : activePreviewWeapon.category === 'sword'
+                      ? 'شمشیر'
+                      : 'سنگین'
+                }
+              />
+
               <div className="flex items-center justify-between text-xs text-sky-200/80">
                 <span>
-                  ۱۱ سلاح ویژه شامل تفنگ‌های جدید، شمشیرهای قدرتمند و سلاح‌های سنگین با قابلیت‌های اختصاصی.
+                  روی هر سلاح کلیک کنید تا مدل سه‌بعدی آن را ببینید · قدرت همه سلاح‌ها کاملاً متعادل و برابر است.
                 </span>
                 {account.equippedWeapon !== 'none' && (
                   <button
@@ -664,18 +737,22 @@ export function ShopModal({
                 {SPECIAL_WEAPONS.map((wp) => {
                   const owned = account.unlockedWeapons.includes(wp.id);
                   const equipped = account.equippedWeapon === wp.id;
+                  const isPreviewing = activePreviewWeapon.id === wp.id;
                   const canAfford = account.bankSudo >= wp.price;
                   const catLabel =
                     wp.category === 'gun' ? 'تفنگ' : wp.category === 'sword' ? 'شمشیر' : 'سنگین';
                   return (
                     <div
                       key={wp.id}
-                      className={`flex flex-col justify-between rounded-2xl border-2 p-4 transition ${
+                      onClick={() => setPreviewWeaponId(wp.id)}
+                      className={`flex flex-col justify-between rounded-2xl border-2 p-4 transition cursor-pointer ${
                         equipped
                           ? 'bg-sky-500/20 border-amber-300 shadow-[0_0_20px_rgba(251,191,36,0.28)]'
-                          : owned
-                            ? 'bg-slate-950/60 border-emerald-400/35'
-                            : 'bg-slate-950/55 border-white/10'
+                          : isPreviewing
+                            ? 'bg-sky-500/15 border-cyan-400 shadow-[0_0_16px_rgba(34,211,238,0.25)]'
+                            : owned
+                              ? 'bg-slate-950/60 border-emerald-400/35'
+                              : 'bg-slate-950/55 border-white/10 hover:border-white/25'
                       }`}
                     >
                       <div>
@@ -695,8 +772,8 @@ export function ShopModal({
                               {catLabel}
                             </span>
                           </div>
-                          <span className="rounded-md bg-white/10 px-2 py-0.5 text-[10px] font-black text-amber-300 shrink-0 tabular-nums-fa">
-                            قدرت ×{formatPersianNumber(Math.round(wp.damageMultiplier * 100))}٪
+                          <span className="rounded-md bg-emerald-500/15 border border-emerald-400/35 px-2 py-0.5 text-[10px] font-black text-emerald-300 shrink-0">
+                            قدرت متعادل
                           </span>
                         </div>
                         <p className="text-xs text-sky-100/85 leading-relaxed">
@@ -706,7 +783,7 @@ export function ShopModal({
 
                       <div className="mt-3 pt-3 border-t border-white/10 flex items-center justify-between">
                         <span className="text-[11px] font-bold text-sky-200/75 tabular-nums-fa">
-                          سرعت حمله: {wp.cooldownMultiplier < 0.8 ? 'فوق‌سریع' : 'قدرتمند'}
+                          سبک حمله: {wp.cooldownMultiplier < 0.88 ? 'سریع' : 'متعادل'}
                         </span>
                         {owned ? (
                           <button
@@ -742,9 +819,16 @@ export function ShopModal({
           {/* TAB 2.5: 8 ELEMENTAL & UPGRADED HOOKS */}
           {tab === 'hooks' && (
             <div className="flex flex-col gap-3">
+              <ShopShowcaseCanvas
+                item={{ kind: 'hook', id: activePreviewHook.id, accentHex: activePreviewHook.badgeColor }}
+                titleFa={activePreviewHook.titleFa}
+                subtitleFa={activePreviewHook.perkFa}
+                badgeTextFa="قلاب ویژه"
+              />
+
               <div className="flex items-center justify-between text-xs text-sky-200/80">
                 <span>
-                  ۸ مدل قلاب با شکل سه‌بعدی و قدرت اختصاصی (برقی، آتشین، جادویی، تیغ‌دار، سنگی، یخی، سمی و گردابی).
+                  روی هر قلاب کلیک کنید تا سر قلاب و زنجیر آن را به‌صورت سه‌بعدی ۳۶۰ درجه ببینید.
                 </span>
                 {account.equippedHook !== 'standard' && (
                   <button
@@ -761,16 +845,20 @@ export function ShopModal({
                 {HOOK_UPGRADES.map((hk) => {
                   const owned = account.unlockedHooks.includes(hk.id);
                   const equipped = account.equippedHook === hk.id;
+                  const isPreviewing = activePreviewHook.id === hk.id;
                   const canAfford = account.bankSudo >= hk.price;
                   return (
                     <div
                       key={hk.id}
-                      className={`flex flex-col justify-between rounded-2xl border-2 p-4 transition ${
+                      onClick={() => setPreviewHookId(hk.id)}
+                      className={`flex flex-col justify-between rounded-2xl border-2 p-4 transition cursor-pointer ${
                         equipped
                           ? 'bg-sky-500/20 border-amber-300 shadow-[0_0_20px_rgba(251,191,36,0.28)]'
-                          : owned
-                            ? 'bg-slate-950/60 border-emerald-400/35'
-                            : 'bg-slate-950/55 border-white/10'
+                          : isPreviewing
+                            ? 'bg-sky-500/15 border-cyan-400 shadow-[0_0_16px_rgba(34,211,238,0.25)]'
+                            : owned
+                              ? 'bg-slate-950/60 border-emerald-400/35'
+                              : 'bg-slate-950/55 border-white/10 hover:border-white/25'
                       }`}
                     >
                       <div>

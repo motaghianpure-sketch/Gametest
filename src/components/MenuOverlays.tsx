@@ -184,84 +184,99 @@ export function MenuOverlays({
   return (
     <div
       style={{ touchAction: 'pan-y' }}
-      className="fixed inset-0 z-30 flex flex-col items-center justify-start sm:justify-center p-4 pt-16 sm:pt-4 bg-gradient-to-b from-slate-950/25 via-slate-950/15 to-slate-950/55 overflow-y-auto"
+      className="fixed inset-0 z-30 flex flex-col bg-gradient-to-b from-slate-950/25 via-slate-950/15 to-slate-950/55 overflow-y-auto"
     >
-      {/* Top Controls Bar on Menus: Audio (Left) + Account/Shop/Settings/Tutorial (Right) */}
-      <div className="fixed top-3 left-3 flex flex-wrap items-center gap-1.5 z-40">
-        <button
-          type="button"
-          onClick={onToggleMusic}
-          className="frost-glass-soft flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-sky-100 hover:bg-sky-900/60 transition cursor-pointer whitespace-nowrap"
-        >
-          <Music className={`w-3.5 h-3.5 ${musicMuted ? 'text-slate-400' : 'text-amber-300'}`} />
-          <span className="hidden sm:inline">{musicMuted ? 'موسیقی خاموش' : 'موسیقی بازی'}</span>
-        </button>
-        <button
-          type="button"
-          onClick={onCycleTrack}
-          className="frost-glass-soft flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold text-amber-200 hover:bg-amber-900/50 transition cursor-pointer whitespace-nowrap tabular-nums-fa"
-        >
-          <Disc3 className="w-3.5 h-3.5 text-amber-300" />
-          <span>
-            آهنگ {formatPersianNumber(rockTrackIndex + 1)}/{formatPersianNumber(ROCK_TRACK_NAMES.length)}
-          </span>
-        </button>
-        <button
-          type="button"
-          onClick={onToggleSfx}
-          className="frost-glass-soft flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-sky-100 hover:bg-sky-900/60 transition cursor-pointer"
-        >
-          {sfxMuted ? <VolumeX className="w-3.5 h-3.5 text-slate-400" /> : <Volume2 className="w-3.5 h-3.5 text-sky-300" />}
-        </button>
-      </div>
+      {/* Unified Responsive Top Bar: Zero overlap across all mobile & desktop screen widths */}
+      <header className="sticky top-0 z-40 w-full shrink-0 bg-slate-950/82 border-b border-sky-200/15 px-2 sm:px-4 py-2">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+          {/* Primary Account / Pet / Shop / Utility Group (Right in RTL) */}
+          <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
+            <button
+              type="button"
+              onClick={onOpenAccount}
+              className="frost-glass-soft flex h-8 items-center gap-1.5 rounded-lg px-2 sm:px-2.5 text-[11px] sm:text-xs font-bold text-white hover:bg-sky-900/60 transition cursor-pointer shrink-0"
+            >
+              {user ? (
+                <Cloud className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+              ) : (
+                <UserCircle2 className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+              )}
+              <span className="max-w-[60px] sm:max-w-[96px] truncate">{account.username}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenShop('pets')}
+              className="frost-glass-soft flex h-8 items-center gap-1 rounded-lg px-2 sm:px-2.5 text-[11px] sm:text-xs font-black text-emerald-200 border border-emerald-300/40 hover:bg-emerald-900/45 transition cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <PawPrint className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+              <span>حیوان</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenShop('skins')}
+              className="frost-glass-soft flex h-8 items-center gap-1 rounded-lg px-2 sm:px-2.5 text-[11px] sm:text-xs font-black text-amber-300 border border-amber-300/35 hover:bg-amber-900/40 transition cursor-pointer whitespace-nowrap tabular-nums-fa shrink-0"
+            >
+              <Coins className="w-3.5 h-3.5 shrink-0" />
+              <span>{formatPersianNumber(account.bankSudo)}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              aria-label="تنظیمات"
+              title="تنظیمات"
+              className="frost-glass-soft flex h-8 w-8 items-center justify-center rounded-lg text-sky-100 hover:bg-sky-900/60 transition cursor-pointer shrink-0"
+            >
+              <Settings className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={onOpenTutorial}
+              aria-label="آموزش"
+              title="آموزش"
+              className="frost-glass-soft flex h-8 w-8 items-center justify-center rounded-lg text-amber-200 hover:bg-amber-900/50 transition cursor-pointer shrink-0"
+            >
+              <BookOpen className="w-4 h-4" />
+            </button>
+          </div>
 
-      <div className="fixed top-3 right-3 flex flex-wrap items-center gap-1.5 z-40">
-        <button
-          type="button"
-          onClick={onOpenAccount}
-          className="frost-glass-soft flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white hover:bg-sky-900/60 transition cursor-pointer"
-        >
-          {user ? (
-            <Cloud className="w-3.5 h-3.5 text-emerald-300" />
-          ) : (
-            <UserCircle2 className="w-3.5 h-3.5 text-sky-300" />
-          )}
-          <span className="max-w-[90px] truncate">{account.username}</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => onOpenShop('pets')}
-          className="frost-glass-soft flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-black text-emerald-200 border border-emerald-300/40 hover:bg-emerald-900/45 transition cursor-pointer"
-        >
-          <PawPrint className="w-3.5 h-3.5 text-emerald-300" />
-          <span>حیوان</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => onOpenShop('skins')}
-          className="frost-glass-soft flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-black text-amber-300 border border-amber-300/35 hover:bg-amber-900/40 transition cursor-pointer tabular-nums-fa"
-        >
-          <Coins className="w-3.5 h-3.5" />
-          <span>{formatPersianNumber(account.bankSudo)}</span>
-        </button>
-        <button
-          type="button"
-          onClick={onOpenSettings}
-          aria-label="تنظیمات"
-          className="frost-glass-soft flex items-center justify-center rounded-lg p-1.5 text-sky-100 hover:bg-sky-900/60 transition cursor-pointer"
-        >
-          <Settings className="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          onClick={onOpenTutorial}
-          aria-label="آموزش"
-          className="frost-glass-soft flex items-center justify-center rounded-lg p-1.5 text-amber-200 hover:bg-amber-900/50 transition cursor-pointer"
-        >
-          <BookOpen className="w-4 h-4" />
-        </button>
-      </div>
+          {/* Audio Controls Group (Left in RTL) */}
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={onCycleTrack}
+              title={`تعویض موسیقی: ${ROCK_TRACK_NAMES[rockTrackIndex]}`}
+              className="frost-glass-soft flex h-8 items-center gap-1 rounded-lg px-2 sm:px-2.5 text-[11px] sm:text-xs font-bold text-amber-200 hover:bg-amber-900/50 transition cursor-pointer whitespace-nowrap tabular-nums-fa shrink-0"
+            >
+              <Disc3 className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+              <span>
+                <span className="hidden md:inline">آهنگ </span>
+                {formatPersianNumber(rockTrackIndex + 1)}/{formatPersianNumber(ROCK_TRACK_NAMES.length)}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={onToggleMusic}
+              aria-label={musicMuted ? 'موسیقی خاموش' : 'موسیقی بازی'}
+              title={musicMuted ? 'موسیقی خاموش' : 'موسیقی بازی'}
+              className="frost-glass-soft flex h-8 items-center justify-center gap-1.5 rounded-lg px-2 sm:px-2.5 text-[11px] sm:text-xs font-semibold text-sky-100 hover:bg-sky-900/60 transition cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Music className={`w-3.5 h-3.5 shrink-0 ${musicMuted ? 'text-slate-400' : 'text-amber-300'}`} />
+              <span className="hidden lg:inline">{musicMuted ? 'موسیقی خاموش' : 'موسیقی بازی'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onToggleSfx}
+              aria-label="افکت صوتی"
+              title="افکت صوتی"
+              className="frost-glass-soft flex h-8 w-8 items-center justify-center rounded-lg text-sky-100 hover:bg-sky-900/60 transition cursor-pointer shrink-0"
+            >
+              {sfxMuted ? <VolumeX className="w-3.5 h-3.5 text-slate-400" /> : <Volume2 className="w-3.5 h-3.5 text-sky-300" />}
+            </button>
+          </div>
+        </div>
+      </header>
 
+      <div className="flex-1 w-full flex flex-col items-center justify-start sm:justify-center px-3 py-3 sm:p-4">
       {/* TITLE SCREEN */}
       {screen === 'title' && (
         <div className="w-full max-w-2xl flex flex-col items-center gap-3.5 my-auto">
@@ -1422,6 +1437,7 @@ export function MenuOverlays({
           })()}
         </div>
       )}
+      </div>
     </div>
   );
 }

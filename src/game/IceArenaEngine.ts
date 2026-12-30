@@ -207,7 +207,7 @@ export class IceArenaEngine {
   private skyTex: THREE.CanvasTexture | null = null;
   private auroraMeshes: THREE.Mesh[] = [];
   private seaMat!: THREE.MeshStandardMaterial;
-  private iceTopMat!: THREE.MeshPhysicalMaterial;
+  private iceTopMat!: THREE.MeshStandardMaterial | THREE.MeshPhysicalMaterial;
   private cliffSideMat!: THREE.MeshStandardMaterial;
   private rimCliffMat!: THREE.MeshStandardMaterial;
   private spireMat!: THREE.MeshStandardMaterial;
@@ -293,6 +293,9 @@ export class IceArenaEngine {
   private autoAttackAccum = 0;
 
   private victorySoundPlayed = false;
+  private suspended = false;
+  private smoothedDt = 0.0166;
+  private frameCounter = 0;
 
   constructor(
     container: HTMLElement,
@@ -327,11 +330,11 @@ export class IceArenaEngine {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.36;
+    this.renderer.toneMappingExposure = 1.32;
     this.renderer.setPixelRatio(
       this.isSoftwareGl
         ? 1
-        : Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.25 : 1.75)
+        : Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.2 : 1.75)
     );
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = this.isMobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
@@ -349,7 +352,7 @@ export class IceArenaEngine {
 
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.98;
+    this.scene.environmentIntensity = 0.68;
     pmrem.dispose();
 
     const aspect = initW / initH;
@@ -400,11 +403,12 @@ export class IceArenaEngine {
   }
 
   private setupLighting(): void {
-    this.hemiLight = new THREE.HemisphereLight(0xd8f3ff, 0x33557a, 1.48);
+    // Sculpted 64-bit contrast: tighter ambient fill + stronger key & rim so overall brightness stays identical while shadows & details pop!
+    this.hemiLight = new THREE.HemisphereLight(0xd8f3ff, 0x264366, 0.92);
     this.scene.add(this.hemiLight);
 
     // High-contrast golden key sun with tight dynamic shadow frustum tracking the action!
-    const key = new THREE.DirectionalLight(0xfff7e6, 1.98);
+    const key = new THREE.DirectionalLight(0xfff7e6, 2.55);
     key.position.set(30, 50, 24);
     key.castShadow = !this.isSoftwareGl;
     const shadowRes = this.isMobile ? 1024 : 2048;
@@ -419,17 +423,17 @@ export class IceArenaEngine {
     key.shadow.camera.bottom = -d;
     key.shadow.bias = -0.0004;
     key.shadow.normalBias = 0.028;
-    key.shadow.radius = this.isMobile ? 1.8 : 2.6;
+    key.shadow.radius = this.isMobile ? 1.6 : 2.4;
     this.scene.add(key);
     this.scene.add(key.target);
     this.keyLight = key;
 
-    // Cinematic 3-point separation: bright polar cyan rim + warm fill so every map detail & hero pops clearly!
-    const rim = new THREE.DirectionalLight(0x7dd3fc, 0.95);
+    // Cinematic 3-point separation: crisp cool rim + controlled warm fill for sharp silhouette contrast!
+    const rim = new THREE.DirectionalLight(0x7dd3fc, 1.18);
     rim.position.set(-32, 26, -34);
     this.scene.add(rim);
 
-    const warmFill = new THREE.DirectionalLight(0xfef08a, 0.62);
+    const warmFill = new THREE.DirectionalLight(0xfef08a, 0.36);
     warmFill.position.set(-22, 18, 28);
     this.scene.add(warmFill);
 
@@ -495,18 +499,27 @@ export class IceArenaEngine {
     sea.position.y = -1.65;
     this.scene.add(sea);
 
-    // 3. Main Playable Glacier / Realm Plateau (Crisp Bump-Mapped Voxel Relief!)
+    // 3. Main Playable Glacier / Realm Plateau (Crisp 64-Bit Bump-Mapped Relief; mobile uses fast StandardMaterial!)
     const plateauGeo = new THREE.CylinderGeometry(ARENA_RADIUS, ARENA_RADIUS + 3.4, 2.3, 64);
-    this.iceTopMat = new THREE.MeshPhysicalMaterial({
-      map: this.textures.realmFloors.glacier,
-      bumpMap: this.textures.floorBump,
-      bumpScale: 0.28,
-      color: 0xf0f8ff,
-      roughness: 0.28,
-      metalness: 0.08,
-      clearcoat: 0.52,
-      clearcoatRoughness: 0.18,
-    });
+    this.iceTopMat = this.isMobile
+      ? new THREE.MeshStandardMaterial({
+          map: this.textures.realmFloors.glacier,
+          bumpMap: this.textures.floorBump,
+          bumpScale: 0.36,
+          color: 0xf0f8ff,
+          roughness: 0.28,
+          metalness: 0.14,
+        })
+      : new THREE.MeshPhysicalMaterial({
+          map: this.textures.realmFloors.glacier,
+          bumpMap: this.textures.floorBump,
+          bumpScale: 0.36,
+          color: 0xf0f8ff,
+          roughness: 0.28,
+          metalness: 0.1,
+          clearcoat: 0.52,
+          clearcoatRoughness: 0.18,
+        });
     this.cliffSideMat = new THREE.MeshStandardMaterial({
       color: 0x3b82c4,
       roughness: 0.58,
@@ -833,7 +846,7 @@ export class IceArenaEngine {
     this.hemiLight.color.setHex(cfg.hemiSkyHex);
     this.hemiLight.groundColor.setHex(cfg.hemiGroundHex);
 
-    // Floor & Surrounding Basin (bright, high-clarity 32-bit voxel floor textures across every realm!)
+    // Floor & Surrounding Basin (high-contrast 64-bit HD floor textures across all 8 realms!)
     this.iceTopMat.map = this.textures.realmFloors[realm];
     this.iceTopMat.color.setHex(
       realm === 'volcano'
@@ -848,7 +861,9 @@ export class IceArenaEngine {
                 ? 0xe2e8f8
                 : realm === 'desert'
                   ? 0xfff7dc
-                  : 0xf0f8ff
+                  : realm === 'storm_temple'
+                    ? 0xe0f2fe
+                    : 0xf0f8ff
     );
     this.iceTopMat.roughness =
       realm === 'glacier'
@@ -857,21 +872,23 @@ export class IceArenaEngine {
           ? 0.78
           : realm === 'graveyard'
             ? 0.74
-            : realm === 'candy_land'
-              ? 0.36
+            : realm === 'candy_land' || realm === 'storm_temple'
+              ? 0.34
               : realm === 'volcano'
                 ? 0.62
                 : 0.38;
-    this.iceTopMat.clearcoat =
-      realm === 'glacier'
-        ? 0.48
-        : realm === 'candy_land'
-          ? 0.42
-          : realm === 'citadel'
-            ? 0.32
-            : realm === 'crystal_forest' || realm === 'desert'
-              ? 0.06
-              : 0.14;
+    if (this.iceTopMat instanceof THREE.MeshPhysicalMaterial) {
+      this.iceTopMat.clearcoat =
+        realm === 'glacier'
+          ? 0.48
+          : realm === 'candy_land' || realm === 'storm_temple'
+            ? 0.44
+            : realm === 'citadel'
+              ? 0.32
+              : realm === 'crystal_forest' || realm === 'desert'
+                ? 0.06
+                : 0.14;
+    }
     this.iceTopMat.needsUpdate = true;
 
     this.cliffSideMat.color.setHex(cfg.cliffHex);
@@ -886,7 +903,9 @@ export class IceArenaEngine {
               ? 0x334155
               : realm === 'desert'
                 ? 0xf59e0b
-                : 0xbfdcf0
+                : realm === 'storm_temple'
+                  ? 0x1e293b
+                  : 0xbfdcf0
     );
     this.spireMat.color.setHex(cfg.cliffHex);
     if (this.mountainMat) {
@@ -903,7 +922,9 @@ export class IceArenaEngine {
                   ? 0x1e1b4b
                   : realm === 'desert'
                     ? 0x92400e
-                    : 0x1e3a5f
+                    : realm === 'storm_temple'
+                      ? 0x0f172a
+                      : 0x1e3a5f
       );
     }
     if (this.causewayMat) {
@@ -920,15 +941,24 @@ export class IceArenaEngine {
                   ? 0x334155
                   : realm === 'desert'
                     ? 0xd97706
-                    : 0x5c85a8
+                    : realm === 'storm_temple'
+                      ? 0x1e3a5f
+                      : 0x5c85a8
       );
     }
 
     this.seaMat.color.setHex(cfg.seaHex);
     this.seaMat.emissive.setHex(
-      realm === 'volcano' ? 0xea580c : realm === 'graveyard' ? 0x3b0764 : 0x000000
+      realm === 'volcano'
+        ? 0xea580c
+        : realm === 'graveyard'
+          ? 0x3b0764
+          : realm === 'storm_temple'
+            ? 0x0369a1
+            : 0x000000
     );
-    this.seaMat.emissiveIntensity = realm === 'volcano' ? 0.85 : realm === 'graveyard' ? 0.35 : 0;
+    this.seaMat.emissiveIntensity =
+      realm === 'volcano' ? 0.85 : realm === 'storm_temple' ? 0.42 : realm === 'graveyard' ? 0.35 : 0;
 
     if (this.snowMat) {
       this.snowMat.color.setHex(cfg.ambientParticleHex);
@@ -977,7 +1007,7 @@ export class IceArenaEngine {
   private buildBiomeGroundScatter(realm: RealmId): void {
     const count = this.isMobile ? 112 : 184;
     const geo =
-      realm === 'glacier' || realm === 'candy_land'
+      realm === 'glacier' || realm === 'candy_land' || realm === 'storm_temple'
         ? new THREE.OctahedronGeometry(0.45, 0)
         : realm === 'crystal_forest'
           ? new THREE.BoxGeometry(0.32, 0.52, 0.32)
@@ -994,27 +1024,33 @@ export class IceArenaEngine {
             emissive: 0x7c2d12,
             emissiveIntensity: 0.5,
           })
-        : realm === 'glacier'
-          ? new THREE.MeshPhysicalMaterial({
+        : realm === 'storm_temple'
+          ? new THREE.MeshStandardMaterial({
               color: 0xffffff,
-              roughness: 0.16,
-              metalness: 0.1,
-              clearcoat: 0.9,
-              emissive: 0x0c4a6e,
-              emissiveIntensity: 0.25,
+              roughness: 0.22,
+              metalness: 0.55,
+              emissive: 0x0284c7,
+              emissiveIntensity: 0.55,
             })
-          : realm === 'candy_land'
-            ? new THREE.MeshPhysicalMaterial({
+          : realm === 'glacier'
+            ? new THREE.MeshStandardMaterial({
                 color: 0xffffff,
-                roughness: 0.22,
-                metalness: 0.05,
-                clearcoat: 0.85,
+                roughness: 0.2,
+                metalness: 0.15,
+                emissive: 0x0c4a6e,
+                emissiveIntensity: 0.22,
               })
-            : new THREE.MeshStandardMaterial({
-                color: 0xffffff,
-                roughness: 0.72,
-                metalness: 0.08,
-              });
+            : realm === 'candy_land'
+              ? new THREE.MeshStandardMaterial({
+                  color: 0xffffff,
+                  roughness: 0.26,
+                  metalness: 0.08,
+                })
+              : new THREE.MeshStandardMaterial({
+                  color: 0xffffff,
+                  roughness: 0.72,
+                  metalness: 0.08,
+                });
 
     const mesh = new THREE.InstancedMesh(geo, mat, count);
     mesh.receiveShadow = !this.isMobile;
@@ -1031,7 +1067,9 @@ export class IceArenaEngine {
                 ? [0x475569, 0x334155, 0xa8a29e, 0x7e22ce]
                 : realm === 'desert'
                   ? [0xd97706, 0xf59e0b, 0xb45309, 0xfde68a]
-                  : [0x94a3b8, 0xcbd5e1, 0xfbbf24, 0x64748b];
+                  : realm === 'storm_temple'
+                    ? [0x38bdf8, 0x06b6d4, 0xfacc15, 0x1e293b]
+                    : [0x94a3b8, 0xcbd5e1, 0xfbbf24, 0x64748b];
     const tmpCol = new THREE.Color();
 
     for (let i = 0; i < count; i++) {
@@ -1444,6 +1482,16 @@ export class IceArenaEngine {
   public setPaused(p: boolean): void {
     this.paused = p;
     if (p) this.heldKeys.clear();
+  }
+
+  /** Pause WebGL rendering while another modal 3D showcase is open so mobile GPU stays buttery smooth */
+  public setSuspended(s: boolean): void {
+    if (this.suspended === s) return;
+    this.suspended = s;
+    if (!s && !this.disposed) {
+      this.lastFrameTime = performance.now();
+      this.tick();
+    }
   }
 
   public stopToMenu(realm?: RealmId): void {
@@ -2055,6 +2103,15 @@ export class IceArenaEngine {
           this.spawnShockwave(ev.x, ev.z, 0xf59e0b, 2.8, 0.34);
           if (involvesLocal) {
             this.spawnSpeechCloud(ev.comicWord || 'شن روان! 🏜️', '#eab308', 1.4, ev.targetId, ev.x, 3.1, ev.z);
+          }
+        } else if (tk === 'lightning_coil') {
+          this.spawnBurst(ev.x, 1.4, ev.z, 20, 0x22d3ee, 13.5, 1.15, 9.5);
+          this.spawnBurst(ev.x, 1.1, ev.z, 10, 0xfacc15, 10, 0.9, 7.5);
+          this.spawnShockwave(ev.x, ev.z, 0x38bdf8, 5.2, 0.44);
+          soundEngine.playTrapExplosion();
+          if (involvesLocal) {
+            this.shakeIntensity = Math.min(1.65, Math.max(this.shakeIntensity, 1.25));
+            this.spawnSpeechCloud(ev.comicWord || 'برق گرفت! ⚡', '#38bdf8', 1.85, ev.targetId, ev.x, 3.2, ev.z);
           }
         } else {
           this.spawnBurst(ev.x, 0.8, ev.z, 26, 0xf97316, 15, 1.35, 11);
@@ -3641,37 +3698,41 @@ export class IceArenaEngine {
       if (c.position.x > 110) c.position.x = -110;
     }
 
-    // 3. Realm-themed ambient snowfall / rising volcano embers / crystal fireflies
-    const realmCfg = REALM_PRESETS.find((r) => r.id === this.currentRealm);
-    const rising = Boolean(realmCfg?.isEmberRising);
-    for (let i = 0; i < this.snowflakes.length; i++) {
-      const sf = this.snowflakes[i];
-      if (rising) {
-        sf.y += sf.speed * 0.85 * dt;
-        sf.x += Math.sin(this.elapsed * sf.sway * 1.5 + sf.phase) * dt * 1.5;
-        if (sf.y > 26) {
-          sf.y = 0.2;
-          sf.x = this.camTarget.x + (Math.random() - 0.5) * 85;
-          sf.z = this.camTarget.z + (Math.random() - 0.5) * 85;
+    // 3. Realm-themed ambient snowfall / rising volcano embers / storm sparks (throttled to every 2nd frame on mobile!)
+    const updateSnowThisFrame = !this.isMobile || (this.frameCounter & 1) === 0;
+    if (updateSnowThisFrame) {
+      const snowDt = this.isMobile ? dt * 2 : dt;
+      const realmCfg = REALM_PRESETS.find((r) => r.id === this.currentRealm);
+      const rising = Boolean(realmCfg?.isEmberRising);
+      for (let i = 0; i < this.snowflakes.length; i++) {
+        const sf = this.snowflakes[i];
+        if (rising) {
+          sf.y += sf.speed * 0.85 * snowDt;
+          sf.x += Math.sin(this.elapsed * sf.sway * 1.5 + sf.phase) * snowDt * 1.5;
+          if (sf.y > 26) {
+            sf.y = 0.2;
+            sf.x = this.camTarget.x + (Math.random() - 0.5) * 85;
+            sf.z = this.camTarget.z + (Math.random() - 0.5) * 85;
+          }
+        } else {
+          sf.y -= sf.speed * snowDt;
+          sf.x += Math.sin(this.elapsed * sf.sway + sf.phase) * snowDt * 1.0;
+          if (sf.y < 0) {
+            sf.y = 26 + Math.random() * 6;
+            sf.x = this.camTarget.x + (Math.random() - 0.5) * 85;
+            sf.z = this.camTarget.z + (Math.random() - 0.5) * 85;
+          }
         }
-      } else {
-        sf.y -= sf.speed * dt;
-        sf.x += Math.sin(this.elapsed * sf.sway + sf.phase) * dt * 1.0;
-        if (sf.y < 0) {
-          sf.y = 26 + Math.random() * 6;
-          sf.x = this.camTarget.x + (Math.random() - 0.5) * 85;
-          sf.z = this.camTarget.z + (Math.random() - 0.5) * 85;
-        }
+        _vec3.set(sf.x, sf.y, sf.z);
+        _quat.identity();
+        _scaleVec.setScalar(rising ? 1.2 : 1.0);
+        _mat4.compose(_vec3, _quat, _scaleVec);
+        this.snowMesh.setMatrixAt(i, _mat4);
       }
-      _vec3.set(sf.x, sf.y, sf.z);
-      _quat.identity();
-      _scaleVec.setScalar(rising ? 1.2 : 1.0);
-      _mat4.compose(_vec3, _quat, _scaleVec);
-      this.snowMesh.setMatrixAt(i, _mat4);
+      this.snowMesh.instanceMatrix.needsUpdate = true;
     }
-    this.snowMesh.instanceMatrix.needsUpdate = true;
 
-    // 3.5 Dynamic Temporary 3D Weather Streaks (Rain, Acid Rain, Ash Rain, Wind Gusts, Desert Sandstorm)
+    // 3.5 Dynamic Temporary 3D Weather Streaks (Rain, Acid Rain, Ash Rain, Wind Gusts, Sandstorm, Thunderstorm)
     const w = this.currentSnapshot?.weather;
     const wKind = w?.kind ?? 'clear';
     if (wKind !== this.lastWeatherKind) {
@@ -3688,6 +3749,9 @@ export class IceArenaEngine {
         } else if (wKind === 'ash_rain') {
           fogObj.color.setHex(0x452216);
           fogObj.density = 0.0046;
+        } else if (wKind === 'thunderstorm') {
+          fogObj.color.setHex(0x0b2540);
+          fogObj.density = 0.0044;
         } else if (wKind === 'rain') {
           fogObj.color.setHex(0x1f4b5e);
           fogObj.density = 0.0036;
@@ -3705,6 +3769,9 @@ export class IceArenaEngine {
       } else if (wKind === 'ash_rain') {
         this.weatherMat.color.setHex(0xf97316);
         this.weatherMat.opacity = 0.78;
+      } else if (wKind === 'thunderstorm') {
+        this.weatherMat.color.setHex(0x38bdf8);
+        this.weatherMat.opacity = 0.82;
       } else if (wKind === 'rain') {
         this.weatherMat.color.setHex(0x7dd3fc);
         this.weatherMat.opacity = 0.62;
@@ -3951,8 +4018,11 @@ export class IceArenaEngine {
       this.camera.rotation.z += totalRoll;
     }
 
-    this.keyLight.position.set(this.camTarget.x + 24, 46, this.camTarget.z + 20);
-    this.keyLight.target.position.set(this.camTarget.x, 0, this.camTarget.z);
+    // Texel-snapped directional shadow follow eliminates shadow edge shimmer & boosts frame smoothness!
+    const snapX = Math.round(this.camTarget.x * 2) * 0.5;
+    const snapZ = Math.round(this.camTarget.z * 2) * 0.5;
+    this.keyLight.position.set(snapX + 24, 46, snapZ + 20);
+    this.keyLight.target.position.set(snapX, 0, snapZ);
     this.keyLight.target.updateMatrixWorld();
   }
 
@@ -3974,13 +4044,16 @@ export class IceArenaEngine {
   }
 
   private tick = (): void => {
-    if (this.disposed) return;
+    if (this.disposed || this.suspended) return;
 
     const now = performance.now();
-    const rawDt = (now - this.lastFrameTime) / 1000;
+    const rawDt = Math.max(0.001, Math.min((now - this.lastFrameTime) / 1000, 0.05));
     this.lastFrameTime = now;
-    const dt = Math.min(rawDt, 0.05);
+    // Exponential dt smoothing eliminates micro-stutter spikes on mobile 60/90/120Hz displays!
+    this.smoothedDt = this.smoothedDt * 0.72 + rawDt * 0.28;
+    const dt = Math.min(this.smoothedDt, 0.045);
     this.elapsed += dt;
+    this.frameCounter++;
 
     let heartPulse = 0;
 

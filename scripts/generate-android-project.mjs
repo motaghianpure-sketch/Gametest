@@ -58,8 +58,8 @@ writeFile(
 `
 );
 
-// 2. Zero-dependency app/build.gradle covering Android 6.0 (API 23) through Android 16+
-// Signed explicitly via zipalign -p 4 + apksigner (V1 + V2 + V3) in CI for universal install compatibility
+// 2. Standard Android Studio release app/build.gradle (Android 5.0 API 21 -> Android 16)
+// Uses AGP atomic zipalign + apksig V1+V2+V3 signing with standard JKS keystore
 writeFile(
   'app/build.gradle',
   `plugins {
@@ -75,7 +75,7 @@ android {
         minSdk 21
         targetSdk 34
         versionCode ${runNum}
-        versionName "2.2.${runNum}"
+        versionName "2.3.${runNum}"
     }
 
     compileOptions {
@@ -83,8 +83,23 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 
+    signingConfigs {
+        release {
+            storeFile file('release.keystore')
+            storeType 'JKS'
+            storePassword 'chogan_release_2026'
+            keyAlias 'chogan'
+            keyPassword 'chogan_release_2026'
+            enableV1Signing true
+            enableV2Signing true
+            enableV3Signing true
+            enableV4Signing false
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig signingConfigs.release
             minifyEnabled false
             shrinkResources false
             debuggable false
@@ -97,12 +112,11 @@ dependencies {
 `
 );
 
-// 3. Clean, minimal AndroidManifest.xml (zero FileProvider / third-party manifest conflicts)
+// 3. Standard AndroidManifest.xml with adaptive + round icon and modern Material fullscreen theme
 writeFile(
   'app/src/main/AndroidManifest.xml',
   `<?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    android:installLocation="auto">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -111,9 +125,10 @@ writeFile(
         android:allowBackup="true"
         android:hardwareAccelerated="true"
         android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
+        android:theme="@style/AppTheme"
         android:usesCleartextTraffic="true">
 
         <activity
@@ -134,7 +149,7 @@ writeFile(
 `
 );
 
-// 4. App name string resource
+// 4. Standard Android resources (strings, colors, theme style, adaptive launcher icons)
 writeFile(
   'app/src/main/res/values/strings.xml',
   `<?xml version="1.0" encoding="utf-8"?>
@@ -144,7 +159,37 @@ writeFile(
 `
 );
 
-// 5. Pure native Android WebView Activity serving dist/ from https://localhost (Android 6–16)
+writeFile(
+  'app/src/main/res/values/colors.xml',
+  `<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#071321</color>
+</resources>
+`
+);
+
+writeFile(
+  'app/src/main/res/values/styles.xml',
+  `<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@color/ic_launcher_background</item>
+    </style>
+</resources>
+`
+);
+
+const adaptiveIconXml = `<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_background" />
+    <foreground android:drawable="@drawable/ic_launcher_fg" />
+</adaptive-icon>
+`;
+
+writeFile('app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml', adaptiveIconXml);
+writeFile('app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml', adaptiveIconXml);
+
+// 5. Pure native Android WebView Activity serving dist/ from https://localhost (Android 5–16)
 writeFile(
   'app/src/main/java/com/choganjahanami/arena/MainActivity.java',
   `package com.choganjahanami.arena;
@@ -393,17 +438,22 @@ fs.cpSync(distDir, publicAssetsDir, {
   filter: (src) => !src.includes(`${path.sep}aistudio`) && !src.endsWith(`${path.sep}sw.js`),
 });
 
-// 7. Copy launcher icon into standard density mipmap folders (CI resizes per density when ImageMagick is present)
+// 7. Copy launcher icon into mipmap folders + adaptive foreground drawable
 const srcIcon = fs.existsSync(path.resolve('public/pwa-192x192.png'))
   ? path.resolve('public/pwa-192x192.png')
   : path.resolve('public/pwa-512x512.png');
 
 if (fs.existsSync(srcIcon)) {
+  const fgDir = path.join(androidDir, 'app/src/main/res/drawable-nodpi');
+  fs.mkdirSync(fgDir, { recursive: true });
+  fs.copyFileSync(srcIcon, path.join(fgDir, 'ic_launcher_fg.png'));
+
   for (const density of ['mipmap-mdpi', 'mipmap-hdpi', 'mipmap-xhdpi', 'mipmap-xxhdpi', 'mipmap-xxxhdpi']) {
     const dir = path.join(androidDir, 'app/src/main/res', density);
     fs.mkdirSync(dir, { recursive: true });
     fs.copyFileSync(srcIcon, path.join(dir, 'ic_launcher.png'));
+    fs.copyFileSync(srcIcon, path.join(dir, 'ic_launcher_round.png'));
   }
 }
 
-console.log(`[generate-android-project] Built pure native Android project (id=com.choganjahanami.arena, minSdk=21, targetSdk=34, compileSdk=34, versionCode=${runNum})`);
+console.log(`[generate-android-project] Built standard Android release project (id=com.choganjahanami.arena, minSdk=21, targetSdk=34, compileSdk=34, versionCode=${runNum})`);

@@ -22,7 +22,8 @@ export type RealmId =
   | 'citadel'
   | 'candy_land'
   | 'graveyard'
-  | 'desert';
+  | 'desert'
+  | 'storm_temple';
 
 export type Difficulty = 'easy' | 'normal' | 'epic';
 
@@ -38,7 +39,8 @@ export type NpcKind =
   | 'polar_bear'
   | 'skeleton'
   | 'gingerbread'
-  | 'sand_golem';
+  | 'sand_golem'
+  | 'storm_golem';
 
 export type ResourceKind = 'tree' | 'iron' | 'crystal';
 
@@ -383,11 +385,11 @@ export const SPECIAL_WEAPONS: SpecialWeaponPreset[] = [
     titleFa: 'پتک رعد و برق',
     shortNameFa: 'پتک رعد',
     category: 'heavy',
-    perkFa: '+۳۵٪ قدرت ضربه + هر سومین ضربه صاعقه انفجاری و گیج‌کننده می‌زند',
+    perkFa: 'قدرت متعادل · هر سومین ضربه جرقه صاعقه و گیجی کوتاه می‌زند',
     price: 650,
-    damageMultiplier: 1.35,
-    rangeBonus: 0.7,
-    cooldownMultiplier: 1.0,
+    damageMultiplier: 1.0,
+    rangeBonus: 0.45,
+    cooldownMultiplier: 1.05,
     badgeColor: '#38bdf8',
   },
   {
@@ -395,11 +397,11 @@ export const SPECIAL_WEAPONS: SpecialWeaponPreset[] = [
     titleFa: 'کاتانای پلاسما',
     shortNameFa: 'کاتانا',
     category: 'sword',
-    perkFa: 'سرعت حمله فوق‌العاده + پرتاب موج پلاسمای بُرنده در هر ضربه',
+    perkFa: 'ضربه سریع و متعادل + موج سبک پلاسما در هر برش',
     price: 750,
-    damageMultiplier: 1.25,
-    rangeBonus: 0.8,
-    cooldownMultiplier: 0.72,
+    damageMultiplier: 0.85,
+    rangeBonus: 0.4,
+    cooldownMultiplier: 0.85,
     badgeColor: '#e879f9',
   },
   {
@@ -407,11 +409,11 @@ export const SPECIAL_WEAPONS: SpecialWeaponPreset[] = [
     titleFa: 'آتش‌افکن اژدها',
     shortNameFa: 'آتش‌افکن',
     category: 'gun',
-    perkFa: 'شلیک گلوله‌های آتشین انفجاری با برد زیاد و دمیج منطقه‌ای',
+    perkFa: 'شلیک گلوله‌های آتشین متعادل با برد متوسط و جرقه انفجاری',
     price: 850,
-    damageMultiplier: 1.3,
+    damageMultiplier: 0.82,
     rangeBonus: 0,
-    cooldownMultiplier: 0.68,
+    cooldownMultiplier: 0.82,
     badgeColor: '#f97316',
   },
   {
@@ -419,11 +421,11 @@ export const SPECIAL_WEAPONS: SpecialWeaponPreset[] = [
     titleFa: 'داس خون‌آشام',
     shortNameFa: 'داس خون',
     category: 'heavy',
-    perkFa: 'برد بلند + ۲۵٪ از آسیب هر ضربه به جان خودت برمی‌گردد',
+    perkFa: 'قدرت متعادل + ۱۴٪ از آسیب هر ضربه به جان خودت برمی‌گردد',
     price: 800,
-    damageMultiplier: 1.3,
-    rangeBonus: 1.3,
-    cooldownMultiplier: 0.92,
+    damageMultiplier: 0.96,
+    rangeBonus: 0.6,
+    cooldownMultiplier: 1.0,
     badgeColor: '#f43f5e',
   },
   {
@@ -431,24 +433,24 @@ export const SPECIAL_WEAPONS: SpecialWeaponPreset[] = [
     titleFa: 'مینی‌گان یخ‌شکن',
     shortNameFa: 'مینی‌گان',
     category: 'gun',
-    perkFa: 'رگبار سریع تیرهای یخی که سرعت دشمنان را ۴۵٪ کم می‌کند',
+    perkFa: 'رگبار سریع با آسیب متعادل که دشمنان را لحظه‌ای کند می‌کند',
     price: 900,
-    damageMultiplier: 1.15,
+    damageMultiplier: 0.62,
     rangeBonus: 0,
-    cooldownMultiplier: 0.52,
+    cooldownMultiplier: 0.62,
     badgeColor: '#22d3ee',
   },
-  // 3 NEW GUNS
+  // 3 GUNS
   {
     id: 'hell_shotgun',
     titleFa: 'شاتگان جهنمی',
     shortNameFa: 'شاتگان',
     category: 'gun',
-    perkFa: 'شلیک همزمان ۵ تیر آتشین پراکنده با قدرت کوبش و سوختگی در برد نزدیک و متوسط',
+    perkFa: 'شلیک همزمان ۵ تیر پراکنده با مجموع آسیب متعادل در برد نزدیک',
     price: 780,
-    damageMultiplier: 1.4,
+    damageMultiplier: 1.0,
     rangeBonus: 0,
-    cooldownMultiplier: 0.95,
+    cooldownMultiplier: 1.0,
     badgeColor: '#ef4444',
   },
   {
@@ -456,11 +458,11 @@ export const SPECIAL_WEAPONS: SpecialWeaponPreset[] = [
     titleFa: 'اسنایپر لیزری',
     shortNameFa: 'اسنایپر',
     category: 'gun',
-    perkFa: 'پرتو لیزری فوق‌سریع با برد بسیار بلند و دمیج مرگبار + گیج‌کننده لحظه‌ای',
+    perkFa: 'پرتو لیزری سریع و دقیق با آسیب متعادل و برد بلند',
     price: 920,
-    damageMultiplier: 1.75,
+    damageMultiplier: 1.05,
     rangeBonus: 0,
-    cooldownMultiplier: 1.12,
+    cooldownMultiplier: 1.08,
     badgeColor: '#38bdf8',
   },
   {
@@ -468,24 +470,24 @@ export const SPECIAL_WEAPONS: SpecialWeaponPreset[] = [
     titleFa: 'موشک‌انداز پلاسما',
     shortNameFa: 'آرپی‌جی',
     category: 'gun',
-    perkFa: 'پرتاب موشک انفجاری با موج ضربه عظیم که همه دشمنان اطراف هدف را پرتاب می‌کند',
+    perkFa: 'موشک انفجاری با آسیب متعادل و موج کوبنده در اطراف هدف',
     price: 980,
-    damageMultiplier: 1.65,
+    damageMultiplier: 1.08,
     rangeBonus: 0,
-    cooldownMultiplier: 1.18,
+    cooldownMultiplier: 1.12,
     badgeColor: '#a855f7',
   },
-  // 3 NEW SWORDS
+  // 3 SWORDS
   {
     id: 'inferno_blade',
     titleFa: 'شمشیر جهنمی',
     shortNameFa: 'شمشیر آتش',
     category: 'sword',
-    perkFa: 'تیغه شعله‌ور با +۴۰٪ قدرت ضربه + آتش‌زدن مداوم دشمنان در هر برخورد',
+    perkFa: 'تیغه شعله‌ور با قدرت متعادل + اثر سوختگی خفیف روی هدف',
     price: 720,
-    damageMultiplier: 1.4,
-    rangeBonus: 1.0,
-    cooldownMultiplier: 0.85,
+    damageMultiplier: 0.94,
+    rangeBonus: 0.5,
+    cooldownMultiplier: 0.96,
     badgeColor: '#f97316',
   },
   {
@@ -493,11 +495,11 @@ export const SPECIAL_WEAPONS: SpecialWeaponPreset[] = [
     titleFa: 'شمشیر دودستی یخی',
     shortNameFa: 'شمشیر یخ',
     category: 'sword',
-    perkFa: 'برد بسیار بلند + موج برفی که سرعت دشمن را ۵۰٪ کم و او را منجمد می‌کند',
+    perkFa: 'قدرت متعادل + موج برفی که دشمن را برای لحظه‌ای کند می‌کند',
     price: 760,
-    damageMultiplier: 1.38,
-    rangeBonus: 1.4,
-    cooldownMultiplier: 0.94,
+    damageMultiplier: 0.96,
+    rangeBonus: 0.6,
+    cooldownMultiplier: 1.0,
     badgeColor: '#67e8f9',
   },
   {
@@ -505,11 +507,11 @@ export const SPECIAL_WEAPONS: SpecialWeaponPreset[] = [
     titleFa: 'شمشیر کج سایه',
     shortNameFa: 'شمشیر سایه',
     category: 'sword',
-    perkFa: 'حمله فوق‌العاده سریع + هر ۴ ضربه یک ضربه بحرانی دوبرابر با خونریزی می‌زند',
+    perkFa: 'ضربه سریع و متعادل + هر ۴ ضربه برش بحرانی و خونریزی سبک',
     price: 820,
-    damageMultiplier: 1.28,
-    rangeBonus: 0.7,
-    cooldownMultiplier: 0.66,
+    damageMultiplier: 0.86,
+    rangeBonus: 0.4,
+    cooldownMultiplier: 0.86,
     badgeColor: '#c084fc',
   },
 ];
@@ -1296,7 +1298,8 @@ export type WeatherKind =
   | 'acid_rain'
   | 'ash_rain'
   | 'wind'
-  | 'sandstorm';
+  | 'sandstorm'
+  | 'thunderstorm';
 
 export interface WeatherState {
   kind: WeatherKind;
@@ -1466,6 +1469,24 @@ export const REALM_PRESETS: RealmPreset[] = [
     hemiGroundHex: 0x78350f,
     ambientParticleHex: 0xfde68a,
   },
+  {
+    id: 'storm_temple',
+    titleFa: 'معبد آذرخش',
+    subtitleFa: 'ستون‌های تسلا، طوفان رعدوبرق و گولم آذرخش',
+    badgeColor: '#06b6d4',
+    skyTopHex: 0x070d1f,
+    skyHorizonHex: 0x164e63,
+    fogHex: 0x0f2c42,
+    auroraHex1: 0x22d3ee,
+    auroraHex2: 0xfacc15,
+    seaHex: 0x082f49,
+    cliffHex: 0x334155,
+    keyLightHex: 0xe0f2fe,
+    hemiSkyHex: 0x67e8f9,
+    hemiGroundHex: 0x1e293b,
+    ambientParticleHex: 0x38bdf8,
+    isEmberRising: true,
+  },
 ];
 
 export interface HeroPreset {
@@ -1600,7 +1621,7 @@ export const HERO_PRESETS: HeroPreset[] = [
   {
     style: 'shahin',
     titleFa: 'شاهین تک‌تیرانداز',
-    subtitleFa: 'تفنگ تک‌تیر · جادو: کم کردن ۵۰٪ جان · اسرار: نامرئی شدن',
+    subtitleFa: 'تفنگ تک‌تیر متعادل · شلیک دقیق شاهین · اسرار: نامرئی شدن',
     weapon: 'rifle',
     weaponNameFa: 'تک‌تیرانداز',
     specialNameFa: 'شکار شاهین',
@@ -1883,7 +1904,8 @@ export type TrapKind =
   | 'swamp'
   | 'grave'
   | 'caramel'
-  | 'quicksand';
+  | 'quicksand'
+  | 'lightning_coil';
 
 export interface TrapState {
   id: string;

@@ -643,6 +643,20 @@ export class GameSimulation {
         { kind: 'sand_golem', x: 0, z: -34 },
         { kind: 'sand_golem', x: 0, z: 34 },
       ];
+    } else if (this.realm === 'storm_temple') {
+      // Storm Temple: Armored Electric Storm Golem Guardians!
+      spots = [
+        { kind: 'storm_golem', x: -26, z: -24 },
+        { kind: 'storm_golem', x: 26, z: 24 },
+        { kind: 'storm_golem', x: -26, z: 24 },
+        { kind: 'storm_golem', x: 26, z: -24 },
+        { kind: 'storm_golem', x: -18, z: 40 },
+        { kind: 'storm_golem', x: 18, z: -40 },
+        { kind: 'storm_golem', x: -36, z: 10 },
+        { kind: 'storm_golem', x: 36, z: -10 },
+        { kind: 'storm_golem', x: 0, z: -34 },
+        { kind: 'storm_golem', x: 0, z: 34 },
+      ];
     } else {
       // Winter Realms (Glacier & Citadel): Polar Bears, Bully Penguins, Snowmen & Yetis!
       spots = [
@@ -766,6 +780,14 @@ export class GameSimulation {
           attackPower: 38,
           sudoReward: 86,
           radius: 1.62,
+        };
+      case 'storm_golem':
+        return {
+          nameFa: 'گولم آذرخش',
+          maxHp: 485,
+          attackPower: 39,
+          sudoReward: 92,
+          radius: 1.65,
         };
       case 'yeti':
         return {
@@ -923,6 +945,18 @@ export class GameSimulation {
         { kind: 'rabbit', x: -36, z: 28 },
         { kind: 'rabbit', x: 36, z: -28 },
       ];
+    } else if (this.realm === 'storm_temple') {
+      // Storm Temple: Swift temple foxes & bounding mountain deer
+      spots = [
+        { kind: 'fox', x: -24, z: -18 },
+        { kind: 'fox', x: 24, z: 18 },
+        { kind: 'fox', x: -16, z: 36 },
+        { kind: 'fox', x: 16, z: -36 },
+        { kind: 'deer', x: -42, z: -26 },
+        { kind: 'deer', x: 42, z: 26 },
+        { kind: 'rabbit', x: -34, z: 24 },
+        { kind: 'rabbit', x: 34, z: -24 },
+      ];
     } else {
       // Winter Realms (Glacier & Citadel): Polar Bears, Arctic Foxes, Snow Rabbits & Reindeer!
       spots = [
@@ -1061,6 +1095,21 @@ export class GameSimulation {
         [0, 26, 4.4],
       ];
       quicksandCoords.forEach(([x, z, r]) => pushTrap('quicksand', x, z, r));
+    } else if (this.realm === 'storm_temple') {
+      // Crackling Tesla Lightning Coils across the Storm Temple!
+      const coilCoords: Array<[number, number]> = [
+        [-16, -12],
+        [16, 12],
+        [-16, 12],
+        [16, -12],
+        [0, -20],
+        [0, 20],
+        [-30, -4],
+        [30, 4],
+        [-22, -32],
+        [22, 32],
+      ];
+      coilCoords.forEach(([x, z]) => pushTrap('lightning_coil', x, z, 2.75));
     }
   }
 
@@ -1218,6 +1267,7 @@ export class GameSimulation {
     if (this.realm === 'graveyard') return 'acid_rain';
     if (this.realm === 'volcano') return 'ash_rain';
     if (this.realm === 'desert') return 'sandstorm';
+    if (this.realm === 'storm_temple') return 'thunderstorm';
     if (this.realm === 'crystal_forest') return this.rand() < 0.78 ? 'rain' : 'wind';
     // Glacier, Citadel, Candy Land alternate wind gusts & occasional healing rain
     return this.rand() < 0.62 ? 'wind' : 'rain';
@@ -1245,6 +1295,7 @@ export class GameSimulation {
           ash_rain: 'باران خاکستر! وارد زمین بی‌طرف شوید! 🌋',
           wind: 'تندباد شدید! 💨',
           sandstorm: 'طوفان گرد و غبار! 🏜️',
+          thunderstorm: 'طوفان آذرخش! پناه بگیرید یا سرعت بگیرید! ⚡',
         };
         this.emitEvent({
           type: 'weather_change',
@@ -1314,16 +1365,21 @@ export class GameSimulation {
             team: f.team,
           });
         }
-      } else if (kind === 'acid_rain' || kind === 'ash_rain') {
-        // Damaging rains are completely neutralized inside any Neutral Safe Ground zone!
+      } else if (kind === 'acid_rain' || kind === 'ash_rain' || kind === 'thunderstorm') {
+        // Damaging rains & storm bolts are neutralized inside any Neutral Safe Ground zone!
         const inNeutralSafe = this.isInNeutralSafeZone(f.x, f.z);
         if (inNeutralSafe || f.invulnTimer > 0) continue;
 
         const armor = getArmorPreset(f.armorId);
         const resist = armor?.weatherResist ?? 0;
-        const dmg = Math.max(2, Math.round(11 * (1 - resist)));
+        const baseTick = kind === 'thunderstorm' ? 9 : 11;
+        const dmg = Math.max(2, Math.round(baseTick * (1 - resist)));
         f.hp = Math.max(1, f.hp - dmg); // Gentle hazard damage that pressures players without unfair cheap deaths
         f.hitFlashTimer = Math.max(f.hitFlashTimer, 0.14);
+        if (kind === 'thunderstorm') {
+          // Electric charge grants a tiny surge of stamina regen while braving the storm!
+          f.stamina = Math.min(f.maxStamina, f.stamina + 8);
+        }
         this.emitEvent({
           type: 'weather_damage',
           x: f.x,
@@ -1879,8 +1935,8 @@ export class GameSimulation {
             vx: fx * spd,
             vz: fz * spd,
             damage: Math.round(f.attackPower * sw.damageMultiplier),
-            life: 0.48,
-            splashRadius: 2.9,
+            life: 0.45,
+            splashRadius: 2.2,
             facing: f.facing,
           });
           this.emitEvent({
@@ -1917,10 +1973,10 @@ export class GameSimulation {
             team: f.team,
           });
         } else if (sw?.id === 'hell_shotgun') {
-          // 5-pellet fiery buckshot blast!
+          // 5-pellet balanced buckshot blast (total ~1.05x if all 5 connect point-blank!)
           const pelletOffsets = [-0.26, -0.13, 0, 0.13, 0.26];
           const spd = 34;
-          const perPelletDmg = Math.round(f.attackPower * sw.damageMultiplier * 0.42);
+          const perPelletDmg = Math.max(4, Math.round(f.attackPower * sw.damageMultiplier * 0.21));
           for (const off of pelletOffsets) {
             const ang = f.facing + off;
             const bx = Math.sin(ang);
@@ -1958,7 +2014,7 @@ export class GameSimulation {
             vx: fx * spd,
             vz: fz * spd,
             damage: Math.round(f.attackPower * sw.damageMultiplier),
-            life: 0.62,
+            life: 0.56,
             facing: f.facing,
             piercing: true,
           });
@@ -1981,8 +2037,8 @@ export class GameSimulation {
             vx: fx * spd,
             vz: fz * spd,
             damage: Math.round(f.attackPower * sw.damageMultiplier),
-            life: 0.85,
-            splashRadius: 5.5,
+            life: 0.78,
+            splashRadius: 3.8,
             facing: f.facing,
           });
           this.emitEvent({
@@ -2027,7 +2083,7 @@ export class GameSimulation {
             z: f.z + fz * 1.3,
             vx: fx * spd,
             vz: fz * spd,
-            damage: Math.round(f.attackPower * 1.05),
+            damage: Math.round(f.attackPower * 1.0),
             life: 0.44,
             facing: f.facing,
           });
@@ -2076,7 +2132,7 @@ export class GameSimulation {
               z: f.z + fz * 1.4,
               vx: fx * waveSpd,
               vz: fz * waveSpd,
-              damage: Math.round(f.attackPower * 0.95),
+              damage: Math.round(f.attackPower * 0.28),
               life: 0.34,
               facing: f.facing,
             });
@@ -2164,7 +2220,7 @@ export class GameSimulation {
       f.smashTimer = 0.56;
       const bulletCount = 12;
       const spd = 28;
-      const dmg = Math.round(f.attackPower * 1.5);
+      const dmg = Math.round(f.attackPower * 1.1);
       for (let i = 0; i < bulletCount; i++) {
         const ang = f.facing + (i / bulletCount) * Math.PI * 2;
         const bx = Math.sin(ang);
@@ -2286,7 +2342,7 @@ export class GameSimulation {
         });
       }
     } else if (effectiveStyle === 'shahin') {
-      // Shahin's Precision Magic Shot: cuts the struck enemy's health by 50%!
+      // Equalized Precision Shot: balanced 1.9x attackPower matching all other heroes' specials!
       f.swingTimer = 0.36;
       const spd = 56;
       this.projectiles.push({
@@ -2298,10 +2354,10 @@ export class GameSimulation {
         z: f.z + fz * 1.4,
         vx: fx * spd,
         vz: fz * spd,
-        damage: Math.round(f.attackPower * 1.0),
+        damage: Math.round(f.attackPower * 1.9),
         life: 0.72,
         facing: f.facing,
-        halfHealthSpecial: true,
+        halfHealthSpecial: false,
         piercing: false,
       });
     } else if (effectiveStyle === 'gholam') {
@@ -2381,10 +2437,10 @@ export class GameSimulation {
       (isSmash ? 4.35 : weapon === 'cleaver' ? 3.95 : weapon === 'knife' ? 3.45 : 3.75) +
       (sw?.rangeBonus ?? 0);
     const baseMul =
-      isSmash ? 1.75 : weapon === 'cleaver' ? 1.18 : weapon === 'scissors' ? 1.04 : weapon === 'knife' ? 0.94 : 1.0;
-    const weaponMul = isSmash ? baseMul * (sw ? 1.15 : 1) : sw ? sw.damageMultiplier : baseMul;
+      isSmash ? 1.75 : weapon === 'cleaver' ? 1.04 : weapon === 'scissors' ? 1.0 : weapon === 'knife' ? 0.98 : 1.0;
+    const weaponMul = isSmash ? baseMul : sw ? sw.damageMultiplier : baseMul;
     const damage = Math.round(attacker.attackPower * weaponMul);
-    const knockback = isSmash ? 23 : sw?.id === 'thunder_hammer' ? 17 : weapon === 'cleaver' ? 14.5 : 12.5;
+    const knockback = isSmash ? 23 : sw?.id === 'thunder_hammer' ? 15 : weapon === 'cleaver' ? 13.5 : 12.5;
     const fx = Math.sin(attacker.facing);
     const fz = Math.cos(attacker.facing);
 
@@ -2438,7 +2494,7 @@ export class GameSimulation {
       // Apply Berserk & Equipped Shield/Armor defense + thorns reflect!
       let rawHit = effectiveDamage;
       if (sw?.id === 'shadow_scimitar' && ((attacker.hitCounter ?? 0) + 1) % 4 === 0) {
-        rawHit = Math.round(rawHit * 1.85);
+        rawHit = Math.round(rawHit * 1.35);
       }
       const dealtDamage = this.applyArmorDefense(target, rawHit, attacker);
       target.hp -= dealtDamage;
@@ -2452,17 +2508,17 @@ export class GameSimulation {
       }
       // Special Sword on-hit perks
       if (sw?.id === 'inferno_blade') {
-        target.burnTimer = Math.max(target.burnTimer, 3.2);
+        target.burnTimer = Math.max(target.burnTimer, 2.2);
         this.burnState.set(target.id, { ownerId: attacker.id, accum: 0 });
       } else if (sw?.id === 'frostbite_claymore') {
-        target.slowTimer = Math.max(target.slowTimer ?? 0, 2.8);
+        target.slowTimer = Math.max(target.slowTimer ?? 0, 2.0);
       } else if (sw?.id === 'shadow_scimitar') {
-        target.bleedTimer = Math.max(target.bleedTimer, 3.6);
+        target.bleedTimer = Math.max(target.bleedTimer, 2.4);
         this.bleedState.set(target.id, { ownerId: attacker.id, accum: 0 });
       }
       landedAny = true;
       if (sw?.id === 'vampire_scythe') {
-        totalLifesteal += Math.max(10, Math.round(dealtDamage * 0.25));
+        totalLifesteal += Math.max(6, Math.round(dealtDamage * 0.14));
       }
 
       const word = isSmash
@@ -2544,7 +2600,7 @@ export class GameSimulation {
         attacker.hitCounter = 0;
         const strikeX = attacker.x + fx * 2.4;
         const strikeZ = attacker.z + fz * 2.4;
-        const boltDmg = Math.round(attacker.attackPower * 1.15);
+        const boltDmg = Math.round(attacker.attackPower * 0.35);
         this.emitEvent({
           type: 'thunder_strike',
           x: strikeX,
@@ -2556,10 +2612,10 @@ export class GameSimulation {
         });
         for (const target of this.fighters) {
           if (!target.alive || target.team === attacker.team || target.invulnTimer > 0) continue;
-          if (distSq(strikeX, strikeZ, target.x, target.z) <= 5.4 * 5.4) {
+          if (distSq(strikeX, strikeZ, target.x, target.z) <= 4.4 * 4.4) {
             target.hp -= boltDmg;
-            target.stunTimer = Math.max(target.stunTimer, 0.75);
-            target.hitFlashTimer = 0.28;
+            target.stunTimer = Math.max(target.stunTimer, 0.45);
+            target.hitFlashTimer = 0.24;
             if (target.hp <= 0) this.handleFighterDefeated(attacker, target);
           }
         }
@@ -3001,7 +3057,11 @@ export class GameSimulation {
     }
 
     // Find closest living fighter within aggro range
-    const isHeavyNpc = npc.kind === 'yeti' || npc.kind === 'grizzly' || npc.kind === 'sand_golem';
+    const isHeavyNpc =
+      npc.kind === 'yeti' ||
+      npc.kind === 'grizzly' ||
+      npc.kind === 'sand_golem' ||
+      npc.kind === 'storm_golem';
     const aggroRange =
       npc.kind === 'demon'
         ? 18.5
@@ -4287,27 +4347,28 @@ export class GameSimulation {
 
       if (triggered) {
         const isGrave = trap.kind === 'grave';
+        const isCoil = trap.kind === 'lightning_coil';
         trap.armed = false;
-        trap.cooldown = isGrave ? 10 : 14;
-        const blastR = isGrave ? 4.4 : 5.4;
+        trap.cooldown = isCoil ? 9 : isGrave ? 10 : 14;
+        const blastR = isCoil ? 4.8 : isGrave ? 4.4 : 5.4;
         for (const f of this.fighters) {
           if (!f.alive || f.invulnTimer > 0 || f.flyTimer > 0) continue;
           const dx = f.x - trap.x;
           const dz = f.z - trap.z;
           const d = Math.hypot(dx, dz);
           if (d <= blastR) {
-            const dmg = isGrave ? 95 : 120;
+            const dmg = isCoil ? 85 : isGrave ? 95 : 120;
             f.hp -= dmg;
             f.hitFlashTimer = 0.3;
-            f.stunTimer = Math.max(f.stunTimer, isGrave ? 0.65 : 0.45);
+            f.stunTimer = Math.max(f.stunTimer, isCoil ? 0.75 : isGrave ? 0.65 : 0.45);
             if (isGrave) {
               f.slowTimer = Math.max(f.slowTimer ?? 0, 1.8);
               f.crippledTimer = Math.max(f.crippledTimer ?? 0, 1.8);
             }
             const nx = d > 0.05 ? dx / d : 1;
             const nz = d > 0.05 ? dz / d : 0;
-            f.vx += nx * (isGrave ? 10 : 21);
-            f.vz += nz * (isGrave ? 10 : 21);
+            f.vx += nx * (isCoil ? 15 : isGrave ? 10 : 21);
+            f.vz += nz * (isCoil ? 15 : isGrave ? 10 : 21);
             this.emitEvent({
               type: 'trap_explode',
               trapKind: trap.kind,
@@ -4315,7 +4376,7 @@ export class GameSimulation {
               z: trap.z,
               targetId: f.id,
               damage: dmg,
-              comicWord: isGrave ? 'قبر نفرین!' : 'بووووم!',
+              comicWord: isCoil ? 'برق گرفت! ⚡' : isGrave ? 'قبر نفرین!' : 'بووووم!',
             });
             if (f.hp <= 0) {
               f.alive = false;
