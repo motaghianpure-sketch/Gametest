@@ -3,14 +3,14 @@ import path from 'node:path';
 
 const runNum = parseInt(process.env.GITHUB_RUN_NUMBER || '1', 10);
 
-// 1. Set universal minSdkVersion=22 & targetSdkVersion=34 for Android 5.1–16 compatibility
+// 1. Set universal minSdkVersion=23 (required by androidx.window) & targetSdkVersion=34 for Android 6–16 compatibility
 const varsPath = path.resolve('android/variables.gradle');
 if (fs.existsSync(varsPath)) {
   let vars = fs.readFileSync(varsPath, 'utf8');
-  vars = vars.replace(/minSdkVersion\s*=\s*\d+/, 'minSdkVersion = 22');
+  vars = vars.replace(/minSdkVersion\s*=\s*\d+/, 'minSdkVersion = 23');
   vars = vars.replace(/targetSdkVersion\s*=\s*\d+/, 'targetSdkVersion = 34');
   fs.writeFileSync(varsPath, vars, 'utf8');
-  console.log('[configure-android] Updated android/variables.gradle (minSdk=22, targetSdk=34)');
+  console.log('[configure-android] Updated android/variables.gradle (minSdk=23, targetSdk=34)');
 }
 
 // 2. Configure native Gradle signingConfigs.release & legacy jniLibs packaging
@@ -62,9 +62,6 @@ if (appOpenMatch) {
   }
   if (!tag.includes('hardwareAccelerated')) {
     tag = tag.replace('<application', '<application android:hardwareAccelerated="true"');
-  }
-  if (!tag.includes('extractNativeLibs')) {
-    tag = tag.replace('<application', '<application android:extractNativeLibs="true"');
   }
   manifest = manifest.replace(appOpenMatch[0], tag);
   fs.writeFileSync(manifestPath, manifest, 'utf8');
