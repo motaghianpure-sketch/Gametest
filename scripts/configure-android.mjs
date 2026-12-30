@@ -3,34 +3,27 @@ import path from 'node:path';
 
 const runNum = parseInt(process.env.GITHUB_RUN_NUMBER || '1', 10);
 
-// 1. Set universal minSdkVersion=23 (required by androidx.window) & targetSdkVersion=34 for Android 6–16 compatibility
+// 1. Ensure universal SDK versions (Android 5.1 through Android 16 compatibility)
 const varsPath = path.resolve('android/variables.gradle');
 if (fs.existsSync(varsPath)) {
   let vars = fs.readFileSync(varsPath, 'utf8');
-  vars = vars.replace(/minSdkVersion\s*=\s*\d+/, 'minSdkVersion = 23');
+  vars = vars.replace(/minSdkVersion\s*=\s*\d+/, 'minSdkVersion = 22');
+  vars = vars.replace(/compileSdkVersion\s*=\s*\d+/, 'compileSdkVersion = 34');
   vars = vars.replace(/targetSdkVersion\s*=\s*\d+/, 'targetSdkVersion = 34');
   fs.writeFileSync(varsPath, vars, 'utf8');
-  console.log('[configure-android] Updated android/variables.gradle (minSdk=23, targetSdk=34)');
+  console.log('[configure-android] Updated android/variables.gradle (minSdk=22, compileSdk=34, targetSdk=34)');
 }
 
-// 2. Configure native Gradle signingConfigs.release & legacy jniLibs packaging
+// 2. Patch android/app/build.gradle cleanly for universal APK parsing & Java 17 compatibility
 const gradlePath = path.resolve('android/app/build.gradle');
 let gradle = fs.readFileSync(gradlePath, 'utf8');
 gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${runNum}`);
 gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "1.0.${runNum}"`);
 
-const signingAndPackagingBlock = [
-  '    signingConfigs {',
-  '        release {',
-  '            storeFile file("release.keystore")',
-  '            storePassword "123456"',
-  '            keyAlias "chogan"',
-  '            keyPassword "123456"',
-  '            enableV1Signing true',
-  '            enableV2Signing true',
-  '            enableV3Signing true',
-  '            enableV4Signing false',
-  '        }',
+const extraAndroidBlocks = [
+  '    compileOptions {',
+  '        sourceCompatibility JavaVersion.VERSION_17',
+  '        targetCompatibility JavaVersion.VERSION_17',
   '    }',
   '    packaging {',
   '        jniLibs {',
@@ -46,12 +39,12 @@ if (!buildTypesReleaseRe.test(gradle)) {
 
 gradle = gradle.replace(
   buildTypesReleaseRe,
-  `${signingAndPackagingBlock}\n    buildTypes {\n        release {\n            signingConfig signingConfigs.release\n            debuggable false`
+  `${extraAndroidBlocks}\n    buildTypes {\n        release {`
 );
 fs.writeFileSync(gradlePath, gradle, 'utf8');
-console.log('[configure-android] Configured signingConfigs.release in android/app/build.gradle');
+console.log('[configure-android] Updated android/app/build.gradle');
 
-// 3. Patch AndroidManifest.xml cleanly without duplicate attributes
+// 3. Patch AndroidManifest.xml safely without duplicate attributes
 const manifestPath = path.resolve('android/app/src/main/AndroidManifest.xml');
 let manifest = fs.readFileSync(manifestPath, 'utf8');
 const appOpenMatch = manifest.match(/<application\b[^>]*>/);
@@ -68,9 +61,12 @@ if (appOpenMatch) {
   console.log('[configure-android] Patched AndroidManifest.xml');
 }
 
-// 4. Copy launcher PNG icons ONLY into density mipmap-* folders (skip mipmap-anydpi-v26)
-const srcIcon = path.resolve('public/pwa-512x512.png');
+// 4. Copy compact 192x192 PNG launcher icons ONLY into density mipmap-* folders (never mipmap-anydpi-v26)
+const srcIcon = fs.existsSync(path.resolve('public/pwa-192x192.png'))
+  ? path.resolve('public/pwa-192x192.png')
+  : path.resolve('public/pwa-512x512.png');
 const resDir = path.resolve('android/app/src/main/res');
+
 if (fs.existsSync(srcIcon) && fs.existsSync(resDir)) {
   const anydpiDir = path.join(resDir, 'mipmap-anydpi-v26');
   if (fs.existsSync(anydpiDir)) {
@@ -100,5 +96,5 @@ if (fs.existsSync(srcIcon) && fs.existsSync(resDir)) {
     const bgContent = fs.readFileSync(bgXml, 'utf8').replace(/#[0-9a-fA-F]{6,8}/g, '#1A0A06');
     fs.writeFileSync(bgXml, bgContent, 'utf8');
   }
-  console.log('[configure-android] Installed launcher PNG icons safely across density mipmap folders');
+  console.log(`[configure-android] Installed launcher icons from ${path.basename(srcIcon)}`);
 }

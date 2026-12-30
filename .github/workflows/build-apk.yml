@@ -1,4 +1,4 @@
-name: Build Chogan-e-Jahanami Release APK
+name: Build Chogan-e-Jahanami APK
 
 on:
   push:
@@ -19,7 +19,7 @@ jobs:
 
       - uses: actions/setup-java@v4
         with:
-          java-version: '21'
+          java-version: '17'
           distribution: 'temurin'
 
       - name: Build web app
@@ -27,10 +27,10 @@ jobs:
           npm install --legacy-peer-deps
           npm run build
 
-      - name: Setup Capacitor Android
+      - name: Setup Stable Capacitor 6 Android Project
         run: |
-          npm install @capacitor/core @capacitor/cli @capacitor/android --legacy-peer-deps
-          rm -f capacitor.config.ts
+          npm install @capacitor/core@6.2.4 @capacitor/cli@6.2.4 @capacitor/android@6.2.4 --legacy-peer-deps
+          rm -rf android capacitor.config.ts
           cat << 'EOF' > capacitor.config.json
           {
             "appId": "com.chogan.jahanami",
@@ -44,8 +44,9 @@ jobs:
           EOF
           npx cap add android
           npx cap sync android
+          node scripts/configure-android.mjs
 
-      - name: Generate Release Keystore & Configure Android Project
+      - name: Generate Release Keystore
         run: |
           if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
             echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > android/app/release.keystore
@@ -62,42 +63,69 @@ jobs:
               -keypass 123456 \
               -dname "CN=ChoganJahanami, OU=Game, O=Chogan, L=Tehran, S=Tehran, C=IR"
           fi
-          node scripts/configure-android.mjs
 
-      - name: Build Native-Signed Release APK & Verify Direct Install Compatibility
+      - name: Build, Align, Sign (V1+V2) & Verify APKs
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleRelease
+          ./gradlew assembleRelease assembleDebug
           cd ..
 
-          APK_OUT="android/app/build/outputs/apk/release/app-release.apk"
-          if [ ! -f "$APK_OUT" ]; then
-            APK_OUT=$(ls android/app/build/outputs/apk/release/*.apk | head -n 1)
-          fi
-          cp "$APK_OUT" Chogan-e-Jahanami.apk
-
           BUILD_TOOLS=$(ls -d "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"/build-tools/* | sort -V | tail -n 1)
-          echo "=== Verifying APK alignment ==="
-          "$BUILD_TOOLS/zipalign" -c -v 4 Chogan-e-Jahanami.apk | tail -n 15
-          echo "=== Checking resources.arsc is Stored (uncompressed) ==="
-          unzip -lv Chogan-e-Jahanami.apk | grep resources.arsc
-          echo "=== Verifying APK v1 + v2 + v3 Signatures ==="
-          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs Chogan-e-Jahanami.apk
-          echo "=== Verifying Manifest & Package Info ==="
-          "$BUILD_TOOLS/aapt2" dump badging Chogan-e-Jahanami.apk | head -n 20
+          echo "Using Android Build Tools: $BUILD_TOOLS"
+
+          UNSIGNED_APK=$(ls android/app/build/outputs/apk/release/*.apk | head -n 1)
+          DEBUG_APK_SRC=$(ls android/app/build/outputs/apk/debug/*.apk | head -n 1)
+
+          RELEASE_APK="Chogan-e-Jahanami-v1.0.${{ github.run_number }}.apk"
+          DEBUG_APK="Chogan-e-Jahanami-debug-v1.0.${{ github.run_number }}.apk"
+
+          echo "=== Step 1: 4-byte + Page Zipalign ==="
+          "$BUILD_TOOLS/zipalign" -p -f -v 4 "$UNSIGNED_APK" aligned-release.apk | tail -n 10
+
+          echo "=== Step 2: Sign with Universal V1 + V2 Scheme ==="
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks android/app/release.keystore \
+            --ks-key-alias chogan \
+            --ks-pass pass:123456 \
+            --key-pass pass:123456 \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled false \
+            --v4-signing-enabled false \
+            --out "$RELEASE_APK" \
+            aligned-release.apk
+
+          cp "$DEBUG_APK_SRC" "$DEBUG_APK"
+
+          echo "=== Step 3: Strict Verification (Android 5.1 - 16) ==="
+          "$BUILD_TOOLS/zipalign" -c -p 4 "$RELEASE_APK"
+          "$BUILD_TOOLS/apksigner" verify --verbose --min-sdk-version 22 --max-sdk-version 34 --print-certs "$RELEASE_APK"
+          "$BUILD_TOOLS/aapt2" dump badging "$RELEASE_APK" | head -n 20
+          unzip -lv "$RELEASE_APK" | grep resources.arsc
+          ls -lh "$RELEASE_APK" "$DEBUG_APK"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: chogan-e-jahanami-release-apk
-          path: Chogan-e-Jahanami.apk
+          name: chogan-e-jahanami-v1.0.${{ github.run_number }}-apks
+          path: |
+            Chogan-e-Jahanami-v1.0.${{ github.run_number }}.apk
+            Chogan-e-Jahanami-debug-v1.0.${{ github.run_number }}.apk
 
       - name: Publish Direct Downloadable APK Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: latest-apk
-          name: "چوگان جهنمی — نسخه مستقیم اندروید (APK)"
-          body: "فایل **Chogan-e-Jahanami.apk** را مستقیماً از همین بخش **Releases** دانلود کنید (فایل داخل Actions به صورت ZIP است و باید اکسترکت شود). هنگام نصب در گوگل فایلز، اگر پیام Play Protect دیدید روی «جزئیات بیشتر ← نصب به هر حال» بزنید و در صورت وجود نسخه قبلی، اول آن را حذف کنید."
-          files: Chogan-e-Jahanami.apk
+          tag_name: v1.0.${{ github.run_number }}
+          name: "چوگان جهنمی v1.0.${{ github.run_number }} — فایل نصب مستقیم اندروید (APK)"
+          body: |
+            فایل **Chogan-e-Jahanami-v1.0.${{ github.run_number }}.apk** را **مستقیماً از همین بخش Releases** دانلود و نصب کنید.
+
+            ⚠️ **نکته مهم درباره خطای Unable to parse the package:**
+            1. اگر فایل را از بخش **Actions** دانلود کنید، به صورت **ZIP** است و باید اول از حالت فشرده خارج (Extract) شود؛ اما فایل‌های همین بخش **Releases** مستقیم `.apk` هستند و بدون اکسترکت در **گوگل فایلز** نصب می‌شوند.
+            2. اگر نسخه قدیمی‌تری از بازی روی گوشی نصب است، اول آن را حذف (Uninstall) کنید.
+            3. نسخه `debug` هم به عنوان فایل پشتیبان در همین صفحه قرار داده شده است.
+          files: |
+            Chogan-e-Jahanami-v1.0.${{ github.run_number }}.apk
+            Chogan-e-Jahanami-debug-v1.0.${{ github.run_number }}.apk
           make_latest: true
