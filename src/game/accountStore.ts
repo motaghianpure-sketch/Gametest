@@ -22,6 +22,8 @@ import {
   DEFAULT_UPGRADES,
   HOOK_UPGRADES,
   MYSTIC_POWERS,
+  PET_MAX_LEVEL,
+  PET_PRESETS,
   SHOP_SKINS,
   SPECIAL_WEAPONS,
   type ArmorId,
@@ -30,6 +32,8 @@ import {
   type HeroUpgradeLevels,
   type HookUpgradeId,
   type MysticPowerId,
+  type PetId,
+  type PetLevelsMap,
   type SkinId,
   type SpecialWeaponId,
 } from '../shared/types.ts';
@@ -51,6 +55,9 @@ export interface PlayerAccountData {
   equippedHook: HookUpgradeId;
   unlockedArmors: ArmorId[];
   equippedArmor: ArmorId | 'none';
+  unlockedPets: PetId[];
+  equippedPet: PetId | 'none';
+  petLevels: PetLevelsMap;
   upgrades: HeroUpgradeLevels;
   customHero: CustomHeroConfig;
   settings: GameSettings;
@@ -72,6 +79,9 @@ export function createDefaultAccount(username = 'پهلوان جهنمی'): Play
     equippedHook: 'standard',
     unlockedArmors: [],
     equippedArmor: 'none',
+    unlockedPets: [],
+    equippedPet: 'none',
+    petLevels: {},
     upgrades: { ...DEFAULT_UPGRADES },
     customHero: { ...DEFAULT_CUSTOM_HERO },
     settings: { ...DEFAULT_GAME_SETTINGS },
@@ -103,6 +113,7 @@ export function sanitizeAccountData(raw: Partial<PlayerAccountData> | null | und
   const validWeaponIds = new Set<string>(SPECIAL_WEAPONS.map((w) => w.id));
   const validHookIds = new Set<string>(HOOK_UPGRADES.map((h) => h.id));
   const validArmorIds = new Set<string>(ARMOR_PRESETS.map((a) => a.id));
+  const validPetIds = new Set<string>(PET_PRESETS.map((p) => p.id));
   const validMysticIds = new Set<string>(MYSTIC_POWERS.map((m) => m.id));
 
   const unlockedSkins = Array.isArray(raw.unlockedSkins)
@@ -152,6 +163,22 @@ export function sanitizeAccountData(raw: Partial<PlayerAccountData> | null | und
     unlockedArmors.includes(raw.equippedArmor as ArmorId)
       ? (raw.equippedArmor as ArmorId)
       : 'none';
+
+  const unlockedPets = Array.isArray(raw.unlockedPets)
+    ? Array.from(new Set(raw.unlockedPets.filter((id): id is PetId => validPetIds.has(id)))).slice(0, 14)
+    : [];
+  const equippedPet: PetId | 'none' =
+    typeof raw.equippedPet === 'string' &&
+    raw.equippedPet !== 'none' &&
+    unlockedPets.includes(raw.equippedPet as PetId)
+      ? (raw.equippedPet as PetId)
+      : 'none';
+
+  const petLevels: PetLevelsMap = {};
+  const rawPetLevels = raw.petLevels && typeof raw.petLevels === 'object' ? raw.petLevels : {};
+  for (const pid of unlockedPets) {
+    petLevels[pid] = clampInt((rawPetLevels as Record<string, unknown>)[pid], 1, PET_MAX_LEVEL, 1);
+  }
 
   const up = raw.upgrades ?? base.upgrades;
   const upgrades: HeroUpgradeLevels = {
@@ -221,6 +248,9 @@ export function sanitizeAccountData(raw: Partial<PlayerAccountData> | null | und
     equippedHook,
     unlockedArmors,
     equippedArmor,
+    unlockedPets,
+    equippedPet,
+    petLevels,
     upgrades,
     customHero,
     settings,
@@ -262,6 +292,13 @@ function mergeAccounts(localAcc: PlayerAccountData, cloudAcc: PlayerAccountData)
   const unlockedArmors = Array.from(
     new Set([...cloudAcc.unlockedArmors, ...localAcc.unlockedArmors])
   ).slice(0, 14);
+  const unlockedPets = Array.from(
+    new Set([...cloudAcc.unlockedPets, ...localAcc.unlockedPets])
+  ).slice(0, 14);
+  const petLevels: PetLevelsMap = {};
+  for (const pid of unlockedPets) {
+    petLevels[pid] = Math.max(cloudAcc.petLevels[pid] ?? 1, localAcc.petLevels[pid] ?? 1);
+  }
 
   return sanitizeAccountData({
     username: cloudAcc.username || localAcc.username,
@@ -278,6 +315,10 @@ function mergeAccounts(localAcc: PlayerAccountData, cloudAcc: PlayerAccountData)
     unlockedArmors,
     equippedArmor:
       cloudAcc.equippedArmor !== 'none' ? cloudAcc.equippedArmor : localAcc.equippedArmor,
+    unlockedPets,
+    equippedPet:
+      cloudAcc.equippedPet !== 'none' ? cloudAcc.equippedPet : localAcc.equippedPet,
+    petLevels,
     upgrades: {
       hp: Math.max(cloudAcc.upgrades.hp, localAcc.upgrades.hp),
       stamina: Math.max(cloudAcc.upgrades.stamina, localAcc.upgrades.stamina),
@@ -372,6 +413,9 @@ export async function writeCloudAccountNow(
         equippedHook: clean.equippedHook,
         unlockedArmors: clean.unlockedArmors,
         equippedArmor: clean.equippedArmor,
+        unlockedPets: clean.unlockedPets,
+        equippedPet: clean.equippedPet,
+        petLevels: clean.petLevels,
         upgrades: clean.upgrades,
         customHero: clean.customHero,
         settings: clean.settings,

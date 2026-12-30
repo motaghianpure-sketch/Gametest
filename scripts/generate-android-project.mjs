@@ -89,7 +89,7 @@ android {
             keyPassword 'chogan_release_2026'
             enableV1Signing true
             enableV2Signing true
-            enableV3Signing true
+            enableV3Signing false
             enableV4Signing false
         }
     }

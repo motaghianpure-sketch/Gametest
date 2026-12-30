@@ -92,6 +92,34 @@ export type ArmorId =
   | 'golden_sun_aegis'
   | 'hellfire_titan_armor';
 
+export type PetId =
+  | 'wolf_pup'
+  | 'golden_hound'
+  | 'venom_cat'
+  | 'frost_owl'
+  | 'shadow_raven'
+  | 'cyber_falcon'
+  | 'phoenix_chick'
+  | 'hell_hound'
+  | 'ice_dragon'
+  | 'fire_dragon';
+
+export type PetSpecies = 'dog' | 'cat' | 'bird' | 'dragon';
+
+export type PetAttackKind =
+  | 'bleed_bite'
+  | 'sonic_bark'
+  | 'venom_claw'
+  | 'frost_feather'
+  | 'curse_beak'
+  | 'lightning_zap'
+  | 'heal_flame'
+  | 'magma_burst'
+  | 'frost_breath'
+  | 'dragon_fire';
+
+export type PetLevelsMap = Partial<Record<PetId, number>>;
+
 export type CustomHeadgear =
   | 'viking_horns'
   | 'golden_crown'
@@ -198,6 +226,8 @@ export interface PlayerLoadout {
   specialWeaponId?: SpecialWeaponId | 'none';
   hookUpgradeId?: HookUpgradeId;
   armorId?: ArmorId | 'none';
+  petId?: PetId | 'none';
+  petLevel?: number;
   customHero?: CustomHeroConfig;
   upgrades?: HeroUpgradeLevels;
 }
@@ -676,6 +706,271 @@ export function getArmorPreset(id?: ArmorId | 'none'): ArmorPreset | null {
   return ARMOR_PRESETS.find((a) => a.id === id) ?? null;
 }
 
+export const PET_BASE_DAMAGE = 10;
+export const PET_DAMAGE_PER_UPGRADE = 30;
+export const PET_MAX_LEVEL = 10;
+
+export function getPetDamage(level: number): number {
+  const clamped = Math.max(1, Math.min(PET_MAX_LEVEL, Math.round(level || 1)));
+  return PET_BASE_DAMAGE + (clamped - 1) * PET_DAMAGE_PER_UPGRADE;
+}
+
+export function getPetUpgradeCost(currentLevel: number): number {
+  const lv = Math.max(1, Math.round(currentLevel || 1));
+  return 110 + (lv - 1) * 85;
+}
+
+export interface PetPreset {
+  id: PetId;
+  titleFa: string;
+  shortNameFa: string;
+  species: PetSpecies;
+  speciesFa: string;
+  flying: boolean;
+  rarityFa: 'کمیاب' | 'حماسی' | 'افسانه‌ای';
+  attackKind: PetAttackKind;
+  attackNameFa: string;
+  perkFa: string;
+  comicWordFa: string;
+  price: number;
+  cooldownSec: number;
+  range: number;
+  splashRadius: number;
+  primaryHex: string;
+  secondaryHex: string;
+  accentHex: string;
+  badgeColor: string;
+  emoji: string;
+}
+
+export const PET_PRESETS: PetPreset[] = [
+  {
+    id: 'wolf_pup',
+    titleFa: 'توله‌گرگ وفادار',
+    shortNameFa: 'توله‌گرگ',
+    species: 'dog',
+    speciesFa: 'سگ‌سان کوچولو',
+    flying: false,
+    rarityFa: 'کمیاب',
+    attackKind: 'bleed_bite',
+    attackNameFa: 'گاز سریع',
+    perkFa: 'به سمت دشمن یورش می‌برد و با گاز تیز باعث خونریزی دشمن می‌شود',
+    comicWordFa: 'هاپ! گاز!',
+    price: 55,
+    cooldownSec: 2.3,
+    range: 14,
+    splashRadius: 0,
+    primaryHex: '#94a3b8',
+    secondaryHex: '#f1f5f9',
+    accentHex: '#38bdf8',
+    badgeColor: '#60a5fa',
+    emoji: '🐺',
+  },
+  {
+    id: 'golden_hound',
+    titleFa: 'سگ نگهبان طلایی',
+    shortNameFa: 'سگ طلایی',
+    species: 'dog',
+    speciesFa: 'سگ کوچولو',
+    flying: false,
+    rarityFa: 'کمیاب',
+    attackKind: 'sonic_bark',
+    attackNameFa: 'پارس موجی',
+    perkFa: 'موج صوتی طلایی پرتاب می‌کند که دشمنان نزدیک را پرتاب و آسیب می‌زند',
+    comicWordFa: 'واق‌واق موجی!',
+    price: 240,
+    cooldownSec: 2.6,
+    range: 15,
+    splashRadius: 3.4,
+    primaryHex: '#d97706',
+    secondaryHex: '#fef3c7',
+    accentHex: '#fbbf24',
+    badgeColor: '#f59e0b',
+    emoji: '🐕',
+  },
+  {
+    id: 'venom_cat',
+    titleFa: 'بچه‌گربه سمی',
+    shortNameFa: 'گربه سمی',
+    species: 'cat',
+    speciesFa: 'گربه کوچولو',
+    flying: false,
+    rarityFa: 'کمیاب',
+    attackKind: 'venom_claw',
+    attackNameFa: 'پنجه زهرآلود',
+    perkFa: 'تیر زهرآلود سبز می‌زند که دشمن را مسموم (خونریزی) و کند می‌کند',
+    comicWordFa: 'میو سمی!',
+    price: 320,
+    cooldownSec: 2.2,
+    range: 15.5,
+    splashRadius: 0,
+    primaryHex: '#10b981',
+    secondaryHex: '#0f172a',
+    accentHex: '#a3e635',
+    badgeColor: '#22c55e',
+    emoji: '🐱',
+  },
+  {
+    id: 'frost_owl',
+    titleFa: 'جغد کوچولوی یخی',
+    shortNameFa: 'جغد یخی',
+    species: 'bird',
+    speciesFa: 'پرنده کوچولو',
+    flying: true,
+    rarityFa: 'کمیاب',
+    attackKind: 'frost_feather',
+    attackNameFa: 'پَر یخ‌ساز',
+    perkFa: 'کنار سرت پرواز می‌کند و با پرِ یخی سرعت دشمن را ۴۵٪ کم می‌کند',
+    comicWordFa: 'پَر یخی! ❄️',
+    price: 360,
+    cooldownSec: 2.35,
+    range: 17,
+    splashRadius: 0,
+    primaryHex: '#e0f2fe',
+    secondaryHex: '#0284c7',
+    accentHex: '#22d3ee',
+    badgeColor: '#38bdf8',
+    emoji: '🦉',
+  },
+  {
+    id: 'shadow_raven',
+    titleFa: 'کلاغ سایه',
+    shortNameFa: 'کلاغ سایه',
+    species: 'bird',
+    speciesFa: 'پرنده کوچولو',
+    flying: true,
+    rarityFa: 'حماسی',
+    attackKind: 'curse_beak',
+    attackNameFa: 'منقار نفرین',
+    perkFa: 'پرتوی سایه می‌زند که قدرت ضربه دشمن را به مدت ۳ ثانیه تضعیف می‌کند',
+    comicWordFa: 'قارقار نفرین!',
+    price: 420,
+    cooldownSec: 2.4,
+    range: 17.5,
+    splashRadius: 0,
+    primaryHex: '#312e81',
+    secondaryHex: '#09090b',
+    accentHex: '#c084fc',
+    badgeColor: '#a855f7',
+    emoji: '🐦‍⬛',
+  },
+  {
+    id: 'cyber_falcon',
+    titleFa: 'شاهین برقی',
+    shortNameFa: 'شاهین برقی',
+    species: 'bird',
+    speciesFa: 'پرنده شکاری',
+    flying: true,
+    rarityFa: 'حماسی',
+    attackKind: 'lightning_zap',
+    attackNameFa: 'صاعقه آسمانی',
+    perkFa: 'تیر آذرخش فوق‌سریع شلیک می‌کند و دشمن را لحظه‌ای شوک و گیج می‌کند',
+    comicWordFa: 'بزززت! برق!',
+    price: 480,
+    cooldownSec: 2.5,
+    range: 18.5,
+    splashRadius: 0,
+    primaryHex: '#0369a1',
+    secondaryHex: '#fde047',
+    accentHex: '#38bdf8',
+    badgeColor: '#0ea5e9',
+    emoji: '🦅',
+  },
+  {
+    id: 'phoenix_chick',
+    titleFa: 'جوجه ققنوس',
+    shortNameFa: 'ققنوس',
+    species: 'bird',
+    speciesFa: 'پرنده افسانه‌ای',
+    flying: true,
+    rarityFa: 'افسانه‌ای',
+    attackKind: 'heal_flame',
+    attackNameFa: 'شعله شفا',
+    perkFa: 'شعله طلایی به دشمن می‌زند و ۳۵٪ آسیب آن را به جان خودت اضافه می‌کند!',
+    comicWordFa: 'شعله شفا! ✨',
+    price: 560,
+    cooldownSec: 2.45,
+    range: 17,
+    splashRadius: 0,
+    primaryHex: '#f97316',
+    secondaryHex: '#fef08a',
+    accentHex: '#fbbf24',
+    badgeColor: '#f97316',
+    emoji: '🔥',
+  },
+  {
+    id: 'hell_hound',
+    titleFa: 'توله‌سگ جهنمی',
+    shortNameFa: 'سگ جهنمی',
+    species: 'dog',
+    speciesFa: 'سگ آتشفشانی',
+    flying: false,
+    rarityFa: 'حماسی',
+    attackKind: 'magma_burst',
+    attackNameFa: 'آرواره مذاب',
+    perkFa: 'گلوله مذاب انفجاری پرتاب می‌کند که دشمنان اطراف را می‌سوزاند',
+    comicWordFa: 'پارس جهنمی! 🔥',
+    price: 620,
+    cooldownSec: 2.55,
+    range: 16,
+    splashRadius: 3.6,
+    primaryHex: '#7f1d1d',
+    secondaryHex: '#1c1917',
+    accentHex: '#f97316',
+    badgeColor: '#ef4444',
+    emoji: '🐶',
+  },
+  {
+    id: 'ice_dragon',
+    titleFa: 'بچه‌اژدهای یخی',
+    shortNameFa: 'اژدهای یخی',
+    species: 'dragon',
+    speciesFa: 'اژدهای کوچولو',
+    flying: true,
+    rarityFa: 'افسانه‌ای',
+    attackKind: 'frost_breath',
+    attackNameFa: 'نفس یخبندان',
+    perkFa: 'نفس بلورین یخی با آسیب منطقه‌ای و انجماد همه دشمنان اطراف هدف',
+    comicWordFa: 'نفس یخی! 🐉',
+    price: 720,
+    cooldownSec: 2.6,
+    range: 18,
+    splashRadius: 4.0,
+    primaryHex: '#0284c7',
+    secondaryHex: '#bae6fd',
+    accentHex: '#67e8f9',
+    badgeColor: '#06b6d4',
+    emoji: '🐉',
+  },
+  {
+    id: 'fire_dragon',
+    titleFa: 'بچه‌اژدهای آتشین',
+    shortNameFa: 'اژدهای آتش',
+    species: 'dragon',
+    speciesFa: 'اژدهای کوچولو',
+    flying: true,
+    rarityFa: 'افسانه‌ای',
+    attackKind: 'dragon_fire',
+    attackNameFa: 'نفس اژدها',
+    perkFa: 'گوی آتشین انفجاری پرتاب می‌کند با موج ضربه منطقه‌ای و سوختگی شدید!',
+    comicWordFa: 'نفس اژدها! 🔥🐉',
+    price: 820,
+    cooldownSec: 2.5,
+    range: 18.5,
+    splashRadius: 4.2,
+    primaryHex: '#dc2626',
+    secondaryHex: '#f59e0b',
+    accentHex: '#fde047',
+    badgeColor: '#ea580c',
+    emoji: '🐲',
+  },
+];
+
+export function getPetPreset(id?: PetId | 'none'): PetPreset | null {
+  if (!id || id === 'none') return null;
+  return PET_PRESETS.find((p) => p.id === id) ?? null;
+}
+
 export interface MysticPowerPreset {
   id: MysticPowerId;
   titleFa: string;
@@ -992,7 +1287,8 @@ export type ProjectileKind =
   | 'shotgun_pellet'
   | 'rpg_rocket'
   | 'magma_ball'
-  | 'arcane_bolt';
+  | 'arcane_bolt'
+  | 'pet_bolt';
 
 export type WeatherKind =
   | 'clear'
@@ -1504,6 +1800,8 @@ export interface FighterState {
   specialWeaponId?: SpecialWeaponId | 'none';
   hookUpgrade?: HookUpgradeId;
   armorId?: ArmorId | 'none';
+  petId?: PetId | 'none';
+  petLevel?: number;
   mysticPower?: MysticPowerId;
   customHero?: CustomHeroConfig;
   mountedTurretId?: string | null;
@@ -1511,6 +1809,18 @@ export interface FighterState {
   hitCounter?: number;
   speedBonusMult?: number;
   cooldownBonusMult?: number;
+}
+
+export interface PetState {
+  id: string;
+  ownerId: string;
+  petId: PetId;
+  team: TeamId;
+  level: number;
+  x: number;
+  z: number;
+  facing: number;
+  attackTimer: number;
 }
 
 export interface TurretState {
@@ -1607,6 +1917,7 @@ export interface ProjectileState {
   facing?: number;
   halfHealthSpecial?: boolean;
   piercing?: boolean;
+  petId?: PetId;
 }
 
 export interface NpcState {
@@ -1694,7 +2005,8 @@ export type GameEventType =
   | 'burn_tick'
   | 'weather_change'
   | 'weather_damage'
-  | 'weather_heal';
+  | 'weather_heal'
+  | 'pet_attack';
 
 export interface GameEvent {
   id: number;
@@ -1715,6 +2027,7 @@ export interface GameEvent {
   mysticPower?: MysticPowerId;
   hookKind?: HookUpgradeId;
   weatherKind?: WeatherKind;
+  petId?: PetId;
   phraseFa?: string;
   comicWord?: string;
   team?: TeamId;
@@ -1732,6 +2045,7 @@ export interface MatchSnapshot {
   centerControlTeam: TeamId | null;
   winner: TeamId | 'draw' | null;
   fighters: FighterState[];
+  pets?: PetState[];
   npcs: NpcState[];
   resources: ResourceNodeState[];
   drops: SudoDropState[];

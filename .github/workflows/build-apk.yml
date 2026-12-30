@@ -43,14 +43,24 @@ jobs:
             echo "Generated exact density PNG icons (48..192px)"
           fi
 
-      - name: Generate Release Keystore
+      - name: Restore Persistent Signing Keystore Cache
+        uses: actions/cache@v4
+        with:
+          path: .android-signing
+          key: chogan-jahanami-keystore-v2
+
+      - name: Generate or Reuse Release Keystore
         run: |
+          mkdir -p .android-signing
           if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
             echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > android/app/release.keystore
+          elif [ -f .android-signing/release.keystore ]; then
+            echo "Reusing cached signing certificate (seamless updates enabled)"
+            cp .android-signing/release.keystore android/app/release.keystore
           else
             keytool -genkeypair -v \
-              -keystore android/app/release.keystore \
-              -storetype JKS \
+              -keystore .android-signing/release.keystore \
+              -storetype PKCS12 \
               -alias chogan \
               -keyalg RSA \
               -sigalg SHA256withRSA \
@@ -59,6 +69,7 @@ jobs:
               -storepass chogan_release_2026 \
               -keypass chogan_release_2026 \
               -dname "CN=ChoganJahanami, OU=Game, O=Chogan, L=Tehran, S=Tehran, C=IR"
+            cp .android-signing/release.keystore android/app/release.keystore
           fi
 
       - name: Build & Strictly Verify Universal APKs (Android 6.0 - 16)

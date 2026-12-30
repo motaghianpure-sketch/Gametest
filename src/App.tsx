@@ -36,6 +36,9 @@ import {
   HeroUpgradeLevels,
   HookUpgradeId,
   MatchSnapshot,
+  PET_MAX_LEVEL,
+  PET_PRESETS,
+  PetId,
   PlayerLoadout,
   RANDOM_SKIN_BOX_PRICE,
   RealmId,
@@ -47,6 +50,7 @@ import {
   TeamId,
   UPGRADE_DEFS,
   getHeroPreset,
+  getPetUpgradeCost,
   getUpgradeCost,
 } from './shared/types.ts';
 
@@ -94,6 +98,8 @@ function buildLoadout(acc: PlayerAccountData): PlayerLoadout {
     armorId: acc.equippedArmor,
     specialWeaponId: acc.equippedWeapon,
     hookUpgradeId: acc.equippedHook,
+    petId: acc.equippedPet,
+    petLevel: acc.equippedPet !== 'none' ? (acc.petLevels[acc.equippedPet] ?? 1) : 1,
     customHero: acc.customHero,
     upgrades: acc.upgrades,
   };
@@ -712,6 +718,57 @@ export default function App() {
     [commitAccount]
   );
 
+  const handleBuyPet = useCallback(
+    (petId: PetId) => {
+      const preset = PET_PRESETS.find((p) => p.id === petId);
+      if (!preset) return;
+      commitAccount((prev) => {
+        if (prev.unlockedPets.includes(petId) || prev.bankSudo < preset.price) return prev;
+        const next: PlayerAccountData = {
+          ...prev,
+          bankSudo: prev.bankSudo - preset.price,
+          unlockedPets: [...prev.unlockedPets, petId],
+          equippedPet: petId,
+          petLevels: { ...prev.petLevels, [petId]: Math.max(1, prev.petLevels[petId] ?? 1) },
+        };
+        engineRef.current?.switchLocalHero(heroStyleRef.current, playerNameRef.current, buildLoadout(next));
+        return next;
+      });
+    },
+    [commitAccount]
+  );
+
+  const handleEquipPet = useCallback(
+    (petId: PetId | 'none') => {
+      commitAccount((prev) => {
+        if (petId !== 'none' && !prev.unlockedPets.includes(petId)) return prev;
+        const next: PlayerAccountData = { ...prev, equippedPet: petId };
+        engineRef.current?.switchLocalHero(heroStyleRef.current, playerNameRef.current, buildLoadout(next));
+        return next;
+      });
+    },
+    [commitAccount]
+  );
+
+  const handleUpgradePet = useCallback(
+    (petId: PetId) => {
+      commitAccount((prev) => {
+        if (!prev.unlockedPets.includes(petId)) return prev;
+        const curLvl = prev.petLevels[petId] ?? 1;
+        const cost = getPetUpgradeCost(curLvl);
+        if (curLvl >= PET_MAX_LEVEL || prev.bankSudo < cost) return prev;
+        const next: PlayerAccountData = {
+          ...prev,
+          bankSudo: prev.bankSudo - cost,
+          petLevels: { ...prev.petLevels, [petId]: curLvl + 1 },
+        };
+        engineRef.current?.switchLocalHero(heroStyleRef.current, playerNameRef.current, buildLoadout(next));
+        return next;
+      });
+    },
+    [commitAccount]
+  );
+
   const handleBuyUpgrade = useCallback(
     (key: keyof HeroUpgradeLevels) => {
       const def = UPGRADE_DEFS.find((d) => d.key === key);
@@ -859,6 +916,7 @@ export default function App() {
         onEquipSkin={handleEquipSkin}
         onEquipArmor={handleEquipArmor}
         onEquipWeapon={handleEquipWeapon}
+        onEquipPet={handleEquipPet}
         onUpdateSettings={handleUpdateSettings}
       />
 
@@ -889,6 +947,9 @@ export default function App() {
         onEquipWeapon={handleEquipWeapon}
         onBuyHook={handleBuyHook}
         onEquipHook={handleEquipHook}
+        onBuyPet={handleBuyPet}
+        onEquipPet={handleEquipPet}
+        onUpgradePet={handleUpgradePet}
         onBuyUpgrade={handleBuyUpgrade}
         onUpdateCustomHero={handleUpdateCustomHero}
         onSelectCustomHero={handleSelectCustomHero}

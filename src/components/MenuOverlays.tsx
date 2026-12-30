@@ -13,6 +13,7 @@ import {
   Map as MapIcon,
   Music,
   Palette,
+  PawPrint,
   Play,
   RotateCcw,
   Settings,
@@ -38,6 +39,8 @@ import {
   HERO_PRESETS,
   HeroStyle,
   MatchSnapshot,
+  PET_PRESETS,
+  PetId,
   REALM_PRESETS,
   ROCK_TRACK_NAMES,
   RealmId,
@@ -51,11 +54,12 @@ import {
   formatPersianNumber,
   getArmorPreset,
   getHeroPreset,
+  getPetDamage,
+  getPetPreset,
   getSkinPreset,
   getSpecialWeaponPreset,
 } from '../shared/types.ts';
 import { TitleEmblem } from './TitleEmblem.tsx';
-import { PWAInstallButton } from './PWAInstallButton.tsx';
 
 export type ScreenMode = 'title' | 'online_lobby' | 'playing' | 'paused' | 'gameover';
 
@@ -98,13 +102,14 @@ interface MenuOverlaysProps {
   onToggleMusic: () => void;
   onCycleTrack: () => void;
   onToggleSfx: () => void;
-  onOpenShop: (tab?: 'skins' | 'armor' | 'weapons' | 'hooks' | 'upgrades' | 'custom') => void;
+  onOpenShop: (tab?: 'pets' | 'skins' | 'armor' | 'weapons' | 'hooks' | 'upgrades' | 'custom') => void;
   onOpenSettings: () => void;
   onOpenAccount: () => void;
   onOpenTutorial: () => void;
   onEquipSkin: (skinId: SkinId | 'none') => void;
   onEquipArmor: (armorId: ArmorId | 'none') => void;
   onEquipWeapon: (weaponId: SpecialWeaponId | 'none') => void;
+  onEquipPet: (petId: PetId | 'none') => void;
   onUpdateSettings: (next: GameSettings) => void;
 }
 
@@ -154,6 +159,7 @@ export function MenuOverlays({
   onEquipSkin,
   onEquipArmor,
   onEquipWeapon,
+  onEquipPet,
   onUpdateSettings,
 }: MenuOverlaysProps) {
   const [joinCode, setJoinCode] = useState('');
@@ -165,6 +171,9 @@ export function MenuOverlays({
   const activeSkin = getSkinPreset(account.equippedSkin);
   const activeArmor = getArmorPreset(account.equippedArmor);
   const activeSpecialWeapon = getSpecialWeaponPreset(account.equippedWeapon);
+  const activePet = getPetPreset(account.equippedPet);
+  const activePetLevel =
+    account.equippedPet !== 'none' ? (account.petLevels[account.equippedPet] ?? 1) : 1;
 
   const handleCopyCode = (code: string) => {
     navigator.clipboard?.writeText(code).catch(() => {});
@@ -207,7 +216,6 @@ export function MenuOverlays({
       </div>
 
       <div className="fixed top-3 right-3 flex flex-wrap items-center gap-1.5 z-40">
-        <PWAInstallButton />
         <button
           type="button"
           onClick={onOpenAccount}
@@ -219,6 +227,14 @@ export function MenuOverlays({
             <UserCircle2 className="w-3.5 h-3.5 text-sky-300" />
           )}
           <span className="max-w-[90px] truncate">{account.username}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onOpenShop('pets')}
+          className="frost-glass-soft flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-black text-emerald-200 border border-emerald-300/40 hover:bg-emerald-900/45 transition cursor-pointer"
+        >
+          <PawPrint className="w-3.5 h-3.5 text-emerald-300" />
+          <span>حیوان</span>
         </button>
         <button
           type="button"
@@ -445,10 +461,16 @@ export function MenuOverlays({
               </div>
             </div>
 
-            {/* Active Loadout Strip (Equipped Skin / Armor / Special Weapon) */}
-            {(activeSkin || activeArmor || activeSpecialWeapon) && (
+            {/* Active Loadout Strip (Equipped Pet / Skin / Armor / Special Weapon) */}
+            {(activePet || activeSkin || activeArmor || activeSpecialWeapon) && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-950/55 border border-amber-300/25 px-3 py-2 text-[11px]">
                 <div className="flex flex-wrap items-center gap-2.5">
+                  {activePet && (
+                    <span className="flex items-center gap-1 font-bold text-emerald-200 tabular-nums-fa">
+                      <PawPrint className="h-3.5 w-3.5 text-emerald-300" />
+                      حیوان: {activePet.emoji} {activePet.shortNameFa} (قدرت {formatPersianNumber(getPetDamage(activePetLevel))})
+                    </span>
+                  )}
                   {activeSkin && (
                     <span className="flex items-center gap-1 font-bold text-purple-200">
                       <Palette className="h-3.5 w-3.5 text-purple-300" />
@@ -456,8 +478,8 @@ export function MenuOverlays({
                     </span>
                   )}
                   {activeArmor && (
-                    <span className="flex items-center gap-1 font-bold text-emerald-200">
-                      <Shield className="h-3.5 w-3.5 text-emerald-300" />
+                    <span className="flex items-center gap-1 font-bold text-sky-200">
+                      <Shield className="h-3.5 w-3.5 text-sky-300" />
                       زره: {activeArmor.titleFa}
                     </span>
                   )}
@@ -470,7 +492,7 @@ export function MenuOverlays({
                 </div>
                 <button
                   type="button"
-                  onClick={() => onOpenShop('armor')}
+                  onClick={() => onOpenShop(activePet ? 'pets' : 'armor')}
                   className="text-sky-300 hover:text-sky-200 font-black cursor-pointer"
                 >
                   تغییر تجهیزات
@@ -478,8 +500,16 @@ export function MenuOverlays({
               </div>
             )}
 
-            {/* Quick Feature Buttons Row: Shop/Upgrades, Custom Hero, Settings, Tutorial */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {/* Quick Feature Buttons Row: Pet, Shop/Upgrades, Custom Hero, Settings, Tutorial */}
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              <button
+                type="button"
+                onClick={() => onOpenShop('pets')}
+                className="flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-l from-emerald-500/85 to-teal-500/85 hover:from-emerald-400 hover:to-teal-400 border border-emerald-300/50 py-2 text-xs font-black text-slate-950 transition cursor-pointer"
+              >
+                <PawPrint className="h-4 w-4" />
+                <span>حیوان</span>
+              </button>
               <button
                 type="button"
                 onClick={() => onOpenShop('skins')}
@@ -507,7 +537,7 @@ export function MenuOverlays({
               <button
                 type="button"
                 onClick={onOpenTutorial}
-                className="flex items-center justify-center gap-1.5 rounded-xl bg-slate-950/60 hover:bg-white/15 border border-white/15 py-2 text-xs font-black text-amber-200 transition cursor-pointer"
+                className="col-span-2 sm:col-span-1 flex items-center justify-center gap-1.5 rounded-xl bg-slate-950/60 hover:bg-white/15 border border-white/15 py-2 text-xs font-black text-amber-200 transition cursor-pointer"
               >
                 <BookOpen className="h-4 w-4 text-amber-300" />
                 <span>آموزش بازی</span>
@@ -547,7 +577,7 @@ export function MenuOverlays({
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-sky-100/75 border-t border-sky-200/15 pt-2.5">
-              <span>۱۲ قهرمان + ۱۰ سپر و زره + ۱۱ سلاح + ۸ قلاب</span>
+              <span>۱۲ قهرمان + ۱۰ حیوان یار + ۱۰ زره + ۱۱ سلاح + ۸ قلاب</span>
               <span>·</span>
               <span>۶ دقیقه نبرد یا ۱۰ کیل به ازای هر بازیکن</span>
               <span>·</span>
@@ -1109,6 +1139,52 @@ export function MenuOverlays({
                           }`}
                         >
                           {wp.titleFa}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Quick Unlocked Companion Pet Switcher */}
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="text-xs font-bold text-emerald-200/95">حیوان‌های یار بازشده</span>
+                    <button
+                      type="button"
+                      onClick={() => onOpenShop('pets')}
+                      className="text-[11px] font-black text-emerald-300 hover:text-emerald-200 cursor-pointer"
+                    >
+                      خرید و ارتقای حیوان
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onEquipPet('none')}
+                      className={`rounded-lg px-2.5 py-1 text-[11px] font-bold border cursor-pointer ${
+                        account.equippedPet === 'none'
+                          ? 'bg-amber-400 text-slate-950 border-amber-200'
+                          : 'bg-slate-950/60 text-sky-100 border-white/10'
+                      }`}
+                    >
+                      بدون حیوان
+                    </button>
+                    {account.unlockedPets.map((pid) => {
+                      const pt = PET_PRESETS.find((p) => p.id === pid);
+                      if (!pt) return null;
+                      const lv = account.petLevels[pid] ?? 1;
+                      return (
+                        <button
+                          key={pid}
+                          type="button"
+                          onClick={() => onEquipPet(pid)}
+                          className={`rounded-lg px-2.5 py-1 text-[11px] font-bold border cursor-pointer tabular-nums-fa ${
+                            account.equippedPet === pid
+                              ? 'bg-emerald-400 text-slate-950 border-emerald-200'
+                              : 'bg-slate-950/60 text-sky-100 border-white/15'
+                          }`}
+                        >
+                          {pt.emoji} {pt.shortNameFa} (قدرت {formatPersianNumber(getPetDamage(lv))})
                         </button>
                       );
                     })}

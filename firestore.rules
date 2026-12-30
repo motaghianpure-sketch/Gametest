@@ -29,6 +29,32 @@ service cloud.firestore {
         && u.cooldown is int && u.cooldown >= 0 && u.cooldown <= 10;
     }
 
+    function isValidPetLevels(m) {
+      return m is map
+        && m.keys().hasOnly([
+          'wolf_pup',
+          'golden_hound',
+          'venom_cat',
+          'frost_owl',
+          'shadow_raven',
+          'cyber_falcon',
+          'phoenix_chick',
+          'hell_hound',
+          'ice_dragon',
+          'fire_dragon'
+        ])
+        && (!('wolf_pup' in m) || (m.wolf_pup is int && m.wolf_pup >= 1 && m.wolf_pup <= 10))
+        && (!('golden_hound' in m) || (m.golden_hound is int && m.golden_hound >= 1 && m.golden_hound <= 10))
+        && (!('venom_cat' in m) || (m.venom_cat is int && m.venom_cat >= 1 && m.venom_cat <= 10))
+        && (!('frost_owl' in m) || (m.frost_owl is int && m.frost_owl >= 1 && m.frost_owl <= 10))
+        && (!('shadow_raven' in m) || (m.shadow_raven is int && m.shadow_raven >= 1 && m.shadow_raven <= 10))
+        && (!('cyber_falcon' in m) || (m.cyber_falcon is int && m.cyber_falcon >= 1 && m.cyber_falcon <= 10))
+        && (!('phoenix_chick' in m) || (m.phoenix_chick is int && m.phoenix_chick >= 1 && m.phoenix_chick <= 10))
+        && (!('hell_hound' in m) || (m.hell_hound is int && m.hell_hound >= 1 && m.hell_hound <= 10))
+        && (!('ice_dragon' in m) || (m.ice_dragon is int && m.ice_dragon >= 1 && m.ice_dragon <= 10))
+        && (!('fire_dragon' in m) || (m.fire_dragon is int && m.fire_dragon >= 1 && m.fire_dragon <= 10));
+    }
+
     function isValidStats(s) {
       return s is map
         && s.keys().hasAll(['matches', 'wins', 'kills'])
@@ -141,6 +167,9 @@ service cloud.firestore {
           'equippedWeapon',
           'unlockedHooks',
           'equippedHook',
+          'unlockedPets',
+          'equippedPet',
+          'petLevels',
           'upgrades',
           'customHero',
           'settings',
@@ -160,6 +189,9 @@ service cloud.firestore {
         && data.equippedWeapon is string && data.equippedWeapon.size() >= 1 && data.equippedWeapon.size() <= 32
         && (!('unlockedHooks' in data) || (data.unlockedHooks is list && data.unlockedHooks.size() <= 12))
         && (!('equippedHook' in data) || (data.equippedHook is string && data.equippedHook.size() >= 1 && data.equippedHook.size() <= 24))
+        && (!('unlockedPets' in data) || (data.unlockedPets is list && data.unlockedPets.size() <= 14))
+        && (!('equippedPet' in data) || (data.equippedPet is string && data.equippedPet.size() >= 1 && data.equippedPet.size() <= 32))
+        && (!('petLevels' in data) || isValidPetLevels(data.petLevels))
         && isValidUpgrades(data.upgrades)
         && isValidCustomHero(data.customHero)
         && isValidSettings(data.settings)
@@ -196,6 +228,9 @@ service cloud.firestore {
           'equippedWeapon',
           'unlockedHooks',
           'equippedHook',
+          'unlockedPets',
+          'equippedPet',
+          'petLevels',
           'upgrades',
           'customHero',
           'settings',

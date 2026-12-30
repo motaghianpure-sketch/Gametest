@@ -7,6 +7,7 @@ import {
   HeroStyle,
   HookUpgradeId,
   NpcKind,
+  PetId,
   ProjectileKind,
   RealmId,
   ResourceKind,
@@ -17,6 +18,7 @@ import {
   TrapKind,
   getArmorPreset,
   getHeroPreset,
+  getPetPreset,
   getSkinPreset,
 } from '../shared/types.ts';
 
@@ -5002,3 +5004,260 @@ export function createSpecialProjectileModel(kind: ProjectileKind, team?: TeamId
   }
   return createBulletModel(team);
 }
+
+export interface CompanionPetRig {
+  root: THREE.Group;
+  petId: PetId;
+  flying: boolean;
+  body: THREE.Group;
+  wingL?: THREE.Object3D;
+  wingR?: THREE.Object3D;
+  tail?: THREE.Object3D;
+  glowMat: THREE.MeshStandardMaterial;
+}
+
+export function createCompanionPetModel(petId: PetId): CompanionPetRig {
+  const preset = getPetPreset(petId);
+  const primaryCol = new THREE.Color(preset?.primaryHex ?? '#94a3b8');
+  const secondaryCol = new THREE.Color(preset?.secondaryHex ?? '#f8fafc');
+  const accentCol = new THREE.Color(preset?.accentHex ?? '#38bdf8');
+  const species = preset?.species ?? 'dog';
+  const flying = preset?.flying ?? false;
+
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+
+  const mainMat = new THREE.MeshStandardMaterial({
+    color: primaryCol,
+    roughness: 0.55,
+    metalness: 0.12,
+  });
+  const subMat = new THREE.MeshStandardMaterial({
+    color: secondaryCol,
+    roughness: 0.62,
+    metalness: 0.08,
+  });
+  const glowMat = new THREE.MeshStandardMaterial({
+    color: accentCol,
+    emissive: accentCol,
+    emissiveIntensity: 0.85,
+    roughness: 0.25,
+    metalness: 0.2,
+  });
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+  const glowEyeMat = new THREE.MeshBasicMaterial({ color: accentCol });
+
+  let wingL: THREE.Object3D | undefined;
+  let wingR: THREE.Object3D | undefined;
+  let tail: THREE.Object3D | undefined;
+
+  if (species === 'dog' || species === 'cat') {
+    const isCat = species === 'cat';
+    const isHell = petId === 'hell_hound';
+    const torso = new THREE.Mesh(
+      new THREE.BoxGeometry(isCat ? 0.42 : 0.48, 0.36, isCat ? 0.66 : 0.72),
+      mainMat
+    );
+    torso.position.set(0, 0.38, 0);
+    torso.castShadow = true;
+
+    const belly = new THREE.Mesh(
+      new THREE.BoxGeometry(0.32, 0.16, 0.52),
+      subMat
+    );
+    belly.position.set(0, 0.26, 0.02);
+
+    const head = new THREE.Mesh(
+      new THREE.BoxGeometry(0.44, 0.4, 0.42),
+      mainMat
+    );
+    head.position.set(0, 0.66, 0.34);
+    head.castShadow = true;
+
+    const snout = new THREE.Mesh(
+      new THREE.BoxGeometry(isCat ? 0.22 : 0.26, 0.18, isCat ? 0.14 : 0.24),
+      subMat
+    );
+    snout.position.set(0, 0.58, isCat ? 0.56 : 0.62);
+
+    const nose = new THREE.Mesh(
+      new THREE.BoxGeometry(0.1, 0.08, 0.08),
+      isHell ? glowMat : eyeMat
+    );
+    nose.position.set(0, 0.63, isCat ? 0.64 : 0.74);
+
+    const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.06), isCat || isHell ? glowEyeMat : eyeMat);
+    eyeL.position.set(-0.12, 0.72, 0.56);
+    const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.06), isCat || isHell ? glowEyeMat : eyeMat);
+    eyeR.position.set(0.12, 0.72, 0.56);
+
+    const earL = new THREE.Mesh(new THREE.BoxGeometry(0.12, isCat ? 0.2 : 0.18, 0.12), isHell ? glowMat : subMat);
+    earL.position.set(-0.16, 0.92, 0.32);
+    const earR = new THREE.Mesh(new THREE.BoxGeometry(0.12, isCat ? 0.2 : 0.18, 0.12), isHell ? glowMat : subMat);
+    earR.position.set(0.16, 0.92, 0.32);
+
+    const collar = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.1, 0.14), glowMat);
+    collar.position.set(0, 0.52, 0.24);
+
+    // 4 tiny paws
+    const pawCoords: Array<[number, number]> = [
+      [-0.16, 0.22],
+      [0.16, 0.22],
+      [-0.16, -0.22],
+      [0.16, -0.22],
+    ];
+    for (const [px, pz] of pawCoords) {
+      const paw = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.24, 0.13), isHell ? glowMat : subMat);
+      paw.position.set(px, 0.12, pz);
+      body.add(paw);
+    }
+
+    const tailGroup = new THREE.Group();
+    tailGroup.position.set(0, 0.46, -0.36);
+    const tailMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.12, isCat ? 0.42 : 0.28, 0.12),
+      isCat || isHell ? glowMat : subMat
+    );
+    tailMesh.position.set(0, isCat ? 0.18 : 0.1, -0.06);
+    tailMesh.rotation.x = -0.45;
+    tailGroup.add(tailMesh);
+    tail = tailGroup;
+
+    body.add(torso, belly, head, snout, nose, eyeL, eyeR, earL, earR, collar, tailGroup);
+  } else if (species === 'bird') {
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.42, 0.5), mainMat);
+    torso.position.set(0, 0.3, 0);
+    torso.castShadow = true;
+
+    const chest = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.28, 0.16), subMat);
+    chest.position.set(0, 0.28, 0.24);
+
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.34, 0.36), mainMat);
+    head.position.set(0, 0.62, 0.12);
+    head.castShadow = true;
+
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.22, 4), glowMat);
+    beak.rotation.x = Math.PI / 2;
+    beak.position.set(0, 0.58, 0.38);
+
+    const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.06), glowEyeMat);
+    eyeL.position.set(-0.12, 0.66, 0.3);
+    const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.06), glowEyeMat);
+    eyeR.position.set(0.12, 0.66, 0.3);
+
+    const crest = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.18, 0.22), glowMat);
+    crest.position.set(0, 0.84, 0.06);
+
+    const wLGroup = new THREE.Group();
+    wLGroup.position.set(-0.22, 0.4, 0);
+    const wLMesh = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.08, 0.34), subMat);
+    wLMesh.position.set(-0.28, 0, 0);
+    const wLTip = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.07, 0.28), glowMat);
+    wLTip.position.set(-0.56, 0, -0.02);
+    wLGroup.add(wLMesh, wLTip);
+    wingL = wLGroup;
+
+    const wRGroup = new THREE.Group();
+    wRGroup.position.set(0.22, 0.4, 0);
+    const wRMesh = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.08, 0.34), subMat);
+    wRMesh.position.set(0.28, 0, 0);
+    const wRTip = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.07, 0.28), glowMat);
+    wRTip.position.set(0.56, 0, -0.02);
+    wRGroup.add(wRMesh, wRTip);
+    wingR = wRGroup;
+
+    const tailGroup = new THREE.Group();
+    tailGroup.position.set(0, 0.26, -0.26);
+    const tailFeather = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.08, 0.34), glowMat);
+    tailFeather.position.set(0, 0, -0.16);
+    tailGroup.add(tailFeather);
+    tail = tailGroup;
+
+    body.add(torso, chest, head, beak, eyeL, eyeR, crest, wLGroup, wRGroup, tailGroup);
+  } else {
+    // Mini Baby Dragon (ice_dragon / fire_dragon)
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.4, 0.68), mainMat);
+    torso.position.set(0, 0.35, 0);
+    torso.castShadow = true;
+
+    const belly = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.56), subMat);
+    belly.position.set(0, 0.2, 0.02);
+
+    const neck = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.28, 0.26), mainMat);
+    neck.position.set(0, 0.56, 0.28);
+
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.34, 0.44), mainMat);
+    head.position.set(0, 0.74, 0.42);
+    head.castShadow = true;
+
+    const snout = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.2, 0.22), subMat);
+    snout.position.set(0, 0.68, 0.7);
+
+    const hornL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.22, 0.08), glowMat);
+    hornL.position.set(-0.14, 0.96, 0.34);
+    hornL.rotation.x = -0.35;
+    const hornR = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.22, 0.08), glowMat);
+    hornR.position.set(0.14, 0.96, 0.34);
+    hornR.rotation.x = -0.35;
+
+    const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.06), glowEyeMat);
+    eyeL.position.set(-0.14, 0.78, 0.64);
+    const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.06), glowEyeMat);
+    eyeR.position.set(0.14, 0.78, 0.64);
+
+    const wLGroup = new THREE.Group();
+    wLGroup.position.set(-0.24, 0.48, 0.04);
+    const wLMembrane = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.07, 0.44), glowMat);
+    wLMembrane.position.set(-0.34, 0, -0.06);
+    wLGroup.add(wLMembrane);
+    wingL = wLGroup;
+
+    const wRGroup = new THREE.Group();
+    wRGroup.position.set(0.24, 0.48, 0.04);
+    const wRMembrane = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.07, 0.44), glowMat);
+    wRMembrane.position.set(0.34, 0, -0.06);
+    wRGroup.add(wRMembrane);
+    wingR = wRGroup;
+
+    const tailGroup = new THREE.Group();
+    tailGroup.position.set(0, 0.32, -0.34);
+    const tailSeg1 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 0.42), mainMat);
+    tailSeg1.position.set(0, 0, -0.2);
+    const tailTip = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), glowMat);
+    tailTip.position.set(0, 0.04, -0.45);
+    tailGroup.add(tailSeg1, tailTip);
+    tail = tailGroup;
+
+    body.add(torso, belly, neck, head, snout, hornL, hornR, eyeL, eyeR, wLGroup, wRGroup, tailGroup);
+  }
+
+  // Keep companion adorably small beside the hero!
+  root.scale.setScalar(0.88);
+  return { root, petId, flying, body, wingL, wingR, tail, glowMat };
+}
+
+export function createPetBoltModel(petId?: PetId): THREE.Group {
+  const preset = getPetPreset(petId);
+  const col = new THREE.Color(preset?.accentHex ?? '#fbbf24');
+  const sec = new THREE.Color(preset?.primaryHex ?? '#f97316');
+  const g = new THREE.Group();
+
+  const core = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.28, 0),
+    new THREE.MeshBasicMaterial({ color: col })
+  );
+  const shell = new THREE.Mesh(
+    new THREE.BoxGeometry(0.36, 0.36, 0.56),
+    new THREE.MeshStandardMaterial({
+      color: sec,
+      emissive: col,
+      emissiveIntensity: 1.25,
+      transparent: true,
+      opacity: 0.78,
+    })
+  );
+  g.add(core, shell);
+  return g;
+}
+

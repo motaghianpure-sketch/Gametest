@@ -24,10 +24,12 @@ import {
   VoiceEmote,
   getHeroPreset,
   getHookUpgradePreset,
+  getPetPreset,
   getSpecialWeaponPreset,
 } from '../shared/types.ts';
 import { soundEngine } from './audio.ts';
 import {
+  CompanionPetRig,
   HeroRig,
   NpcRig,
   TurretRig,
@@ -35,12 +37,14 @@ import {
   createAnimalVoxelModel,
   createBrickModel,
   createBulletModel,
+  createCompanionPetModel,
   createDaggerModel,
   createFireballModel,
   createFlyingCleaverModel,
   createHeroVoxelModel,
   createHookHeadModel,
   createNpcVoxelModel,
+  createPetBoltModel,
   createPigeonModel,
   createRealmLandmarkPillar,
   createResourceVoxelModel,
@@ -236,6 +240,7 @@ export class IceArenaEngine {
   private animalMeshes = new Map<string, THREE.Group>();
   private trapMeshes = new Map<string, THREE.Group>();
   private safeZoneMeshes = new Map<string, THREE.Group>();
+  private petRigs = new Map<string, CompanionPetRig>();
   private projectileMeshes = new Map<string, THREE.Group>();
   private hookVisuals = new Map<string, { head: THREE.Group; chain: THREE.Mesh }>();
   private turretRig: TurretRig | null = null;
@@ -1154,6 +1159,16 @@ export class IceArenaEngine {
         f.facing = pos[2];
       }
     });
+    if (snap.pets && snap.pets.length > 0 && snap.fighters[0]) {
+      const owner = snap.fighters[0];
+      for (const pet of snap.pets) {
+        if (pet.ownerId === owner.id) {
+          pet.x = owner.x + 1.65;
+          pet.z = owner.z + 0.35;
+          pet.facing = owner.facing;
+        }
+      }
+    }
     this.currentSnapshot = snap;
     this.syncVisualEntities(snap, 0.016);
   }
@@ -1504,6 +1519,9 @@ export class IceArenaEngine {
 
     for (const mesh of this.safeZoneMeshes.values()) this.scene.remove(mesh);
     this.safeZoneMeshes.clear();
+
+    for (const rig of this.petRigs.values()) this.scene.remove(rig.root);
+    this.petRigs.clear();
 
     for (const mesh of this.projectileMeshes.values()) this.scene.remove(mesh);
     this.projectileMeshes.clear();
@@ -3096,13 +3114,61 @@ export class IceArenaEngine {
       }
     }
 
-    // Sync All Projectiles (Classic + Turret + Special Super-Weapons!)
+    // Sync Miniature Companion Pets floating/trotting right beside their owners!
+    const alivePetIds = new Set<string>();
+    for (const pet of snap.pets ?? []) {
+      const owner = snap.fighters.find((f) => f.id === pet.ownerId);
+      if (!owner || !owner.alive) continue;
+      alivePetIds.add(pet.id);
+      let rig = this.petRigs.get(pet.id);
+      if (rig && rig.petId !== pet.petId) {
+        this.scene.remove(rig.root);
+        this.petRigs.delete(pet.id);
+        rig = undefined;
+      }
+      if (!rig) {
+        rig = createCompanionPetModel(pet.petId);
+        this.scene.add(rig.root);
+        this.petRigs.set(pet.id, rig);
+      }
+
+      const hoverY = rig.flying
+        ? 1.65 + Math.sin(this.elapsed * 5.2 + pet.x) * 0.22
+        : Math.abs(Math.sin(this.elapsed * 11 + pet.x)) * 0.14;
+      const lunge = pet.attackTimer > 0 ? Math.sin((pet.attackTimer / 0.42) * Math.PI) * 0.45 : 0;
+      rig.root.position.set(
+        pet.x + Math.sin(pet.facing) * lunge,
+        hoverY,
+        pet.z + Math.cos(pet.facing) * lunge
+      );
+      rig.root.rotation.y = pet.facing;
+
+      if (rig.wingL && rig.wingR) {
+        const flap = Math.sin(this.elapsed * (pet.attackTimer > 0 ? 32 : 18)) * 0.65;
+        rig.wingL.rotation.z = flap;
+        rig.wingR.rotation.z = -flap;
+      }
+      if (rig.tail) {
+        rig.tail.rotation.y = Math.sin(this.elapsed * 14) * 0.45;
+      }
+      rig.glowMat.emissiveIntensity = pet.attackTimer > 0 ? 2.1 : 0.85;
+    }
+    for (const [id, rig] of this.petRigs.entries()) {
+      if (!alivePetIds.has(id)) {
+        this.scene.remove(rig.root);
+        this.petRigs.delete(id);
+      }
+    }
+
+    // Sync All Projectiles (Classic + Turret + Special Super-Weapons + Companion Pets!)
     const aliveProjIds = new Set<string>();
     for (const proj of snap.projectiles ?? []) {
       aliveProjIds.add(proj.id);
       let mesh = this.projectileMeshes.get(proj.id);
       if (!mesh) {
-        if (proj.kind === 'brick') {
+        if (proj.kind === 'pet_bolt') {
+          mesh = createPetBoltModel(proj.petId);
+        } else if (proj.kind === 'brick') {
           mesh = createBrickModel();
         } else if (proj.kind === 'bullet') {
           mesh = createBulletModel(proj.team);
@@ -3133,7 +3199,15 @@ export class IceArenaEngine {
         this.projectileMeshes.set(proj.id, mesh);
       }
 
-      if (proj.kind === 'brick') {
+      if (proj.kind === 'pet_bolt') {
+        mesh.position.set(proj.x, 1.35 + Math.sin(this.elapsed * 16) * 0.12, proj.z);
+        mesh.rotation.set(this.elapsed * 9, proj.facing ?? Math.atan2(proj.vx, proj.vz), 0);
+        if (Math.random() < 0.45) {
+          const pp = getPetPreset(proj.petId);
+          const trailCol = new THREE.Color(pp?.accentHex ?? '#fbbf24').getHex();
+          this.spawnBurst(proj.x, 1.35, proj.z, 1, trailCol, 2.0, 0.42, 1.5);
+        }
+      } else if (proj.kind === 'brick') {
         mesh.position.set(proj.x, 1.45 + Math.sin(this.elapsed * 12) * 0.18, proj.z);
         mesh.rotation.x = this.elapsed * 14;
         mesh.rotation.y = this.elapsed * 10;

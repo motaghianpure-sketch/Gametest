@@ -53,6 +53,19 @@
           "type": "string",
           "description": "Currently equipped hook ID or 'standard'."
         },
+        "unlockedPets": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "List of unlocked mini companion pet IDs (max 14)."
+        },
+        "equippedPet": {
+          "type": "string",
+          "description": "Currently equipped mini companion pet ID or 'none'."
+        },
+        "petLevels": {
+          "type": "object",
+          "description": "Per-pet upgrade levels (1-10 each; base attack 10 + 30 per upgrade)."
+        },
         "upgrades": {
           "type": "object",
           "description": "Permanent character stat upgrade levels (0-10 each): hp, stamina, attack, speed, cooldown."

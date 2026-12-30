@@ -18,6 +18,8 @@ import {
   getLevelAttackGain,
   getLevelHpGain,
   getMysticPowerPreset,
+  getPetDamage,
+  getPetPreset,
   getSpecialWeaponPreset,
   getTotalLevelHp,
 } from './types.ts';
@@ -35,6 +37,7 @@ import type {
   MatchSnapshot,
   NpcKind,
   NpcState,
+  PetState,
   PlayerLoadout,
   ProjectileState,
   RealmId,
@@ -106,6 +109,7 @@ export class GameSimulation {
   public centerControlTeam: TeamId | null = null;
   public winner: TeamId | 'draw' | null = null;
   public fighters: FighterState[] = [];
+  public pets: PetState[] = [];
   public npcs: NpcState[] = [];
   public resources: ResourceNodeState[] = [];
   public drops: SudoDropState[] = [];
@@ -133,6 +137,7 @@ export class GameSimulation {
   private skeletonWander = new Map<string, { angle: number; timer: number }>();
   private dashPrime = new Map<string, { timer: number; targetId: string | null }>();
   private projHitTargets = new Map<string, Set<string>>();
+  private petCooldowns = new Map<string, number>();
   private difficulty: Difficulty = 'normal';
   private centerTickAccum = 0;
   private rallyPoints: Record<TeamId, { x: number; z: number; timer: number }> = {
@@ -191,6 +196,7 @@ export class GameSimulation {
     this.centerControlTeam = null;
     this.winner = null;
     this.fighters = [];
+    this.pets = [];
     this.npcs = [];
     this.resources = [];
     this.drops = [];
@@ -217,6 +223,7 @@ export class GameSimulation {
     this.skeletonWander.clear();
     this.dashPrime.clear();
     this.projHitTargets.clear();
+    this.petCooldowns.clear();
     this.centerTickAccum = 0;
     this.rngSeed = (Date.now() & 0xfffffff) || 4242;
 
@@ -391,6 +398,8 @@ export class GameSimulation {
     f.skinId = loadout.skinId ?? 'none';
     f.specialWeaponId = loadout.specialWeaponId ?? 'none';
     f.armorId = loadout.armorId ?? 'none';
+    f.petId = loadout.petId ?? 'none';
+    f.petLevel = Math.max(1, Math.min(10, Math.round(loadout.petLevel ?? 1)));
     f.customHero = loadout.customHero ? { ...loadout.customHero } : undefined;
     f.mysticPower = getHeroPreset(newStyle, f.customHero).mysticPower;
     const customHook =
@@ -422,7 +431,41 @@ export class GameSimulation {
       f.maxHp = baseMax;
       if (resetVitals) f.hp = baseMax;
     }
+    this.syncFighterPet(f);
     return true;
+  }
+
+  private syncFighterPet(f: FighterState): void {
+    const existingIdx = this.pets.findIndex((p) => p.ownerId === f.id);
+    if (!f.petId || f.petId === 'none') {
+      if (existingIdx >= 0) {
+        this.pets.splice(existingIdx, 1);
+      }
+      this.petCooldowns.delete(f.id);
+      return;
+    }
+    const sideAng = f.facing + Math.PI * 0.65;
+    const px = f.x + Math.sin(sideAng) * 1.85;
+    const pz = f.z + Math.cos(sideAng) * 1.85;
+    const lv = Math.max(1, Math.min(10, Math.round(f.petLevel ?? 1)));
+    if (existingIdx >= 0) {
+      this.pets[existingIdx].petId = f.petId;
+      this.pets[existingIdx].level = lv;
+      this.pets[existingIdx].team = f.team;
+    } else {
+      this.pets.push({
+        id: `pet_${f.id}`,
+        ownerId: f.id,
+        petId: f.petId,
+        team: f.team,
+        level: lv,
+        x: px,
+        z: pz,
+        facing: f.facing,
+        attackTimer: 0,
+      });
+      this.petCooldowns.set(f.id, 0.9);
+    }
   }
 
   private getEnemyDurabilityMult(isBot: boolean, team: TeamId): number {
@@ -1135,6 +1178,9 @@ export class GameSimulation {
 
     // Update Stationary Mounted Machine Gun Turret (6-second limit)
     this.updateTurret(clampedDt);
+
+    // Update Mini Companion Pets (follow owners & fire unique pet attacks)
+    this.updatePets(clampedDt);
 
     // Update Projectiles & Volcano Explosive Traps
     this.updateProjectiles(clampedDt);
@@ -3494,6 +3540,114 @@ export class GameSimulation {
     }
   }
 
+  private updatePets(dt: number): void {
+    for (const pet of this.pets) {
+      const owner = this.fighters.find((f) => f.id === pet.ownerId);
+      if (!owner) continue;
+      pet.attackTimer = Math.max(0, pet.attackTimer - dt);
+
+      const preset = getPetPreset(pet.petId);
+      if (!preset) continue;
+
+      // Stay tightly beside owner's shoulder (cute little companion)
+      const sideAngle = owner.facing + Math.PI * 0.62;
+      const desiredX = owner.x + Math.sin(sideAngle) * 1.9;
+      const desiredZ = owner.z + Math.cos(sideAngle) * 1.9;
+      const followRate = Math.min(1, dt * 8.5);
+      pet.x += (desiredX - pet.x) * followRate;
+      pet.z += (desiredZ - pet.z) * followRate;
+      const rDist = Math.hypot(pet.x, pet.z);
+      if (rDist > ARENA_RADIUS - 2) {
+        pet.x = (pet.x / rDist) * (ARENA_RADIUS - 2);
+        pet.z = (pet.z / rDist) * (ARENA_RADIUS - 2);
+      }
+
+      if (!owner.alive) continue;
+
+      let cd = (this.petCooldowns.get(owner.id) ?? 0) - dt;
+      if (cd > 0) {
+        this.petCooldowns.set(owner.id, cd);
+        pet.facing = owner.facing;
+        continue;
+      }
+
+      // Find nearest visible enemy fighter within pet range, else nearest living NPC
+      let bestTarget: { x: number; z: number } | null = null;
+      let bestDistSq = preset.range * preset.range;
+
+      for (const enemy of this.fighters) {
+        if (!enemy.alive || enemy.team === owner.team || enemy.invulnTimer > 0) continue;
+        if (enemy.invisTimer > 0) continue;
+        const d2 = distSq(pet.x, pet.z, enemy.x, enemy.z);
+        if (d2 < bestDistSq) {
+          bestDistSq = d2;
+          bestTarget = enemy;
+        }
+      }
+
+      if (!bestTarget) {
+        for (const npc of this.npcs) {
+          if (!npc.alive) continue;
+          const d2 = distSq(pet.x, pet.z, npc.x, npc.z);
+          if (d2 < bestDistSq) {
+            bestDistSq = d2;
+            bestTarget = npc;
+          }
+        }
+      }
+
+      if (!bestTarget) {
+        pet.facing = owner.facing;
+        this.petCooldowns.set(owner.id, 0.2);
+        continue;
+      }
+
+      const dx = bestTarget.x - pet.x;
+      const dz = bestTarget.z - pet.z;
+      const dist = Math.max(0.1, Math.hypot(dx, dz));
+      const ang = Math.atan2(dx, dz);
+      pet.facing = ang;
+      pet.attackTimer = 0.42;
+
+      const petDmg = getPetDamage(pet.level);
+      const speed =
+        preset.attackKind === 'lightning_zap'
+          ? 42
+          : preset.attackKind === 'frost_feather' || preset.attackKind === 'venom_claw'
+            ? 32
+            : 27;
+
+      this.projectiles.push({
+        id: `proj_${this.nextProjId++}`,
+        ownerId: owner.id,
+        kind: 'pet_bolt',
+        petId: pet.petId,
+        team: owner.team,
+        x: pet.x + (dx / dist) * 0.55,
+        z: pet.z + (dz / dist) * 0.55,
+        vx: (dx / dist) * speed,
+        vz: (dz / dist) * speed,
+        damage: petDmg,
+        life: Math.min(1.4, (preset.range + 4) / speed),
+        splashRadius: preset.splashRadius > 0 ? preset.splashRadius : undefined,
+        facing: ang,
+      });
+
+      this.emitEvent({
+        type: 'pet_attack',
+        x: pet.x,
+        z: pet.z,
+        actorId: owner.id,
+        petId: pet.petId,
+        damage: petDmg,
+        team: owner.team,
+      });
+
+      cd = preset.cooldownSec * (owner.cooldownBonusMult ?? 1);
+      this.petCooldowns.set(owner.id, cd);
+    }
+  }
+
   private updateProjectiles(dt: number): void {
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
@@ -3503,6 +3657,187 @@ export class GameSimulation {
 
       const attacker = this.fighters.find((f) => f.id === p.ownerId);
       const expired = p.life <= 0 || Math.hypot(p.x, p.z) > ARENA_RADIUS - 1;
+
+      // Companion Pet Attacks (10 unique pet attack types!)
+      if (p.kind === 'pet_bolt') {
+        const petPreset = getPetPreset(p.petId);
+        const splash = p.splashRadius ?? 0;
+        let hitEnemy: FighterState | null = null;
+        let hitNpc: NpcState | null = null;
+
+        if (!expired) {
+          for (const target of this.fighters) {
+            if (!target.alive || target.team === p.team || target.invulnTimer > 0) continue;
+            if (distSq(p.x, p.z, target.x, target.z) <= 1.65 * 1.65) {
+              hitEnemy = target;
+              break;
+            }
+          }
+          if (!hitEnemy) {
+            for (const npc of this.npcs) {
+              if (!npc.alive) continue;
+              const r = npc.radius + 0.9;
+              if (distSq(p.x, p.z, npc.x, npc.z) <= r * r) {
+                hitNpc = npc;
+                break;
+              }
+            }
+          }
+        }
+
+        if (hitEnemy || hitNpc || (expired && splash > 0)) {
+          const spd = Math.max(1, Math.hypot(p.vx, p.vz));
+          const nx = p.vx / spd;
+          const nz = p.vz / spd;
+          const atkKind = petPreset?.attackKind ?? 'bleed_bite';
+          const comicWord = petPreset?.comicWordFa ?? 'حیوان!';
+          const applyPetStatus = (target: FighterState, dealt: number) => {
+            if (atkKind === 'bleed_bite') {
+              target.bleedTimer = Math.max(target.bleedTimer, 3.5);
+              if (attacker) this.bleedState.set(target.id, { ownerId: attacker.id, accum: 0 });
+            } else if (atkKind === 'sonic_bark') {
+              const kdx = target.x - p.x;
+              const kdz = target.z - p.z;
+              const kd = Math.max(0.2, Math.hypot(kdx, kdz));
+              target.vx += (kdx / kd) * 18;
+              target.vz += (kdz / kd) * 18;
+            } else if (atkKind === 'venom_claw') {
+              target.bleedTimer = Math.max(target.bleedTimer, 4.0);
+              target.slowTimer = Math.max(target.slowTimer ?? 0, 2.4);
+              if (attacker) this.bleedState.set(target.id, { ownerId: attacker.id, accum: 0 });
+            } else if (atkKind === 'frost_feather' || atkKind === 'frost_breath') {
+              target.slowTimer = Math.max(target.slowTimer ?? 0, 2.8);
+            } else if (atkKind === 'curse_beak') {
+              target.crippledTimer = Math.max(target.crippledTimer, 3.2);
+            } else if (atkKind === 'lightning_zap') {
+              target.stunTimer = Math.max(target.stunTimer, 0.65);
+            } else if (atkKind === 'heal_flame') {
+              if (attacker && attacker.alive) {
+                const healAmt = Math.max(4, Math.round(dealt * 0.35));
+                attacker.hp = Math.min(attacker.maxHp, attacker.hp + healAmt);
+                this.emitEvent({
+                  type: 'lifesteal',
+                  x: attacker.x,
+                  z: attacker.z,
+                  actorId: attacker.id,
+                  amount: healAmt,
+                  comicWord: `+${healAmt} شفا ✨`,
+                  team: attacker.team,
+                });
+              }
+            } else if (atkKind === 'magma_burst' || atkKind === 'dragon_fire') {
+              target.burnTimer = Math.max(target.burnTimer, atkKind === 'dragon_fire' ? 3.8 : 3.2);
+              if (attacker) this.burnState.set(target.id, { ownerId: attacker.id, accum: 0 });
+            }
+          };
+
+          if (splash > 0) {
+            const impactX = hitEnemy ? hitEnemy.x : hitNpc ? hitNpc.x : p.x;
+            const impactZ = hitEnemy ? hitEnemy.z : hitNpc ? hitNpc.z : p.z;
+            for (const target of this.fighters) {
+              if (!target.alive || target.team === p.team || target.invulnTimer > 0) continue;
+              if (distSq(impactX, impactZ, target.x, target.z) <= splash * splash) {
+                const dealt = this.applyArmorDefense(target, p.damage, attacker);
+                target.hp -= dealt;
+                target.hitFlashTimer = 0.22;
+                target.vx += nx * 10;
+                target.vz += nz * 10;
+                applyPetStatus(target, dealt);
+                this.emitEvent({
+                  type: 'hit',
+                  x: target.x,
+                  z: target.z,
+                  actorId: p.ownerId,
+                  targetId: target.id,
+                  damage: dealt,
+                  petId: p.petId,
+                  comicWord,
+                  team: p.team,
+                });
+                if (target.hp <= 0 && attacker) {
+                  this.handleFighterDefeated(attacker, target);
+                }
+              }
+            }
+            for (const npc of this.npcs) {
+              if (!npc.alive) continue;
+              const r = splash + npc.radius * 0.6;
+              if (distSq(impactX, impactZ, npc.x, npc.z) <= r * r) {
+                npc.hp -= p.damage;
+                npc.hitFlashTimer = 0.18;
+                this.emitEvent({
+                  type: 'hit',
+                  x: npc.x,
+                  z: npc.z,
+                  actorId: p.ownerId,
+                  targetId: npc.id,
+                  damage: p.damage,
+                  petId: p.petId,
+                  comicWord,
+                  npcKind: npc.kind,
+                  team: p.team,
+                });
+                if (npc.hp <= 0 && attacker) {
+                  this.handleNpcDefeated(attacker, npc);
+                }
+              }
+            }
+          } else if (hitEnemy) {
+            const dealt = this.applyArmorDefense(hitEnemy, p.damage, attacker);
+            hitEnemy.hp -= dealt;
+            hitEnemy.hitFlashTimer = 0.22;
+            hitEnemy.vx += nx * 8.5;
+            hitEnemy.vz += nz * 8.5;
+            applyPetStatus(hitEnemy, dealt);
+            this.emitEvent({
+              type: 'hit',
+              x: hitEnemy.x,
+              z: hitEnemy.z,
+              actorId: p.ownerId,
+              targetId: hitEnemy.id,
+              damage: dealt,
+              petId: p.petId,
+              comicWord,
+              team: p.team,
+            });
+            if (hitEnemy.hp <= 0 && attacker) {
+              this.handleFighterDefeated(attacker, hitEnemy);
+            }
+          } else if (hitNpc) {
+            hitNpc.hp -= p.damage;
+            hitNpc.hitFlashTimer = 0.18;
+            hitNpc.vx += nx * 7;
+            hitNpc.vz += nz * 7;
+            if (atkKind === 'heal_flame' && attacker && attacker.alive) {
+              const healAmt = Math.max(4, Math.round(p.damage * 0.35));
+              attacker.hp = Math.min(attacker.maxHp, attacker.hp + healAmt);
+            }
+            this.emitEvent({
+              type: 'hit',
+              x: hitNpc.x,
+              z: hitNpc.z,
+              actorId: p.ownerId,
+              targetId: hitNpc.id,
+              damage: p.damage,
+              petId: p.petId,
+              comicWord,
+              npcKind: hitNpc.kind,
+              team: p.team,
+            });
+            if (hitNpc.hp <= 0 && attacker) {
+              this.handleNpcDefeated(attacker, hitNpc);
+            }
+          }
+
+          this.projectiles.splice(i, 1);
+          continue;
+        }
+
+        if (expired) {
+          this.projectiles.splice(i, 1);
+        }
+        continue;
+      }
 
       // Demon Fireball (hostile to all fighters)
       if (p.kind === 'fireball') {
@@ -4416,6 +4751,7 @@ export class GameSimulation {
       centerControlTeam: this.centerControlTeam,
       winner: this.winner,
       fighters: this.fighters.map((f) => ({ ...f })),
+      pets: this.pets.map((p) => ({ ...p })),
       npcs: this.npcs.map((n) => ({ ...n })),
       resources: this.resources.map((r) => ({ ...r })),
       drops: this.drops.map((d) => ({ ...d })),

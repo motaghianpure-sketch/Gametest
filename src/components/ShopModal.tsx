@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Anchor,
   Check,
   Coins,
   Dices,
   Palette,
+  PawPrint,
   Shield,
   ShoppingBag,
   Sparkles,
@@ -26,6 +27,11 @@ import {
   HeroUpgradeLevels,
   HookUpgradeId,
   MYSTIC_POWERS,
+  PET_BASE_DAMAGE,
+  PET_DAMAGE_PER_UPGRADE,
+  PET_MAX_LEVEL,
+  PET_PRESETS,
+  PetId,
   RANDOM_SKIN_BOX_PRICE,
   SHOP_SKINS,
   SPECIAL_WEAPONS,
@@ -34,11 +40,13 @@ import {
   UPGRADE_DEFS,
   WeaponKind,
   formatPersianNumber,
+  getPetDamage,
+  getPetUpgradeCost,
   getUpgradeCost,
 } from '../shared/types.ts';
 import { HeroPreviewCanvas } from './HeroPreviewCanvas.tsx';
 
-export type ShopTab = 'skins' | 'armor' | 'weapons' | 'hooks' | 'upgrades' | 'custom';
+export type ShopTab = 'pets' | 'skins' | 'armor' | 'weapons' | 'hooks' | 'upgrades' | 'custom';
 
 interface ShopModalProps {
   open: boolean;
@@ -55,6 +63,9 @@ interface ShopModalProps {
   onEquipWeapon: (weaponId: SpecialWeaponId | 'none') => void;
   onBuyHook: (hookId: Exclude<HookUpgradeId, 'standard'>) => void;
   onEquipHook: (hookId: HookUpgradeId) => void;
+  onBuyPet: (petId: PetId) => void;
+  onEquipPet: (petId: PetId | 'none') => void;
+  onUpgradePet: (petId: PetId) => void;
   onBuyUpgrade: (key: keyof HeroUpgradeLevels) => void;
   onUpdateCustomHero: (cfg: CustomHeroConfig) => void;
   onSelectCustomHero: () => void;
@@ -126,12 +137,21 @@ export function ShopModal({
   onEquipWeapon,
   onBuyHook,
   onEquipHook,
+  onBuyPet,
+  onEquipPet,
+  onUpgradePet,
   onBuyUpgrade,
   onUpdateCustomHero,
   onSelectCustomHero,
 }: ShopModalProps) {
   const [tab, setTab] = useState<ShopTab>(initialTab);
   const [randomResult, setRandomResult] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setTab(initialTab);
+    }
+  }, [open, initialTab]);
 
   if (!open) return null;
 
@@ -190,11 +210,12 @@ export function ShopModal({
         </div>
 
         {/* Navigation Tabs */}
-        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1 border-b border-sky-200/15 bg-slate-950/45 p-1.5 sm:p-2">
+        <div className="grid grid-cols-3 sm:grid-cols-7 gap-1 border-b border-sky-200/15 bg-slate-950/45 p-1.5 sm:p-2">
           {([
+            { id: 'pets', label: 'حیوان (۱۰)', icon: PawPrint },
             { id: 'skins', label: '۱۰ اسکین', icon: Palette },
-            { id: 'armor', label: '۱۰ سپر و زره', icon: Shield },
-            { id: 'weapons', label: '۱۱ سلاح ویژه', icon: Swords },
+            { id: 'armor', label: '۱۰ زره', icon: Shield },
+            { id: 'weapons', label: '۱۱ سلاح', icon: Swords },
             { id: 'hooks', label: '۸ قلاب', icon: Anchor },
             { id: 'upgrades', label: 'ارتقاها', icon: TrendingUp },
             { id: 'custom', label: 'شخصی‌سازی', icon: UserCog },
@@ -208,7 +229,9 @@ export function ShopModal({
                 onClick={() => setTab(t.id)}
                 className={`flex items-center justify-center gap-1 rounded-xl py-2 px-1.5 text-[11px] sm:text-xs font-black transition cursor-pointer ${
                   active
-                    ? 'bg-gradient-to-l from-sky-400 to-teal-400 text-slate-950 shadow'
+                    ? t.id === 'pets'
+                      ? 'bg-gradient-to-l from-emerald-400 to-amber-300 text-slate-950 shadow'
+                      : 'bg-gradient-to-l from-sky-400 to-teal-400 text-slate-950 shadow'
                     : 'text-sky-100/80 hover:bg-white/10'
                 }`}
               >
@@ -221,6 +244,168 @@ export function ShopModal({
 
         {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+          {/* TAB 0: 10 MINI COMPANION PETS (UPGRADEABLE: 10 BASE + 30 PER LEVEL) */}
+          {tab === 'pets' && (
+            <div className="flex flex-col gap-3.5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-2xl bg-gradient-to-l from-emerald-950/70 via-teal-950/60 to-sky-950/65 border border-emerald-300/35 p-3.5">
+                <div className="flex items-center gap-3 text-right">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-400/20 border border-emerald-300/45 text-emerald-300">
+                    <PawPrint className="h-6 w-6" />
+                  </div>
+                  <div>
+                    <div className="text-sm sm:text-base font-black text-white">
+                      حیوان یار کوچولوی همراه بازیکن (۱۰ مدل مختلف)
+                    </div>
+                    <div className="text-xs text-emerald-100/85 tabular-nums-fa">
+                      هر حیوان کنار شما می‌دود یا پرواز می‌کند و ضربه اختصاصی می‌زند · شروع قدرت از{' '}
+                      <span className="font-black text-amber-300">{formatPersianNumber(PET_BASE_DAMAGE)}</span>{' '}
+                      و با هر ارتقا{' '}
+                      <span className="font-black text-emerald-300">+{formatPersianNumber(PET_DAMAGE_PER_UPGRADE)}</span>{' '}
+                      قدرت بیشتر!
+                    </div>
+                  </div>
+                </div>
+                {account.equippedPet !== 'none' && (
+                  <button
+                    type="button"
+                    onClick={() => onEquipPet('none')}
+                    className="rounded-xl bg-white/10 hover:bg-white/20 px-3 py-2 text-xs font-bold text-white cursor-pointer shrink-0"
+                  >
+                    استراحت دادن به حیوان
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {PET_PRESETS.map((pet) => {
+                  const owned = account.unlockedPets.includes(pet.id);
+                  const equipped = account.equippedPet === pet.id;
+                  const level = account.petLevels[pet.id] ?? 1;
+                  const isMax = level >= PET_MAX_LEVEL;
+                  const currentDmg = getPetDamage(level);
+                  const nextDmg = getPetDamage(Math.min(PET_MAX_LEVEL, level + 1));
+                  const upgradeCost = getPetUpgradeCost(level);
+                  const canAffordBuy = account.bankSudo >= pet.price;
+                  const canAffordUpgrade = account.bankSudo >= upgradeCost;
+                  return (
+                    <div
+                      key={pet.id}
+                      className={`flex flex-col justify-between rounded-2xl border-2 p-3.5 transition ${
+                        equipped
+                          ? 'bg-emerald-500/15 border-amber-300 shadow-[0_0_20px_rgba(251,191,36,0.28)]'
+                          : owned
+                            ? 'bg-slate-950/65 border-emerald-400/35'
+                            : 'bg-slate-950/55 border-white/10'
+                      }`}
+                    >
+                      <div>
+                        <div className="flex items-start justify-between gap-2 mb-2">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span
+                              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/20 text-xl shadow"
+                              style={{
+                                background: `linear-gradient(135deg, ${pet.primaryHex}, ${pet.secondaryHex})`,
+                                boxShadow: `0 0 12px ${pet.badgeColor}55`,
+                              }}
+                            >
+                              {pet.emoji}
+                            </span>
+                            <div className="min-w-0">
+                              <h3 className="text-sm font-black text-white truncate">
+                                {pet.titleFa}
+                              </h3>
+                              <div className="flex flex-wrap items-center gap-1 text-[10px] font-bold text-sky-200/80">
+                                <span>{pet.speciesFa}</span>
+                                <span>·</span>
+                                <span>{pet.flying ? 'پرنده/پروازی' : 'همراه زمینی'}</span>
+                                <span>·</span>
+                                <span className="text-amber-300">{pet.rarityFa}</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <span className="rounded-lg bg-amber-400/20 border border-amber-300/40 px-2 py-0.5 text-[11px] font-black text-amber-200 shrink-0 tabular-nums-fa">
+                            قدرت {formatPersianNumber(currentDmg)}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 mb-1.5">
+                          <span
+                            className="rounded-md px-2 py-0.5 text-[10px] font-black text-slate-950"
+                            style={{ backgroundColor: pet.badgeColor }}
+                          >
+                            ضربه: {pet.attackNameFa}
+                          </span>
+                          <span className="rounded-md bg-white/10 px-2 py-0.5 text-[10px] font-bold text-sky-100 tabular-nums-fa">
+                            سطح {formatPersianNumber(level)}/{formatPersianNumber(PET_MAX_LEVEL)}
+                          </span>
+                        </div>
+
+                        <p className="text-xs text-sky-100/85 leading-relaxed mb-2.5">
+                          {pet.perkFa}
+                        </p>
+
+                        {/* Upgrade Progress Bar */}
+                        <div className="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden mb-1">
+                          <div
+                            className="h-full bg-gradient-to-l from-amber-400 to-emerald-400 transition-all"
+                            style={{ width: `${(level / PET_MAX_LEVEL) * 100}%` }}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between text-[10px] font-bold text-sky-200/75 tabular-nums-fa">
+                          <span>
+                            {isMax
+                              ? 'حداکثر قدرت ضربه!'
+                              : `ارتقا بعدی: قدرت ${formatPersianNumber(nextDmg)} (+${formatPersianNumber(PET_DAMAGE_PER_UPGRADE)})`}
+                          </span>
+                          <span>برد {formatPersianNumber(pet.range)}متر</span>
+                        </div>
+                      </div>
+
+                      <div className="mt-3 pt-2.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+                        {owned ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => onEquipPet(equipped ? 'none' : pet.id)}
+                              className={`flex-1 rounded-xl px-3 py-1.5 text-xs font-black transition cursor-pointer flex items-center justify-center gap-1 ${
+                                equipped
+                                  ? 'bg-amber-400 text-slate-950'
+                                  : 'bg-emerald-500/25 hover:bg-emerald-500/40 text-emerald-200 border border-emerald-400/40'
+                              }`}
+                            >
+                              {equipped && <Check className="h-3.5 w-3.5 stroke-[3]" />}
+                              <span>{equipped ? 'همراه فعال' : 'انتخاب همراه'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isMax || !canAffordUpgrade}
+                              onClick={() => onUpgradePet(pet.id)}
+                              className="flex-1 rounded-xl bg-gradient-to-l from-sky-400 to-teal-400 hover:from-sky-300 hover:to-teal-300 disabled:opacity-40 px-3 py-1.5 text-xs font-black text-slate-950 transition cursor-pointer tabular-nums-fa whitespace-nowrap"
+                            >
+                              {isMax
+                                ? 'حداکثر سطح'
+                                : `ارتقا (+۳۰) · ${formatPersianNumber(upgradeCost)}`}
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={!canAffordBuy}
+                            onClick={() => onBuyPet(pet.id)}
+                            className="w-full rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-40 px-4 py-2 text-xs font-black text-slate-950 transition cursor-pointer tabular-nums-fa"
+                          >
+                            خرید حیوان · {formatPersianNumber(pet.price)} سودو (شروع قدرت ۱۰)
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* TAB 1: 10 SKINS + RANDOM SKIN BOX */}
           {tab === 'skins' && (
             <div className="flex flex-col gap-4">
