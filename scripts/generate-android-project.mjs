@@ -25,6 +25,7 @@ writeFile(
 android.useAndroidX=false
 android.enableJetifier=false
 android.nonTransitiveRClass=true
+android.injected.testOnly=false
 `
 );
 
@@ -67,14 +68,14 @@ writeFile(
 
 android {
     namespace 'com.choganjahanami.arena'
-    compileSdk 35
+    compileSdk 34
 
     defaultConfig {
         applicationId 'com.choganjahanami.arena'
-        minSdk 23
+        minSdk 21
         targetSdk 34
         versionCode ${runNum}
-        versionName "2.1.${runNum}"
+        versionName "2.2.${runNum}"
     }
 
     compileOptions {
@@ -227,6 +228,12 @@ public class MainActivity extends Activity {
 
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return false;
+            }
+
+            @SuppressWarnings("deprecation")
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
                 return false;
             }
         });
@@ -399,4 +406,4 @@ if (fs.existsSync(srcIcon)) {
   }
 }
 
-console.log(`[generate-android-project] Built pure native Android project (id=com.choganjahanami.arena, minSdk=23, targetSdk=34, versionCode=${runNum})`);
+console.log(`[generate-android-project] Built pure native Android project (id=com.choganjahanami.arena, minSdk=21, targetSdk=34, compileSdk=34, versionCode=${runNum})`);

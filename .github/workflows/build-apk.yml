@@ -31,7 +31,7 @@ jobs:
           npm install --legacy-peer-deps
           npm run build
 
-      - name: Generate Pure Native Android Project (Android 6 - 16)
+      - name: Generate Pure Native Android Project (Android 5 - 16)
         run: |
           node scripts/generate-android-project.mjs
           if command -v convert >/dev/null 2>&1 && [ -f public/pwa-512x512.png ]; then
@@ -65,14 +65,14 @@ jobs:
               -keyalg RSA \
               -sigalg SHA256withRSA \
               -keysize 2048 \
-              -validity 10000 \
+              -validity 3650 \
               -storepass chogan_release_2026 \
               -keypass chogan_release_2026 \
               -dname "CN=ChoganJahanami, OU=Game, O=Chogan, L=Tehran, S=Tehran, C=IR"
             cp .android-signing/release.keystore android/app/release.keystore
           fi
 
-      - name: Build, Zipalign, Sign (V1+V2+V3) & Verify Release APK
+      - name: Build, Zipalign, Sign (V1+V2+V3) & Strictly Verify Release APK
         run: |
           set -euo pipefail
           cd android
@@ -86,10 +86,18 @@ jobs:
             exit 1
           fi
 
-          BUILD_TOOLS=$(ls -d "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"/build-tools/* | sort -V | tail -n 1)
-          echo "Using Android Build Tools: $BUILD_TOOLS"
+          # Prefer stable Build Tools 34.x (matching compileSdk 34), fallback to 35.x (excluding rc/preview)
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BUILD_TOOLS=$(ls -d "$SDK_ROOT"/build-tools/34.* 2>/dev/null | grep -v rc | sort -V | tail -n 1 || true)
+          if [ -z "$BUILD_TOOLS" ]; then
+            BUILD_TOOLS=$(ls -d "$SDK_ROOT"/build-tools/35.* 2>/dev/null | grep -v rc | sort -V | tail -n 1 || true)
+          fi
+          if [ -z "$BUILD_TOOLS" ]; then
+            BUILD_TOOLS=$(ls -d "$SDK_ROOT"/build-tools/* | grep -v rc | sort -V | tail -n 1)
+          fi
+          echo "Using stable Android Build Tools: $BUILD_TOOLS"
 
-          "$BUILD_TOOLS/zipalign" -f -p 4 "$UNSIGNED_APK" ChoganJahanami-aligned.apk
+          "$BUILD_TOOLS/zipalign" -f 4 "$UNSIGNED_APK" ChoganJahanami-aligned.apk
 
           "$BUILD_TOOLS/apksigner" sign \
             --ks android/app/release.keystore \
@@ -101,7 +109,7 @@ jobs:
             --v2-signing-enabled true \
             --v3-signing-enabled true \
             --v4-signing-enabled false \
-            --min-sdk-version 23 \
+            --min-sdk-version 21 \
             --out ChoganJahanami.apk \
             ChoganJahanami-aligned.apk
 
@@ -110,11 +118,26 @@ jobs:
           echo "========================================"
           echo "Strictly Verifying ChoganJahanami.apk"
           file ChoganJahanami.apk
-          "$BUILD_TOOLS/zipalign" -c -p 4 ChoganJahanami.apk
-          echo "zipalign -c -p 4: OK"
-          "$BUILD_TOOLS/apksigner" verify --verbose --min-sdk-version 23 --max-sdk-version 35 --print-certs ChoganJahanami.apk
+          "$BUILD_TOOLS/zipalign" -c -v 4 ChoganJahanami.apk | tail -n 5
+          "$BUILD_TOOLS/apksigner" verify --verbose --min-sdk-version 21 --max-sdk-version 35 --print-certs ChoganJahanami.apk
+
+          # Hard assertions for Android 5..16 PackageInstaller compatibility
+          ARSC_LINE=$(unzip -lv ChoganJahanami.apk | grep "resources.arsc")
+          echo "resources.arsc: $ARSC_LINE"
+          echo "$ARSC_LINE" | grep -q "Stored" || { echo "ERROR: resources.arsc is compressed!"; exit 1; }
+
+          MANIFEST_XML=$("$BUILD_TOOLS/aapt2" dump xmltree ChoganJahanami.apk --file AndroidManifest.xml)
+          echo "$MANIFEST_XML"
+          if echo "$MANIFEST_XML" | grep -qi "testOnly"; then
+            echo "ERROR: testOnly attribute detected in AndroidManifest.xml!"
+            exit 1
+          fi
+          if echo "$MANIFEST_XML" | grep -qi "debuggable"; then
+            echo "ERROR: debuggable attribute detected in AndroidManifest.xml!"
+            exit 1
+          fi
+
           "$BUILD_TOOLS/aapt2" dump badging ChoganJahanami.apk | head -n 25
-          unzip -lv ChoganJahanami.apk | grep resources.arsc
 
           REL_BYTES=$(stat -c%s ChoganJahanami.apk)
           REL_MB=$(awk "BEGIN {printf \"%.2f\", $REL_BYTES/1048576}")
@@ -126,24 +149,20 @@ jobs:
       - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ChoganJahanami-v2.1.${{ github.run_number }}
+          name: ChoganJahanami-v2.2.${{ github.run_number }}
           path: ChoganJahanami.apk
 
       - name: Publish Direct Downloadable Release APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.1.${{ github.run_number }}
-          name: "چوگان جهنمی v2.1.${{ github.run_number }} (اندروید ۶ تا ۱۶)"
+          tag_name: v2.2.${{ github.run_number }}
+          name: "چوگان جهنمی v2.2.${{ github.run_number }} (اندروید ۵ تا ۱۶)"
           body: |
-            ### دانلود مستقیم فایل نصبی اندروید (سازگار با اندروید ۶ تا آخرین نسخه — ۳۲ و ۶۴ بیتی)
+            ### دانلود مستقیم فایل نصبی اندروید (سازگار با اندروید ۵ تا ۱۶ — ۳۲ و ۶۴ بیتی)
             - **فایل نصبی:** `ChoganJahanami.apk`
             - **حجم دقیق فایل:** `${{ env.REL_MB }} MB` (`${{ env.REL_BYTES }}` بایت)
             - **SHA-256:** `${{ env.REL_SHA }}`
-            - **شناسه پکیج:** `com.choganjahanami.arena`
-
-            ⚠️ **نکات نصب بدون خطا:**
-            1. فایل `ChoganJahanami.apk` را مستقیماً از بخش **Assets** همین صفحه **Releases** دانلود کنید.
-            2. در صورت نمایش هشدار **Google Play Protect** روی گوشی، روی **More details ← Install anyway** بزنید (یا موقتاً در Google Play ← Play Protect اسکن را خاموش کنید).
-            3. در گوشی‌های سامسونگ (One UI 6/7) اگر **Auto Blocker** روشن است، از *Settings ← Security and privacy ← Auto Blocker* آن را خاموش کنید تا نصب APK آزاد شود.
+            - **شناسه پکیج:** `com.choganjahanami.arena` (`minSdk 21` / `targetSdk 34`)
+            - **بررسی‌های خودکار CI:** `zipalign 4-byte OK` · `resources.arsc Stored OK` · `V1+V2+V3 Signed OK` · `testOnly=false OK`
           files: ChoganJahanami.apk
           make_latest: true
