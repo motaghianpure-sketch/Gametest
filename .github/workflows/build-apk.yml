@@ -53,12 +53,20 @@ jobs:
           sed -i 's/<application/<application android:usesCleartextTraffic="true" android:hardwareAccelerated="true"/' android/app/src/main/AndroidManifest.xml
 
           if [ -f public/pwa-512x512.png ]; then
+            rm -f android/app/src/main/res/mipmap-anydpi-v26/ic_launcher*.png
             for dir in android/app/src/main/res/mipmap-*; do
               [ -d "$dir" ] || continue
-              cp public/pwa-512x512.png "$dir/ic_launcher.png" || true
-              cp public/pwa-512x512.png "$dir/ic_launcher_round.png" || true
-              cp public/pwa-512x512.png "$dir/ic_launcher_foreground.png" || true
+              case "$dir" in
+                *anydpi*) continue ;;
+              esac
+              rm -f "$dir/ic_launcher.webp" "$dir/ic_launcher_round.webp" "$dir/ic_launcher_foreground.webp"
+              cp public/pwa-512x512.png "$dir/ic_launcher.png"
+              cp public/pwa-512x512.png "$dir/ic_launcher_round.png"
+              cp public/pwa-512x512.png "$dir/ic_launcher_foreground.png"
             done
+            if [ -f android/app/src/main/res/values/ic_launcher_background.xml ]; then
+              sed -i 's/#[0-9a-fA-F]\{6,8\}/#1A0A06/g' android/app/src/main/res/values/ic_launcher_background.xml
+            fi
           fi
 
       - name: Build, Align and Sign Release APK (v1 + v2 + v3)
