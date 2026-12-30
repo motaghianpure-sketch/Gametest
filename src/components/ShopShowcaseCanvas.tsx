@@ -160,6 +160,7 @@ export const ShopShowcaseCanvas: React.FC<ShopShowcaseCanvasProps> = ({
     let disposed = false;
     let rafId = 0;
     let last = performance.now();
+    let lastDraw = 0;
     let elapsed = 0;
 
     const afterDraw = (cb: () => void) => {
@@ -181,7 +182,19 @@ export const ShopShowcaseCanvas: React.FC<ShopShowcaseCanvasProps> = ({
 
     const tick = () => {
       if (disposed) return;
+      if (document.hidden) {
+        rafId = window.setTimeout(tick, 250);
+        return;
+      }
       const now = performance.now();
+      // Pace idle showcase at ~30 FPS to keep shop scrolling silky smooth & conserve battery; full 60 FPS while dragging
+      const minInterval = dragRef.current.active ? 0 : 32;
+      if (!isSoftware && minInterval > 0 && now - lastDraw < minInterval) {
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
+      lastDraw = now;
+
       const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
       last = now;
       elapsed += dt;
@@ -221,8 +234,8 @@ export const ShopShowcaseCanvas: React.FC<ShopShowcaseCanvasProps> = ({
 
     return () => {
       disposed = true;
-      if (isSoftware) clearTimeout(rafId);
-      else cancelAnimationFrame(rafId);
+      clearTimeout(rafId);
+      cancelAnimationFrame(rafId);
       ro.disconnect();
       if (stageRef.current) {
         disposeObject3D(stageRef.current);

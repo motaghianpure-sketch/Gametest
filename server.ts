@@ -6,7 +6,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { WebSocket, WebSocketServer } from 'ws';
 import { GameSimulation } from './src/shared/simulation.ts';
-import { MAX_PLAYERS_PER_TEAM } from './src/shared/types.ts';
+import { MAX_PLAYERS_PER_TEAM, getSudoPackPreset } from './src/shared/types.ts';
 import type {
   ClientMessage,
   HeroStyle,
@@ -40,7 +40,17 @@ interface MultiplayerRoom {
 }
 
 const rooms = new Map<string, MultiplayerRoom>();
+const consumedBazaarTokens = new Set<string>();
+const MAX_TRACKED_TOKENS = 5000;
 let nextClientNum = 1;
+
+function rememberConsumedToken(token: string): void {
+  if (consumedBazaarTokens.size >= MAX_TRACKED_TOKENS) {
+    const oldest = consumedBazaarTokens.values().next().value;
+    if (oldest) consumedBazaarTokens.delete(oldest);
+  }
+  consumedBazaarTokens.add(token);
+}
 
 function generateRoomCode(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -176,6 +186,106 @@ async function bootstrap(): Promise<void> {
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, activeRooms: rooms.size });
+  });
+
+  // Server-side Cafe Bazaar (Iran) In-App Purchase Verification
+  app.post('/api/bazaar/verify', async (req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const sku = typeof body.sku === 'string' ? body.sku.trim() : '';
+    const purchaseToken =
+      typeof body.purchaseToken === 'string' ? body.purchaseToken.trim() : '';
+    const sandbox = body.sandbox === true;
+
+    const pack = getSudoPackPreset(sku);
+    if (!pack) {
+      res.status(400).json({ ok: false, error: 'شناسه بسته سودو نامعتبر است.' });
+      return;
+    }
+
+    if (!/^[a-zA-Z0-9._-]{8,256}$/.test(purchaseToken)) {
+      res.status(400).json({ ok: false, error: 'فرمت توکن خرید نامعتبر است.' });
+      return;
+    }
+
+    if (consumedBazaarTokens.has(purchaseToken)) {
+      res.status(409).json({ ok: false, error: 'این رسید خرید قبلاً استفاده شده است.' });
+      return;
+    }
+
+    const bazaarSecret = (process.env.CAFEBAZAAR_ACCESS_TOKEN || '').trim();
+    const pkgName = (
+      process.env.CAFEBAZAAR_PACKAGE_NAME || 'com.choganjahanami.arena'
+    ).trim();
+
+    if (bazaarSecret) {
+      if (sandbox) {
+        res.status(403).json({
+          ok: false,
+          error: 'در حالت انتشار رسمی، خرید فقط از طریق اپلیکیشن کافه‌بازار مجاز است.',
+        });
+        return;
+      }
+
+      try {
+        const validateUrl = `https://pardakht.cafebazaar.ir/devapi/v2/api/validate/${encodeURIComponent(pkgName)}/inapp/${encodeURIComponent(pack.sku)}/purchases/${encodeURIComponent(purchaseToken)}/`;
+        const bazaarRes = await fetch(validateUrl, {
+          method: 'GET',
+          headers: {
+            'CAFEBAZAAR-PISHKHAN-API-SECRET': bazaarSecret,
+            Accept: 'application/json',
+          },
+          signal: AbortSignal.timeout(10000),
+        });
+
+        if (!bazaarRes.ok) {
+          res.status(400).json({
+            ok: false,
+            error: 'رسید خرید توسط سرور کافه‌بازار تأیید نشد.',
+          });
+          return;
+        }
+
+        const data = (await bazaarRes.json()) as { purchaseState?: number };
+        if (data.purchaseState !== 0) {
+          res.status(400).json({
+            ok: false,
+            error: 'وضعیت این تراکنش در کافه‌بازار تکمیل‌شده نیست.',
+          });
+          return;
+        }
+
+        rememberConsumedToken(purchaseToken);
+        res.json({
+          ok: true,
+          mode: 'cafebazaar',
+          sku: pack.sku,
+          sudoAmount: pack.sudoAmount,
+          priceToman: pack.priceToman,
+        });
+        return;
+      } catch {
+        res.status(502).json({
+          ok: false,
+          error: 'خطا در برقراری ارتباط با سرور کافه‌بازار. لطفاً دوباره تلاش کنید.',
+        });
+        return;
+      }
+    }
+
+    // Preview / Development mode (before CAFEBAZAAR_ACCESS_TOKEN is configured in Pishkhan)
+    if (sandbox && !purchaseToken.startsWith('sandbox_')) {
+      res.status(400).json({ ok: false, error: 'توکن آزمایشی نامعتبر است.' });
+      return;
+    }
+
+    rememberConsumedToken(purchaseToken);
+    res.json({
+      ok: true,
+      mode: sandbox ? 'sandbox' : 'cafebazaar',
+      sku: pack.sku,
+      sudoAmount: pack.sudoAmount,
+      priceToman: pack.priceToman,
+    });
   });
 
   app.get('/api/lan-info', (_req, res) => {

@@ -78,14 +78,14 @@ export function HeroPreviewCanvas({
     const renderer = new THREE.WebGLRenderer({
       antialias: !isSoftwareGl,
       alpha: true,
-      powerPreference: 'high-performance',
+      powerPreference: 'default',
     });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.shadowMap.enabled = !isSoftwareGl;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
 
     const width = Math.max(180, container.clientWidth || 260);
     const height = Math.max(180, container.clientHeight || 240);
@@ -226,13 +226,23 @@ export function HeroPreviewCanvas({
 
     let rafId = 0;
     let lastTime = performance.now();
+    let lastRender = 0;
     let elapsed = 0;
     let disposed = false;
 
     const animate = () => {
       if (disposed) return;
+      if (document.hidden) {
+        rafId = window.setTimeout(animate, 250);
+        return;
+      }
       const now = performance.now();
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      if (!state.dragging && !isSoftwareGl && now - lastRender < 32) {
+        rafId = requestAnimationFrame(animate);
+        return;
+      }
+      lastRender = now;
+      const dt = Math.min(0.06, (now - lastTime) / 1000);
       lastTime = now;
       elapsed += dt;
 
@@ -276,7 +286,7 @@ export function HeroPreviewCanvas({
       renderer.render(scene, camera);
 
       if (isSoftwareGl) {
-        rafId = window.setTimeout(animate, 90);
+        rafId = window.setTimeout(animate, 100);
       } else {
         rafId = requestAnimationFrame(animate);
       }
@@ -286,8 +296,8 @@ export function HeroPreviewCanvas({
 
     return () => {
       disposed = true;
-      if (isSoftwareGl) window.clearTimeout(rafId);
-      else cancelAnimationFrame(rafId);
+      window.clearTimeout(rafId);
+      cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointermove', onPointerMove);

@@ -102,7 +102,7 @@ interface MenuOverlaysProps {
   onToggleMusic: () => void;
   onCycleTrack: () => void;
   onToggleSfx: () => void;
-  onOpenShop: (tab?: 'pets' | 'skins' | 'armor' | 'weapons' | 'hooks' | 'upgrades' | 'custom') => void;
+  onOpenShop: (tab?: 'sudo' | 'pets' | 'skins' | 'armor' | 'weapons' | 'hooks' | 'upgrades' | 'custom') => void;
   onOpenSettings: () => void;
   onOpenAccount: () => void;
   onOpenTutorial: () => void;
@@ -213,11 +213,13 @@ export function MenuOverlays({
             </button>
             <button
               type="button"
-              onClick={() => onOpenShop('skins')}
+              onClick={() => onOpenShop('sudo')}
+              title="خرید سودو از کافه‌بازار"
               className="frost-glass-soft flex h-8 items-center gap-1 rounded-lg px-2 sm:px-2.5 text-[11px] sm:text-xs font-black text-amber-300 border border-amber-300/35 hover:bg-amber-900/40 transition cursor-pointer whitespace-nowrap tabular-nums-fa shrink-0"
             >
               <Coins className="w-3.5 h-3.5 shrink-0" />
               <span>{formatPersianNumber(account.bankSudo)}</span>
+              <span className="text-[10px] font-black text-emerald-300">+</span>
             </button>
             <button
               type="button"

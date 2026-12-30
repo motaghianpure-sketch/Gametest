@@ -174,6 +174,10 @@ export interface VoxelTexturePack {
   bloodSplatter: THREE.CanvasTexture;
   blueArmor: THREE.CanvasTexture;
   redArmor: THREE.CanvasTexture;
+  heroCloth: THREE.CanvasTexture;
+  heroMetal: THREE.CanvasTexture;
+  heroSkin: THREE.CanvasTexture;
+  heroDetailBump: THREE.CanvasTexture;
   woodMallet: THREE.CanvasTexture;
   goalNetBlue: THREE.CanvasTexture;
   goalNetRed: THREE.CanvasTexture;
@@ -930,76 +934,223 @@ export function createVoxelTexturePack(maxAnisotropy: number): VoxelTexturePack 
   cctx.fillRect(0, 0, 128, 128);
   const contactShadow = new THREE.CanvasTexture(contactCanvas);
 
-  // 32-BIT HD PIXEL ART Woven Hero Tunics / Armor with fine 2px shading, dark stitching & gleaming crest!
+  // 64-BIT HD Woven Hero Tunics / Armor (256x256 micro-weave, beveled plates, filigree & metallic crest!)
   const blueArmor = makePixelCanvasTexture(
-    128,
+    256,
     (ctx, s) => {
-      const ramp = ['#0e383e', '#13484f', '#195a63', '#206e78', '#28828d', '#3396a2'];
+      const ramp = ['#0c3238', '#11444b', '#175760', '#1f6c77', '#27828f', '#3499a7'];
       for (let y = 0; y < s; y += 2) {
         for (let x = 0; x < s; x += 2) {
-          const weave = 0.65 - (y / s) * 0.4 + ((x % 6 === 0) ? 0.08 : 0);
+          const twill = ((x + y) % 8 === 0 ? 0.09 : 0) + (x % 12 === 0 ? 0.05 : 0);
+          const weave = 0.68 - (y / s) * 0.38 + twill;
           ctx.fillStyle = bayerPick(x / 2, y / 2, weave, ramp);
           ctx.fillRect(x, y, 2, 2);
         }
       }
+      // Subtle quilted vertical armor stitching
+      ctx.fillStyle = 'rgba(4, 22, 28, 0.35)';
+      for (let x = 32; x < s; x += 32) ctx.fillRect(x, 0, 2, s);
+      // Chest & waist silver-ice trim bands with bevel highlights
       ctx.fillStyle = '#071f24';
-      ctx.fillRect(0, 16, s, 28);
-      ctx.fillRect(0, 88, s, 20);
+      ctx.fillRect(0, 32, s, 56);
+      ctx.fillRect(0, 176, s, 40);
       ctx.fillStyle = '#e2e8f0';
-      ctx.fillRect(0, 18, s, 24);
-      ctx.fillRect(0, 90, s, 16);
+      ctx.fillRect(0, 36, s, 48);
+      ctx.fillRect(0, 180, s, 32);
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 18, s, 4);
-      ctx.fillStyle = '#cbd5e1';
-      ctx.fillRect(0, 38, s, 4);
+      ctx.fillRect(0, 36, s, 6);
+      ctx.fillRect(0, 180, s, 4);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(0, 76, s, 8);
+      ctx.fillRect(0, 206, s, 6);
+      // Central jeweled sapphire crest emblem
       ctx.fillStyle = '#082f49';
-      ctx.fillRect(44, 48, 40, 32);
+      ctx.fillRect(86, 94, 84, 68);
       ctx.fillStyle = '#0284c7';
-      ctx.fillRect(46, 50, 36, 28);
+      ctx.fillRect(92, 100, 72, 56);
       ctx.fillStyle = '#38bdf8';
-      ctx.fillRect(48, 52, 32, 22);
-      ctx.fillStyle = '#e0f2fe';
-      ctx.fillRect(52, 54, 22, 8);
+      ctx.fillRect(98, 106, 60, 40);
+      ctx.fillStyle = '#bae6fd';
+      ctx.fillRect(106, 110, 42, 16);
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(54, 54, 8, 4);
+      ctx.fillRect(110, 112, 16, 8);
+      // Corner rivets
+      ctx.fillStyle = '#f8fafc';
+      for (const [rx, ry] of [[24, 54], [224, 54], [24, 192], [224, 192]]) {
+        ctx.fillRect(rx, ry, 6, 6);
+      }
     },
     1,
     maxAnisotropy
   );
 
   const redArmor = makePixelCanvasTexture(
-    128,
+    256,
     (ctx, s) => {
-      const ramp = ['#bcc8d6', '#cfd9e4', '#e2e8f0', '#eff4f8', '#f8fafc', '#ffffff'];
+      const ramp = ['#b8c5d4', '#cbd6e2', '#dfe7f0', '#eef3f8', '#f8fafc', '#ffffff'];
       for (let y = 0; y < s; y += 2) {
         for (let x = 0; x < s; x += 2) {
-          const weave = 0.72 - (y / s) * 0.35 + ((x % 6 === 0) ? 0.06 : 0);
+          const twill = ((x + y) % 8 === 0 ? 0.07 : 0) + (x % 12 === 0 ? 0.04 : 0);
+          const weave = 0.72 - (y / s) * 0.34 + twill;
           ctx.fillStyle = bayerPick(x / 2, y / 2, weave, ramp);
           ctx.fillRect(x, y, 2, 2);
         }
       }
+      ctx.fillStyle = 'rgba(100, 116, 139, 0.25)';
+      for (let x = 32; x < s; x += 32) ctx.fillRect(x, 0, 2, s);
       ctx.fillStyle = '#450a0a';
-      ctx.fillRect(0, 16, s, 28);
-      ctx.fillRect(0, 80, s, 28);
+      ctx.fillRect(0, 32, s, 56);
+      ctx.fillRect(0, 160, s, 56);
       ctx.fillStyle = '#dc2626';
-      ctx.fillRect(0, 18, s, 24);
-      ctx.fillRect(0, 82, s, 24);
+      ctx.fillRect(0, 36, s, 48);
+      ctx.fillRect(0, 164, s, 48);
       ctx.fillStyle = '#f87171';
-      ctx.fillRect(0, 18, s, 4);
+      ctx.fillRect(0, 36, s, 6);
+      ctx.fillRect(0, 164, s, 6);
       ctx.fillStyle = '#991b1b';
-      ctx.fillRect(0, 38, s, 4);
+      ctx.fillRect(0, 76, s, 8);
+      ctx.fillRect(0, 204, s, 8);
       ctx.fillStyle = '#7f1d1d';
-      ctx.fillRect(48, 48, 32, 28);
+      ctx.fillRect(92, 94, 72, 58);
       ctx.fillStyle = '#f59e0b';
-      ctx.fillRect(50, 50, 28, 24);
+      ctx.fillRect(98, 100, 60, 46);
       ctx.fillStyle = '#fef08a';
-      ctx.fillRect(54, 54, 16, 10);
+      ctx.fillRect(106, 106, 36, 20);
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(56, 54, 6, 4);
+      ctx.fillRect(110, 108, 14, 8);
+      ctx.fillStyle = '#fde68a';
+      for (const [rx, ry] of [[24, 54], [224, 54], [24, 184], [224, 184]]) {
+        ctx.fillRect(rx, ry, 6, 6);
+      }
     },
     1,
     maxAnisotropy
   );
+
+  // 64-BIT Universal Tintable Hero Cloth / Leather Weave (256x256 grayscale-neutral for rich color multiplication!)
+  const heroCloth = makePixelCanvasTexture(
+    256,
+    (ctx, s) => {
+      const grad = ctx.createLinearGradient(0, 0, 0, s);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.55, '#e8edf2');
+      grad.addColorStop(1, '#c4cdd8');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, s, s);
+      // Crisp diagonal herringbone fabric weave + stitched seams
+      for (let y = 0; y < s; y += 4) {
+        for (let x = 0; x < s; x += 4) {
+          const ridge = ((x + y) & 4) === 0 ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.11)';
+          ctx.fillStyle = ridge;
+          ctx.fillRect(x, y, 2, 2);
+        }
+      }
+      // Tailored vertical seam lines & subtle fold shadows
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+      ctx.fillRect(0, 0, s, 4);
+      ctx.fillRect(0, s - 6, s, 6);
+      ctx.fillRect(36, 0, 2, s);
+      ctx.fillRect(s - 38, 0, 2, s);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+      ctx.fillRect(38, 0, 2, s);
+      ctx.fillRect(s - 36, 0, 2, s);
+      // Dotted stitch details along hem
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+      for (let x = 8; x < s; x += 12) {
+        ctx.fillRect(x, 12, 6, 2);
+        ctx.fillRect(x, s - 14, 6, 2);
+      }
+    },
+    1,
+    maxAnisotropy
+  );
+
+  // 64-BIT Universal Tintable Brushed Armor Metal (256x256 brushed grain + plate bevels + rivets!)
+  const heroMetal = makePixelCanvasTexture(
+    256,
+    (ctx, s) => {
+      const grad = ctx.createLinearGradient(0, 0, s, s);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.35, '#e2e8f0');
+      grad.addColorStop(0.68, '#cbd5e1');
+      grad.addColorStop(1, '#f8fafc');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, s, s);
+      // Fine horizontal brushed-steel micro-streaks
+      for (let y = 0; y < s; y += 2) {
+        const shade = ((y * 17) % 11) < 5 ? 'rgba(255,255,255,0.16)' : 'rgba(15,23,42,0.12)';
+        ctx.fillStyle = shade;
+        ctx.fillRect(0, y, s, 1);
+      }
+      // Sculpted plate border bevels
+      ctx.fillStyle = 'rgba(255,255,255,0.5)';
+      ctx.fillRect(4, 4, s - 8, 4);
+      ctx.fillRect(4, 4, 4, s - 8);
+      ctx.fillStyle = 'rgba(15,23,42,0.34)';
+      ctx.fillRect(4, s - 8, s - 8, 4);
+      ctx.fillRect(s - 8, 4, 4, s - 8);
+      // Embossed center filigree ridge + corner rivets
+      ctx.fillStyle = 'rgba(255,255,255,0.36)';
+      ctx.fillRect(124, 16, 8, s - 32);
+      ctx.fillStyle = 'rgba(15,23,42,0.28)';
+      ctx.fillRect(132, 16, 4, s - 32);
+      for (const [rx, ry] of [[20, 20], [s - 28, 20], [20, s - 28], [s - 28, s - 28]]) {
+        ctx.fillStyle = 'rgba(15,23,42,0.42)';
+        ctx.fillRect(rx + 2, ry + 2, 8, 8);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(rx, ry, 8, 8);
+      }
+    },
+    1,
+    maxAnisotropy
+  );
+
+  // 64-BIT Soft Sculpted Skin Tone Texture (subtle studio shading + micro warmth)
+  const heroSkin = makePixelCanvasTexture(
+    128,
+    (ctx, s) => {
+      const grad = ctx.createRadialGradient(s * 0.5, s * 0.44, 8, s * 0.5, s * 0.5, s * 0.72);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.68, '#f5ece6');
+      grad.addColorStop(1, '#dfd0c7');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, s, s);
+      // Subtle chin/edge ambient shading
+      const vGrad = ctx.createLinearGradient(0, 0, 0, s);
+      vGrad.addColorStop(0, 'rgba(255,255,255,0.08)');
+      vGrad.addColorStop(0.8, 'rgba(0,0,0,0)');
+      vGrad.addColorStop(1, 'rgba(90,45,30,0.16)');
+      ctx.fillStyle = vGrad;
+      ctx.fillRect(0, 0, s, s);
+    },
+    1,
+    maxAnisotropy,
+    false
+  );
+
+  // 64-BIT Linear Bump Map for Hero Cloth & Armor Micro-Relief
+  const heroBumpCanvas = document.createElement('canvas');
+  heroBumpCanvas.width = 128;
+  heroBumpCanvas.height = 128;
+  const hbCtx = heroBumpCanvas.getContext('2d')!;
+  hbCtx.fillStyle = '#808080';
+  hbCtx.fillRect(0, 0, 128, 128);
+  for (let y = 0; y < 128; y += 4) {
+    for (let x = 0; x < 128; x += 4) {
+      hbCtx.fillStyle = ((x + y) & 4) === 0 ? '#9e9e9e' : '#646464';
+      hbCtx.fillRect(x, y, 2, 2);
+    }
+  }
+  hbCtx.fillStyle = '#d4d4d4';
+  hbCtx.fillRect(2, 2, 124, 3);
+  hbCtx.fillStyle = '#404040';
+  hbCtx.fillRect(2, 123, 124, 3);
+  hbCtx.fillRect(18, 0, 2, 128);
+  hbCtx.fillRect(108, 0, 2, 128);
+  const heroDetailBump = new THREE.CanvasTexture(heroBumpCanvas);
+  heroDetailBump.magFilter = THREE.LinearFilter;
+  heroDetailBump.minFilter = THREE.LinearMipmapLinearFilter;
+  heroDetailBump.anisotropy = maxAnisotropy;
 
   const woodMallet = makePixelCanvasTexture(
     128,
@@ -1131,6 +1282,10 @@ export function createVoxelTexturePack(maxAnisotropy: number): VoxelTexturePack 
     bloodSplatter,
     blueArmor,
     redArmor,
+    heroCloth,
+    heroMetal,
+    heroSkin,
+    heroDetailBump,
     woodMallet,
     goalNetBlue,
     goalNetRed,
@@ -1148,6 +1303,10 @@ export function createVoxelTexturePack(maxAnisotropy: number): VoxelTexturePack 
     bloodSplatter,
     blueArmor,
     redArmor,
+    heroCloth,
+    heroMetal,
+    heroSkin,
+    heroDetailBump,
     woodMallet,
     goalNetBlue,
     goalNetRed,
@@ -1203,14 +1362,16 @@ function createOverheadLabel(): {
   ) => void;
 } {
   const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 84;
+  canvas.width = 512;
+  canvas.height = 128;
   const ctx = canvas.getContext('2d')!;
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
   const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
   const sprite = new THREE.Sprite(mat);
-  sprite.scale.set(3.0, 0.98, 1);
+  sprite.scale.set(3.1, 0.84, 1);
   sprite.renderOrder = 12;
 
   let lastKey = '';
@@ -1228,18 +1389,18 @@ function createOverheadLabel(): {
     if (key === lastKey) return;
     lastKey = key;
 
-    ctx.clearRect(0, 0, 256, 84);
-    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, 512, 128);
+    ctx.imageSmoothingEnabled = true;
 
-    // Plain unboxed crisp 16-bit outlined player name (no dark frame!)
-    ctx.font = 'bold 21px Handjet, Yekan, Vazirmatn, Tahoma, sans-serif';
+    // Crisp 64-bit HD anti-aliased player name
+    ctx.font = 'bold 34px Yekan, Vazirmatn, Tahoma, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const label = team === 'npc' ? name : `${name} · س${level}`;
     ctx.lineJoin = 'round';
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = '#06111e';
-    ctx.strokeText(label, 128, 24, 236);
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = 'rgba(4, 12, 24, 0.94)';
+    ctx.strokeText(label, 256, 38, 468);
     ctx.fillStyle = isLocal
       ? '#7dd3fc'
       : team === 'blue'
@@ -1247,23 +1408,44 @@ function createOverheadLabel(): {
         : team === 'red'
           ? '#fecdd3'
           : '#fde68a';
-    ctx.fillText(label, 128, 24, 236);
+    ctx.fillText(label, 256, 38, 468);
 
-    // Crisp 16-bit stepped pixel HP bar with 2px pixel outline
-    ctx.fillStyle = '#06111e';
-    ctx.fillRect(34, 44, 188, 14);
-    ctx.fillStyle = '#14263d';
-    ctx.fillRect(36, 46, 184, 10);
+    // Sleek 64-bit beveled gradient HP bar
+    const bx = 64;
+    const by = 72;
+    const bw = 384;
+    const bh = 24;
+    ctx.fillStyle = 'rgba(4, 12, 24, 0.94)';
+    ctx.fillRect(bx - 4, by - 4, bw + 8, bh + 8);
+    ctx.fillStyle = '#0f1f33';
+    ctx.fillRect(bx, by, bw, bh);
 
     const ratio = Math.max(0, Math.min(1, hp / Math.max(1, maxHp)));
-    const barColor =
-      team === 'blue' ? '#2dd4bf' : team === 'red' ? '#f87171' : '#f59e0b';
-    const fillW = Math.max(4, Math.round((184 * ratio) / 4) * 4);
-    ctx.fillStyle = ratio < 0.3 ? '#ef4444' : barColor;
-    ctx.fillRect(36, 46, fillW, 10);
-    // 16-bit top highlight pixel strip inside HP bar
+    const fillW = Math.max(6, Math.round(bw * ratio));
+    const barGrad = ctx.createLinearGradient(bx, by, bx, by + bh);
+    if (ratio < 0.3) {
+      barGrad.addColorStop(0, '#f87171');
+      barGrad.addColorStop(1, '#b91c1c');
+    } else if (team === 'blue') {
+      barGrad.addColorStop(0, '#5eead4');
+      barGrad.addColorStop(1, '#0d9488');
+    } else if (team === 'red') {
+      barGrad.addColorStop(0, '#fda4af');
+      barGrad.addColorStop(1, '#e11d48');
+    } else {
+      barGrad.addColorStop(0, '#fde047');
+      barGrad.addColorStop(1, '#d97706');
+    }
+    ctx.fillStyle = barGrad;
+    ctx.fillRect(bx, by, fillW, bh);
+
+    // Glossy top specular strip + subtle segment ticks
     ctx.fillStyle = 'rgba(255,255,255,0.42)';
-    ctx.fillRect(36, 46, fillW, 3);
+    ctx.fillRect(bx, by, fillW, 5);
+    ctx.fillStyle = 'rgba(4, 12, 24, 0.25)';
+    for (let s = 1; s < 4; s++) {
+      ctx.fillRect(bx + (bw * s) / 4, by, 2, bh);
+    }
 
     tex.needsUpdate = true;
   };
@@ -1371,12 +1553,20 @@ export function createHeroVoxelModel(
   teamRing.position.y = 0.036;
   root.add(teamRing);
 
-  // 2. Crisp Pixel Ice Skates (dark boot + gleaming steel blade!)
+  // 2. 64-Bit Detailed Ice Skates (textured leather boot, shin guard cuff, toe cap, gleaming steel blade!)
   const bootMat = registerMat(
-    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.65, metalness: 0.18 })
+    new THREE.MeshStandardMaterial({
+      color: 0x1e293b,
+      map: textures.heroCloth,
+      bumpMap: textures.heroDetailBump,
+      bumpScale: 0.035,
+      roughness: 0.58,
+      metalness: 0.22,
+    })
   );
   const bladeMat = new THREE.MeshStandardMaterial({
     color: 0xe2e8f0,
+    map: textures.heroMetal,
     roughness: 0.12,
     metalness: 0.95,
   });
@@ -1385,42 +1575,92 @@ export function createHeroVoxelModel(
     const boot = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, 0.48), bootMat);
     boot.position.set(xPos, 0.18, 0);
     boot.castShadow = true;
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.56), bladeMat);
+    const shinCuff = new THREE.Mesh(
+      new THREE.BoxGeometry(0.34, 0.08, 0.34),
+      new THREE.MeshStandardMaterial({
+        color: team === 'blue' ? 0x38bdf8 : 0xfb7185,
+        map: textures.heroMetal,
+        roughness: 0.35,
+        metalness: 0.55,
+      })
+    );
+    shinCuff.position.set(0, 0.13, -0.02);
+    const toeCap = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.1, 0.14), bladeMat);
+    toeCap.position.set(0, -0.05, 0.19);
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.58), bladeMat);
     blade.position.set(0, -0.14, 0.02);
-    boot.add(blade);
+    boot.add(shinCuff, toeCap, blade);
     return boot;
   };
   const leftFoot = makeSkate(-0.22);
   const rightFoot = makeSkate(0.22);
   bodyGroup.add(leftFoot, rightFoot);
 
-  // 3. Unique Character Body & Outfit Silhouette per Hero (Mir-Gholi, Oghab-Ali, Peter, Vosough-Ali!)
+  // 3. 64-Bit Textured Character Body & Sculpted Outfit Silhouette per Hero
   const teamBandCol = team === 'blue' ? 0x0ea5e9 : 0xe11d48;
   const goldMat = registerMat(
-    new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.2, metalness: 0.92 })
+    new THREE.MeshStandardMaterial({
+      color: 0xfbbf24,
+      map: textures.heroMetal,
+      bumpMap: textures.heroDetailBump,
+      bumpScale: 0.045,
+      roughness: 0.2,
+      metalness: 0.92,
+    })
   );
   const ironArmorMat = registerMat(
-    new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.34, metalness: 0.78 })
+    new THREE.MeshStandardMaterial({
+      color: 0x475569,
+      map: textures.heroMetal,
+      bumpMap: textures.heroDetailBump,
+      bumpScale: 0.055,
+      roughness: 0.32,
+      metalness: 0.8,
+    })
   );
   const furMat = registerMat(
-    new THREE.MeshStandardMaterial({ color: 0xe7e5e4, roughness: 0.92, metalness: 0.02 })
+    new THREE.MeshStandardMaterial({
+      color: 0xe7e5e4,
+      map: textures.heroCloth,
+      roughness: 0.9,
+      metalness: 0.02,
+    })
   );
   const darkLeatherMat = registerMat(
-    new THREE.MeshStandardMaterial({ color: 0x3b2314, roughness: 0.72, metalness: 0.1 })
+    new THREE.MeshStandardMaterial({
+      color: 0x3b2314,
+      map: textures.heroCloth,
+      bumpMap: textures.heroDetailBump,
+      bumpScale: 0.04,
+      roughness: 0.68,
+      metalness: 0.14,
+    })
   );
   const velvetMat = registerMat(
-    new THREE.MeshStandardMaterial({ color: 0x1e1b2e, roughness: 0.8, metalness: 0.08 })
+    new THREE.MeshStandardMaterial({
+      color: 0x1e1b2e,
+      map: textures.heroCloth,
+      bumpMap: textures.heroDetailBump,
+      bumpScale: 0.035,
+      roughness: 0.76,
+      metalness: 0.1,
+    })
   );
   const whiteTrimMat = registerMat(
-    new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.76 })
+    new THREE.MeshStandardMaterial({
+      color: 0xf8fafc,
+      map: textures.heroCloth,
+      roughness: 0.68,
+    })
   );
   const teamAccentMat = registerMat(
     new THREE.MeshStandardMaterial({
       color: teamBandCol,
+      map: textures.heroCloth,
       emissive: teamBandCol,
-      emissiveIntensity: 0.16,
-      roughness: 0.5,
-      metalness: 0.2,
+      emissiveIntensity: 0.18,
+      roughness: 0.46,
+      metalness: 0.24,
     })
   );
 
@@ -1442,7 +1682,10 @@ export function createHeroVoxelModel(
                     : style === 'pir_jadoo'
                       ? 0x1e1b4b
                       : 0x1e293b,
-      roughness: 0.72,
+      map: textures.heroCloth,
+      bumpMap: textures.heroDetailBump,
+      bumpScale: 0.035,
+      roughness: 0.68,
     })
   );
   const torsoW =
@@ -1460,82 +1703,81 @@ export function createHeroVoxelModel(
 
   let torsoMat: THREE.MeshStandardMaterial;
   let sleeveCol: THREE.Color | number = primaryCol;
-  if (skin) {
-    torsoMat = registerMat(
+  const make64TorsoMat = (
+    color: THREE.Color | number,
+    roughness: number,
+    metalness: number,
+    useMetal = false,
+    emissive?: THREE.Color,
+    emissiveIntensity = 0
+  ) =>
+    registerMat(
       new THREE.MeshStandardMaterial({
-        color: new THREE.Color(skin.primaryHex),
-        emissive: new THREE.Color(skin.glowHex),
-        emissiveIntensity: 0.14,
-        roughness: 0.42,
-        metalness: 0.45,
+        color,
+        map: useMetal ? textures.heroMetal : textures.heroCloth,
+        bumpMap: textures.heroDetailBump,
+        bumpScale: useMetal ? 0.055 : 0.042,
+        roughness,
+        metalness,
+        ...(emissive ? { emissive, emissiveIntensity } : {}),
       })
+    );
+
+  if (skin) {
+    torsoMat = make64TorsoMat(
+      new THREE.Color(skin.primaryHex),
+      0.38,
+      0.52,
+      true,
+      new THREE.Color(skin.glowHex),
+      0.16
     );
     sleeveCol = new THREE.Color(skin.secondaryHex);
   } else if (customCfg) {
-    torsoMat = registerMat(
-      new THREE.MeshStandardMaterial({
-        color: new THREE.Color(customCfg.primaryHex),
-        roughness: 0.52,
-        metalness: 0.24,
-      })
-    );
+    torsoMat = make64TorsoMat(new THREE.Color(customCfg.primaryHex), 0.48, 0.28, false);
     sleeveCol = new THREE.Color(customCfg.accentHex);
   } else if (style === 'viking') {
-    torsoMat = registerMat(
-      new THREE.MeshStandardMaterial({ color: 0x5c341d, roughness: 0.68, metalness: 0.18 })
-    );
+    torsoMat = make64TorsoMat(0x5c341d, 0.64, 0.2);
     sleeveCol = 0x475569;
   } else if (style === 'crown') {
-    torsoMat = registerMat(
-      new THREE.MeshStandardMaterial({ color: 0x2c1f18, roughness: 0.56, metalness: 0.22 })
-    );
+    torsoMat = make64TorsoMat(0x2c1f18, 0.52, 0.24);
     sleeveCol = 0x3f2a1d;
   } else if (style === 'ushanka') {
     torsoMat = velvetMat;
     sleeveCol = 0xe2e8f0;
   } else if (style === 'commander') {
-    torsoMat = registerMat(
-      new THREE.MeshStandardMaterial({ color: 0x365314, roughness: 0.65, metalness: 0.16 })
-    );
+    torsoMat = make64TorsoMat(0x365314, 0.62, 0.18);
     sleeveCol = 0x3f6212;
   } else if (style === 'butcher') {
-    torsoMat = registerMat(
-      new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.78, metalness: 0.06 })
-    );
+    torsoMat = make64TorsoMat(0x27272a, 0.74, 0.08);
     sleeveCol = 0x3f3f46;
   } else if (style === 'zoleikha') {
-    torsoMat = registerMat(
-      new THREE.MeshStandardMaterial({ color: 0x9d174d, roughness: 0.58, metalness: 0.18 })
-    );
+    torsoMat = make64TorsoMat(0x9d174d, 0.54, 0.2);
     sleeveCol = 0xbe185d;
   } else if (style === 'rostam') {
-    torsoMat = registerMat(
-      new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.45, metalness: 0.48 })
-    );
+    torsoMat = make64TorsoMat(0x991b1b, 0.4, 0.54, true);
     sleeveCol = 0xb45309;
   } else if (style === 'shahin') {
-    torsoMat = registerMat(
-      new THREE.MeshStandardMaterial({ color: 0x1e3a2f, roughness: 0.68, metalness: 0.18 })
-    );
+    torsoMat = make64TorsoMat(0x1e3a2f, 0.64, 0.2);
     sleeveCol = 0x334155;
   } else if (style === 'gholam') {
-    torsoMat = registerMat(
-      new THREE.MeshStandardMaterial({ color: 0x292524, roughness: 0.72, metalness: 0.2 })
-    );
+    torsoMat = make64TorsoMat(0x292524, 0.68, 0.22);
     sleeveCol = 0x44403c;
   } else if (style === 'parisa') {
-    torsoMat = registerMat(
-      new THREE.MeshStandardMaterial({ color: 0x4c1d95, roughness: 0.52, metalness: 0.3 })
-    );
+    torsoMat = make64TorsoMat(0x4c1d95, 0.48, 0.34, true);
     sleeveCol = 0x6d28d9;
   } else if (style === 'pir_jadoo') {
-    torsoMat = registerMat(
-      new THREE.MeshStandardMaterial({ color: 0x1e1b4b, roughness: 0.6, metalness: 0.22 })
-    );
+    torsoMat = make64TorsoMat(0x1e1b4b, 0.56, 0.24);
     sleeveCol = 0x312e81;
   } else {
     torsoMat = registerMat(
-      new THREE.MeshStandardMaterial({ map: armorTex, roughness: 0.56, metalness: 0.12 })
+      new THREE.MeshStandardMaterial({
+        map: armorTex,
+        bumpMap: textures.heroDetailBump,
+        bumpScale: 0.04,
+        roughness: 0.52,
+        metalness: 0.16,
+      })
     );
     sleeveCol = primaryCol;
   }
@@ -1546,12 +1788,16 @@ export function createHeroVoxelModel(
   torso.receiveShadow = true;
   upperBody.add(torso);
 
-  // Waist belt / sash with team color & gold buckle so teams stay instantly readable!
+  // Waist belt / sash with gold buckle & side tactical leather pouches!
   const belt = new THREE.Mesh(new THREE.BoxGeometry(torsoW + 0.06, 0.14, 0.7), teamAccentMat);
   belt.position.y = 0.29;
-  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.74), goldMat);
+  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.17, 0.75), goldMat);
   buckle.position.y = 0.29;
-  upperBody.add(belt, buckle);
+  const pouchL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.2), darkLeatherMat);
+  pouchL.position.set(-torsoW * 0.52, 0.27, 0.14);
+  const pouchR = pouchL.clone();
+  pouchR.position.x = torsoW * 0.52;
+  upperBody.add(belt, buckle, pouchL, pouchR);
 
   // Hero-specific chest & shoulder armor/outfit details
   if (style === 'viking') {
@@ -1800,30 +2046,75 @@ export function createHeroVoxelModel(
                 ? 0xefc098
                 : 0xf9cfa9;
   const skinMat = registerMat(
-    new THREE.MeshStandardMaterial({ color: skinCol, roughness: 0.62 })
+    new THREE.MeshStandardMaterial({
+      color: skinCol,
+      map: textures.heroSkin,
+      roughness: 0.58,
+    })
   );
   const head = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.78, 0.8), skinMat);
   head.position.y = 1.36;
   head.castShadow = true;
-  upperBody.add(head);
+  // Sculpted ears + neck collar for rich 64-bit silhouette
+  const earSideL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.18, 0.14), skinMat);
+  earSideL.position.set(-0.46, 1.34, -0.02);
+  const earSideR = earSideL.clone();
+  earSideR.position.x = 0.46;
+  const neck = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.16, 0.34), skinMat);
+  neck.position.set(0, 0.96, 0);
+  upperBody.add(head, earSideL, earSideR, neck);
 
-  // Crisp 2-layer eyes (sclera + pupil) + expressive nose!
-  const eyeWhiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
-  const eyePupilMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2 });
+  // 64-Bit Multi-Layer Sculpted Eyes (sclera + colored iris + pupil + specular catchlight + upper lash!)
+  const eyeWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.24 });
+  const irisHex =
+    style === 'parisa' || style === 'pir_jadoo'
+      ? 0x38bdf8
+      : style === 'zoleikha' || style === 'rostam'
+        ? 0xd97706
+        : style === 'viking' || style === 'beanie'
+          ? 0x0284c7
+          : 0x334155;
+  const irisMat = new THREE.MeshStandardMaterial({ color: irisHex, roughness: 0.18, metalness: 0.2 });
+  const eyePupilMat = new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.15 });
+  const catchlightMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
   const cheekMat = new THREE.MeshStandardMaterial({ color: 0xfb7185, roughness: 0.8 });
 
-  const eyeWhiteL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.05), eyeWhiteMat);
+  const eyeWhiteL = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.15, 0.05), eyeWhiteMat);
   eyeWhiteL.position.set(-0.2, 1.38, 0.4);
   const eyeWhiteR = eyeWhiteL.clone();
   eyeWhiteR.position.x = 0.2;
-  const pupilL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 0.06), eyePupilMat);
-  pupilL.position.set(-0.18, 1.38, 0.415);
+  const irisL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.058), irisMat);
+  irisL.position.set(-0.185, 1.38, 0.41);
+  const irisR = irisL.clone();
+  irisR.position.x = 0.185;
+  const pupilL = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.085, 0.064), eyePupilMat);
+  pupilL.position.set(-0.18, 1.375, 0.418);
   const pupilR = pupilL.clone();
   pupilR.position.x = 0.18;
+  const glintL = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.036, 0.068), catchlightMat);
+  glintL.position.set(-0.215, 1.41, 0.422);
+  const glintR = glintL.clone();
+  glintR.position.x = 0.145;
+  const lashL = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.035, 0.065), eyePupilMat);
+  lashL.position.set(-0.2, 1.46, 0.412);
+  const lashR = lashL.clone();
+  lashR.position.x = 0.2;
 
-  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.1), skinMat);
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.13, 0.11), skinMat);
   nose.position.set(0, 1.27, 0.43);
-  upperBody.add(eyeWhiteL, eyeWhiteR, pupilL, pupilR, nose);
+  upperBody.add(
+    eyeWhiteL,
+    eyeWhiteR,
+    irisL,
+    irisR,
+    pupilL,
+    pupilR,
+    glintL,
+    glintR,
+    lashL,
+    lashR,
+    nose
+  );
 
   // 5. Signature Hero Headgear, Beards, Mustaches & Silhouettes!
   const helmetBaseMat = registerMat(
@@ -2238,42 +2529,59 @@ export function createHeroVoxelModel(
     upperBody.add(dome, band, pom, cheekL, cheekR, smile);
   }
 
-  // 6. Chunky Character Arms + Distinct 3D Voxel Weapons!
+  // 6. 64-Bit Detailed Character Arms (textured sleeves, shoulder caps, armored bracer cuffs, leather gloves!)
   const sleeveMat = registerMat(
-    new THREE.MeshStandardMaterial({ color: sleeveCol, roughness: 0.62 })
+    new THREE.MeshStandardMaterial({
+      color: sleeveCol,
+      map: textures.heroCloth,
+      bumpMap: textures.heroDetailBump,
+      bumpScale: 0.036,
+      roughness: 0.58,
+    })
   );
   const gloveMat = registerMat(
-    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.72 })
+    new THREE.MeshStandardMaterial({
+      color: 0x1e293b,
+      map: textures.heroCloth,
+      roughness: 0.64,
+      metalness: 0.18,
+    })
   );
 
   const armOffsetX = torsoW * 0.5 + 0.14;
   const leftArm = new THREE.Group();
   leftArm.position.set(-armOffsetX, 0.76, 0.04);
+  const leftShoulderCap = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.34), teamAccentMat);
+  leftShoulderCap.position.y = 0.05;
   const leftSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.48, 0.28), sleeveMat);
   leftSleeve.position.y = -0.18;
   leftSleeve.castShadow = true;
-  const leftCuff = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.1, 0.3), whiteTrimMat);
-  leftCuff.position.y = -0.36;
+  const leftCuff = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.11, 0.32), goldMat);
+  leftCuff.position.y = -0.35;
   const leftGlove = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.3), gloveMat);
   leftGlove.position.y = -0.46;
-  leftArm.add(leftSleeve, leftCuff, leftGlove);
+  leftArm.add(leftShoulderCap, leftSleeve, leftCuff, leftGlove);
 
   // Equipped 3D Voxel Shield mounted on Left Forearm!
   if (armor) {
     const shMainMat = registerMat(
       new THREE.MeshStandardMaterial({
         color: new THREE.Color(armor.primaryHex),
-        roughness: 0.32,
-        metalness: 0.72,
+        map: textures.heroMetal,
+        bumpMap: textures.heroDetailBump,
+        bumpScale: 0.055,
+        roughness: 0.28,
+        metalness: 0.76,
       })
     );
     const shRimMat = registerMat(
       new THREE.MeshStandardMaterial({
         color: new THREE.Color(armor.accentHex),
+        map: textures.heroMetal,
         emissive: new THREE.Color(armor.accentHex),
         emissiveIntensity: 0.52,
-        roughness: 0.22,
-        metalness: 0.84,
+        roughness: 0.2,
+        metalness: 0.86,
       })
     );
     const shieldGroup = new THREE.Group();
@@ -2292,14 +2600,16 @@ export function createHeroVoxelModel(
 
   const rightArm = new THREE.Group();
   rightArm.position.set(armOffsetX, 0.76, 0.04);
+  const rightShoulderCap = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.34), teamAccentMat);
+  rightShoulderCap.position.y = 0.05;
   const rightSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.48, 0.28), sleeveMat);
   rightSleeve.position.y = -0.18;
   rightSleeve.castShadow = true;
-  const rightCuff = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.1, 0.3), whiteTrimMat);
-  rightCuff.position.y = -0.36;
+  const rightCuff = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.11, 0.32), goldMat);
+  rightCuff.position.y = -0.35;
   const rightGlove = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.3), gloveMat);
   rightGlove.position.y = -0.46;
-  rightArm.add(rightSleeve, rightCuff, rightGlove);
+  rightArm.add(rightShoulderCap, rightSleeve, rightCuff, rightGlove);
 
   // 6.5 Distinct 3D Voxel Weapon per Hero: Mace (Mir-Gholi), Pistol (Oghab-Ali), Chogan (Peter), Sword (Vosough-Ali)!
   const malletPivot = new THREE.Group();

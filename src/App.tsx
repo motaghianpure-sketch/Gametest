@@ -267,10 +267,11 @@ export default function App() {
     };
   }, [commitAccount]);
 
-  // Pause background 3D arena rendering while ShopModal's interactive 3D showcase is open
+  // Pause background 3D arena rendering whenever ANY modal covers the screen (zero menu lag + big battery savings!)
   useEffect(() => {
-    engineRef.current?.setSuspended(shopOpen);
-  }, [shopOpen]);
+    const anyModalOpen = shopOpen || settingsOpen || accountOpen || tutorialOpen || wifiOpen;
+    engineRef.current?.setSuspended(anyModalOpen);
+  }, [shopOpen, settingsOpen, accountOpen, tutorialOpen, wifiOpen]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -813,6 +814,18 @@ export default function App() {
     handleStyleChange('custom');
   }, [handleStyleChange]);
 
+  const handleCreditSudo = useCallback(
+    (amount: number) => {
+      const safeAmount = Math.max(0, Math.min(500000, Math.round(amount || 0)));
+      if (safeAmount <= 0) return;
+      commitAccount((prev) => ({
+        ...prev,
+        bankSudo: Math.min(10000000, prev.bankSudo + safeAmount),
+      }));
+    },
+    [commitAccount]
+  );
+
   const handleGoogleSignIn = useCallback(async () => {
     setAuthBusy(true);
     setAuthError(null);
@@ -956,8 +969,10 @@ export default function App() {
         onEquipPet={handleEquipPet}
         onUpgradePet={handleUpgradePet}
         onBuyUpgrade={handleBuyUpgrade}
+        onCreditSudo={handleCreditSudo}
         onUpdateCustomHero={handleUpdateCustomHero}
         onSelectCustomHero={handleSelectCustomHero}
+        userId={user?.uid}
       />
 
       <SettingsModal

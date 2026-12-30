@@ -120,6 +120,11 @@ writeFile(
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="com.farsitel.bazaar.permission.PAY_THROUGH_BAZAAR" />
+
+    <queries>
+        <package android:name="com.farsitel.bazaar" />
+    </queries>
 
     <application
         android:allowBackup="true"
@@ -189,22 +194,117 @@ const adaptiveIconXml = `<?xml version="1.0" encoding="utf-8"?>
 writeFile('app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml', adaptiveIconXml);
 writeFile('app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml', adaptiveIconXml);
 
+// 4.5 Pure-Java Cafe Bazaar IInAppBillingService Binder Helper (zero external Gradle deps!)
+writeFile(
+  'app/src/main/java/com/choganjahanami/arena/BazaarBillingHelper.java',
+  `package com.choganjahanami.arena;
+
+import android.os.Bundle;
+import android.os.IBinder;
+import android.os.Parcel;
+import android.os.RemoteException;
+
+/**
+ * Pure Android IBinder wrapper for Cafe Bazaar's standard IInAppBillingService v3 AIDL protocol.
+ * Compatible with Android 5.0 (API 21) through Android 16 without external Maven repositories.
+ */
+public final class BazaarBillingHelper {
+    private static final String DESCRIPTOR = "com.android.vending.billing.IInAppBillingService";
+    private static final int TRANSACTION_isBillingSupported = IBinder.FIRST_CALL_TRANSACTION;
+    private static final int TRANSACTION_getBuyIntent = IBinder.FIRST_CALL_TRANSACTION + 2;
+    private static final int TRANSACTION_consumePurchase = IBinder.FIRST_CALL_TRANSACTION + 4;
+
+    private final IBinder remote;
+
+    public BazaarBillingHelper(IBinder remote) {
+        this.remote = remote;
+    }
+
+    public int isBillingSupported(int apiVersion, String packageName, String type) throws RemoteException {
+        Parcel data = Parcel.obtain();
+        Parcel reply = Parcel.obtain();
+        try {
+            data.writeInterfaceToken(DESCRIPTOR);
+            data.writeInt(apiVersion);
+            data.writeString(packageName);
+            data.writeString(type);
+            remote.transact(TRANSACTION_isBillingSupported, data, reply, 0);
+            reply.readException();
+            return reply.readInt();
+        } finally {
+            reply.recycle();
+            data.recycle();
+        }
+    }
+
+    public Bundle getBuyIntent(int apiVersion, String packageName, String sku, String type, String developerPayload)
+            throws RemoteException {
+        Parcel data = Parcel.obtain();
+        Parcel reply = Parcel.obtain();
+        try {
+            data.writeInterfaceToken(DESCRIPTOR);
+            data.writeInt(apiVersion);
+            data.writeString(packageName);
+            data.writeString(sku);
+            data.writeString(type);
+            data.writeString(developerPayload);
+            remote.transact(TRANSACTION_getBuyIntent, data, reply, 0);
+            reply.readException();
+            if (reply.readInt() != 0) {
+                return Bundle.CREATOR.createFromParcel(reply);
+            }
+            return null;
+        } finally {
+            reply.recycle();
+            data.recycle();
+        }
+    }
+
+    public int consumePurchase(int apiVersion, String packageName, String purchaseToken) throws RemoteException {
+        Parcel data = Parcel.obtain();
+        Parcel reply = Parcel.obtain();
+        try {
+            data.writeInterfaceToken(DESCRIPTOR);
+            data.writeInt(apiVersion);
+            data.writeString(packageName);
+            data.writeString(purchaseToken);
+            remote.transact(TRANSACTION_consumePurchase, data, reply, 0);
+            reply.readException();
+            return reply.readInt();
+        } finally {
+            reply.recycle();
+            data.recycle();
+        }
+    }
+}
+`
+);
+
 // 5. Pure native Android WebView Activity serving dist/ from https://localhost (Android 5–16)
+// Includes Cafe Bazaar In-App Billing Bridge + Background Battery Timer Optimization
 writeFile(
   'app/src/main/java/com/choganjahanami/arena/MainActivity.java',
   `package com.choganjahanami.arena;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.PendingIntent;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.ServiceConnection;
+import android.content.pm.PackageManager;
 import android.content.res.AssetManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.IBinder;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -213,6 +313,8 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
+
+import org.json.JSONObject;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -224,8 +326,27 @@ public class MainActivity extends Activity {
 
     private static final String APP_HOST = "localhost";
     private static final String START_URL = "https://localhost/index.html";
+    private static final String BAZAAR_PACKAGE = "com.farsitel.bazaar";
+    private static final String BAZAAR_ACTION = "ir.cafebazaar.pardakht.InAppBillingService.BIND";
+    private static final int REQUEST_CODE_BAZAAR = 4109;
+
     private WebView webView;
     private long lastBackPressMs = 0L;
+    private volatile BazaarBillingHelper bazaarBilling;
+    private boolean bazaarServiceBound = false;
+    private String pendingBazaarSku = "";
+
+    private final ServiceConnection bazaarConnection = new ServiceConnection() {
+        @Override
+        public void onServiceConnected(ComponentName name, IBinder service) {
+            bazaarBilling = new BazaarBillingHelper(service);
+        }
+
+        @Override
+        public void onServiceDisconnected(ComponentName name) {
+            bazaarBilling = null;
+        }
+    };
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -290,9 +411,176 @@ public class MainActivity extends Activity {
             }
         });
 
+        webView.addJavascriptInterface(new CafeBazaarJsBridge(), "CafeBazaarBridge");
+        bindCafeBazaarService();
+
         setContentView(webView);
         enterImmersiveMode();
         webView.loadUrl(START_URL);
+    }
+
+    private void bindCafeBazaarService() {
+        try {
+            Intent serviceIntent = new Intent(BAZAAR_ACTION);
+            serviceIntent.setPackage(BAZAAR_PACKAGE);
+            bazaarServiceBound = bindService(serviceIntent, bazaarConnection, Context.BIND_AUTO_CREATE);
+        } catch (Exception ignored) {
+            bazaarServiceBound = false;
+        }
+    }
+
+    private boolean isPackageInstalled(String pkg) {
+        try {
+            getPackageManager().getPackageInfo(pkg, 0);
+            return true;
+        } catch (PackageManager.NameNotFoundException e) {
+            return false;
+        }
+    }
+
+    private void dispatchBazaarResult(final JSONObject payload) {
+        runOnUiThread(() -> {
+            if (webView == null) return;
+            String quoted = JSONObject.quote(payload.toString());
+            webView.evaluateJavascript(
+                    "window.__onCafeBazaarPurchaseResult && window.__onCafeBazaarPurchaseResult(" + quoted + ");",
+                    null
+            );
+        });
+    }
+
+    private final class CafeBazaarJsBridge {
+        @JavascriptInterface
+        public boolean isBazaarInstalled() {
+            return isPackageInstalled(BAZAAR_PACKAGE);
+        }
+
+        @JavascriptInterface
+        public boolean isAvailable() {
+            if (bazaarBilling == null) return false;
+            try {
+                return bazaarBilling.isBillingSupported(3, getPackageName(), "inapp") == 0;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public void purchaseProduct(final String sku, final String developerPayload) {
+            runOnUiThread(() -> {
+                JSONObject err = new JSONObject();
+                try {
+                    if (bazaarBilling == null) {
+                        err.put("ok", false);
+                        err.put("error", "سرویس پرداخت کافه‌بازار متصل نیست. ابتدا کافه‌بازار را نصب یا باز کنید.");
+                        dispatchBazaarResult(err);
+                        return;
+                    }
+                    String cleanSku = sku == null ? "" : sku.trim();
+                    String cleanPayload = developerPayload == null ? "" : developerPayload.trim();
+                    if (!cleanSku.matches("^[a-zA-Z0-9_.-]{3,64}$")) {
+                        err.put("ok", false);
+                        err.put("error", "شناسه محصول نامعتبر است.");
+                        dispatchBazaarResult(err);
+                        return;
+                    }
+                    Bundle buyIntentBundle = bazaarBilling.getBuyIntent(
+                            3,
+                            getPackageName(),
+                            cleanSku,
+                            "inapp",
+                            cleanPayload
+                    );
+                    if (buyIntentBundle == null) {
+                        err.put("ok", false);
+                        err.put("error", "پاسخی از کافه‌بازار دریافت نشد.");
+                        dispatchBazaarResult(err);
+                        return;
+                    }
+                    int response = buyIntentBundle.getInt("RESPONSE_CODE", -1);
+                    if (response != 0) {
+                        err.put("ok", false);
+                        err.put("error", "کافه‌بازار آماده خرید نیست (کد " + response + ").");
+                        dispatchBazaarResult(err);
+                        return;
+                    }
+                    PendingIntent pendingIntent = buyIntentBundle.getParcelable("BUY_INTENT");
+                    if (pendingIntent == null) {
+                        err.put("ok", false);
+                        err.put("error", "صفحه پرداخت کافه‌بازار قابل باز شدن نیست.");
+                        dispatchBazaarResult(err);
+                        return;
+                    }
+                    pendingBazaarSku = cleanSku;
+                    startIntentSenderForResult(
+                            pendingIntent.getIntentSender(),
+                            REQUEST_CODE_BAZAAR,
+                            new Intent(),
+                            0,
+                            0,
+                            0
+                    );
+                } catch (Exception e) {
+                    try {
+                        err.put("ok", false);
+                        err.put("error", "خطا در اجرای پرداخت کافه‌بازار.");
+                    } catch (Exception ignored) {
+                    }
+                    dispatchBazaarResult(err);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public boolean consumePurchase(final String purchaseToken) {
+            if (bazaarBilling == null || purchaseToken == null || purchaseToken.trim().isEmpty()) {
+                return false;
+            }
+            try {
+                return bazaarBilling.consumePurchase(3, getPackageName(), purchaseToken.trim()) == 0;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == REQUEST_CODE_BAZAAR) {
+            JSONObject out = new JSONObject();
+            try {
+                if (resultCode == Activity.RESULT_OK && data != null) {
+                    int responseCode = data.getIntExtra("RESPONSE_CODE", 0);
+                    String purchaseData = data.getStringExtra("INAPP_PURCHASE_DATA");
+                    if (responseCode == 0 && purchaseData != null) {
+                        JSONObject pJson = new JSONObject(purchaseData);
+                        out.put("ok", true);
+                        out.put("sku", pJson.optString("productId", pendingBazaarSku));
+                        out.put("purchaseToken", pJson.optString("purchaseToken", ""));
+                        out.put("orderId", pJson.optString("orderId", ""));
+                        out.put("developerPayload", pJson.optString("developerPayload", ""));
+                    } else {
+                        out.put("ok", false);
+                        out.put("cancelled", responseCode == 1);
+                        out.put("error", responseCode == 1 ? "پرداخت لغو شد." : "خطای پرداخت کافه‌بازار.");
+                    }
+                } else {
+                    out.put("ok", false);
+                    out.put("cancelled", true);
+                    out.put("error", "پرداخت توسط کاربر لغو شد.");
+                }
+            } catch (Exception e) {
+                try {
+                    out.put("ok", false);
+                    out.put("error", "خطا در پردازش رسید کافه‌بازار.");
+                } catch (Exception ignored) {
+                }
+            }
+            pendingBazaarSku = "";
+            dispatchBazaarResult(out);
+            return;
+        }
+        super.onActivityResult(requestCode, resultCode, data);
     }
 
     private WebResourceResponse serveLocalAsset(AssetManager assets, String rawPath) {
@@ -393,6 +681,7 @@ public class MainActivity extends Activity {
         super.onResume();
         if (webView != null) {
             webView.onResume();
+            webView.resumeTimers();
         }
         enterImmersiveMode();
     }
@@ -400,6 +689,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         if (webView != null) {
+            webView.pauseTimers();
             webView.onPause();
         }
         super.onPause();
@@ -407,6 +697,14 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (bazaarServiceBound) {
+            try {
+                unbindService(bazaarConnection);
+            } catch (Exception ignored) {
+            }
+            bazaarServiceBound = false;
+            bazaarBilling = null;
+        }
         if (webView != null) {
             webView.destroy();
             webView = null;

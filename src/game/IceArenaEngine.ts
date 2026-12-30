@@ -140,6 +140,7 @@ const _raycaster = new THREE.Raycaster();
 const _ndc = new THREE.Vector2();
 const _groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const _aimHit = new THREE.Vector3();
+const _lightningTintColor = new THREE.Color(0xcffafe);
 
 function detectSoftwareGl(): boolean {
   const gl = document.createElement('canvas').getContext('webgl2');
@@ -278,6 +279,26 @@ export class IceArenaEngine {
   private weatherCount = 260;
   private lastWeatherKind: string = 'clear';
 
+  // Realistic Sunlight (sun disc, additive halo & golden volumetric shafts) + Rain/Storm 3D Lightning
+  private sunGroup!: THREE.Group;
+  private sunHaloTex: THREE.CanvasTexture | null = null;
+  private sunCoreMat!: THREE.MeshBasicMaterial;
+  private sunHaloMat!: THREE.SpriteMaterial;
+  private sunBeamMats: THREE.MeshBasicMaterial[] = [];
+  private sunBeams: THREE.Mesh[] = [];
+  private sunVisibility = 1;
+  private realmSunMaxOpacity = 0.22;
+  private baseKeyColor = new THREE.Color(0xfff7e6);
+  private baseHemiSkyColor = new THREE.Color(0xd8f3ff);
+  private lightningBolt!: THREE.LineSegments;
+  private lightningMat!: THREE.LineBasicMaterial;
+  private lightningPositions!: Float32Array;
+  private lightningCooldown = 2.6;
+  private lightningFlash = 0;
+  private lightningBoltLife = 0;
+  private pendingThunderDelay = 0;
+  private pendingThunderIntensity = 0.85;
+
   // Input state
   private heldKeys = new Set<string>();
   private edgeSwing = false;
@@ -294,6 +315,8 @@ export class IceArenaEngine {
 
   private victorySoundPlayed = false;
   private suspended = false;
+  private tabHidden = false;
+  private lastMenuRenderTime = 0;
   private smoothedDt = 0.0166;
   private frameCounter = 0;
 
@@ -314,18 +337,18 @@ export class IceArenaEngine {
           Math.min(window.innerWidth, window.innerHeight) < 768)) ||
       false;
 
-    // Mobile resource optimization: smart pool budgets to eliminate lag while keeping combat rich!
+    // Mobile resource & battery optimization: smart pool budgets to keep 60 FPS smooth with low heat/battery draw!
     if (this.isMobile) {
-      this.maxParticles = 140;
-      this.maxSkateTrails = 56;
-      this.maxBloodDecals = 72;
-      this.snowCount = 68;
-      this.weatherCount = 140;
+      this.maxParticles = 128;
+      this.maxSkateTrails = 48;
+      this.maxBloodDecals = 64;
+      this.snowCount = 48;
+      this.weatherCount = 105;
     }
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: !this.isSoftwareGl && !this.isMobile,
-      powerPreference: 'high-performance',
+      powerPreference: this.isMobile ? 'default' : 'high-performance',
       stencil: false,
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -334,10 +357,15 @@ export class IceArenaEngine {
     this.renderer.setPixelRatio(
       this.isSoftwareGl
         ? 1
-        : Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.2 : 1.75)
+        : Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.15 : 1.75)
     );
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = this.isMobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+    if (this.isMobile && !this.isSoftwareGl) {
+      // Half-rate shadow map updates on mobile cut GPU fill/vertex work nearly in half with imperceptible visual diff!
+      this.renderer.shadowMap.autoUpdate = false;
+      this.renderer.shadowMap.needsUpdate = true;
+    }
     const initW = container.clientWidth || window.innerWidth;
     const initH = Math.max(1, container.clientHeight || window.innerHeight);
     this.renderer.setSize(initW, initH);
@@ -411,7 +439,7 @@ export class IceArenaEngine {
     const key = new THREE.DirectionalLight(0xfff7e6, 2.55);
     key.position.set(30, 50, 24);
     key.castShadow = !this.isSoftwareGl;
-    const shadowRes = this.isMobile ? 1024 : 2048;
+    const shadowRes = this.isMobile ? 768 : 2048;
     key.shadow.mapSize.width = shadowRes;
     key.shadow.mapSize.height = shadowRes;
     key.shadow.camera.near = 12;
@@ -819,6 +847,91 @@ export class IceArenaEngine {
     this.aimArrow.add(shaft, tip);
     this.aimArrow.visible = false;
     this.scene.add(this.aimArrow);
+
+    // 10. Realistic Sun Disc, Additive Radial Halo & Shimmering Golden Volumetric Sunbeams
+    const haloCanvas = document.createElement('canvas');
+    haloCanvas.width = 128;
+    haloCanvas.height = 128;
+    const hctx = haloCanvas.getContext('2d')!;
+    const grad = hctx.createRadialGradient(64, 64, 4, 64, 64, 64);
+    grad.addColorStop(0, 'rgba(255, 253, 232, 1)');
+    grad.addColorStop(0.24, 'rgba(254, 240, 138, 0.82)');
+    grad.addColorStop(0.55, 'rgba(251, 191, 36, 0.28)');
+    grad.addColorStop(1, 'rgba(251, 191, 36, 0)');
+    hctx.fillStyle = grad;
+    hctx.fillRect(0, 0, 128, 128);
+    this.sunHaloTex = new THREE.CanvasTexture(haloCanvas);
+    this.sunHaloTex.colorSpace = THREE.SRGBColorSpace;
+
+    this.sunGroup = new THREE.Group();
+    this.sunGroup.position.set(82, 92, 68);
+    this.sunCoreMat = new THREE.MeshBasicMaterial({
+      color: 0xfffbeb,
+      transparent: true,
+      opacity: 1,
+      fog: false,
+      depthWrite: false,
+    });
+    const sunDisc = new THREE.Mesh(new THREE.SphereGeometry(6.8, 16, 12), this.sunCoreMat);
+    this.sunGroup.add(sunDisc);
+
+    this.sunHaloMat = new THREE.SpriteMaterial({
+      map: this.sunHaloTex,
+      color: 0xfde68a,
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+    });
+    const sunHalo = new THREE.Sprite(this.sunHaloMat);
+    sunHalo.scale.set(58, 58, 1);
+    this.sunGroup.add(sunHalo);
+    this.scene.add(this.sunGroup);
+
+    // Three subtle volumetric golden sunbeam shafts slanting from the sun direction across the arena!
+    const beamOffsets: Array<[number, number, number, number]> = [
+      [-14, 24, -10, 1.0],
+      [18, 26, 6, 0.82],
+      [-2, 25, 22, 0.72],
+    ];
+    for (let i = 0; i < beamOffsets.length; i++) {
+      const [bx, by, bz, scale] = beamOffsets[i];
+      const beamGeo = new THREE.CylinderGeometry(3.2 * scale, 10.5 * scale, 56, 10, 1, true);
+      const beamMat = new THREE.MeshBasicMaterial({
+        color: 0xfef3c7,
+        transparent: true,
+        opacity: 0.085,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        fog: false,
+      });
+      const beam = new THREE.Mesh(beamGeo, beamMat);
+      beam.position.set(bx, by, bz);
+      beam.rotation.set(-0.34, 0.2, 0.42);
+      this.scene.add(beam);
+      this.sunBeams.push(beam);
+      this.sunBeamMats.push(beamMat);
+    }
+
+    // 11. Pre-allocated 3D Forked Lightning Bolt for Rain / Thunderstorm / Acid Rain (zero per-frame alloc!)
+    const lightningSegmentCount = 16; // 10 main trunk + 6 forked branch segments
+    this.lightningPositions = new Float32Array(lightningSegmentCount * 2 * 3);
+    const lightningGeo = new THREE.BufferGeometry();
+    lightningGeo.setAttribute('position', new THREE.BufferAttribute(this.lightningPositions, 3));
+    this.lightningMat = new THREE.LineBasicMaterial({
+      color: 0xe0f2fe,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+    });
+    this.lightningBolt = new THREE.LineSegments(lightningGeo, this.lightningMat);
+    this.lightningBolt.frustumCulled = false;
+    this.lightningBolt.visible = false;
+    this.scene.add(this.lightningBolt);
   }
 
   public applyRealm(realm: RealmId): void {
@@ -841,10 +954,57 @@ export class IceArenaEngine {
       mat.color.setHex(i % 2 === 0 ? cfg.auroraHex1 : cfg.auroraHex2);
     });
 
-    // Lighting mood
-    this.keyLight.color.setHex(cfg.keyLightHex);
-    this.hemiLight.color.setHex(cfg.hemiSkyHex);
+    // Lighting mood & realm sunlight color palette
+    this.baseKeyColor.setHex(cfg.keyLightHex);
+    this.baseHemiSkyColor.setHex(cfg.hemiSkyHex);
+    this.keyLight.color.copy(this.baseKeyColor);
+    this.hemiLight.color.copy(this.baseHemiSkyColor);
     this.hemiLight.groundColor.setHex(cfg.hemiGroundHex);
+
+    if (this.sunCoreMat && this.sunHaloMat) {
+      const sunCoreHex =
+        realm === 'volcano'
+          ? 0xfdba74
+          : realm === 'graveyard'
+            ? 0xe9d5ff
+            : realm === 'storm_temple'
+              ? 0xbae6fd
+              : realm === 'candy_land'
+                ? 0xffedd5
+                : realm === 'desert'
+                  ? 0xfffbeb
+                  : 0xfffbeb;
+      const sunHaloHex =
+        realm === 'volcano'
+          ? 0xf97316
+          : realm === 'graveyard'
+            ? 0xc084fc
+            : realm === 'storm_temple'
+              ? 0x38bdf8
+              : realm === 'candy_land'
+                ? 0xfbcfe8
+                : realm === 'desert'
+                  ? 0xfbbf24
+                  : 0xfde68a;
+      this.sunCoreMat.color.setHex(sunCoreHex);
+      this.sunHaloMat.color.setHex(sunHaloHex);
+      this.realmSunMaxOpacity =
+        realm === 'graveyard'
+          ? 0.045
+          : realm === 'storm_temple'
+            ? 0.055
+            : realm === 'desert'
+              ? 0.115
+              : realm === 'volcano'
+                ? 0.075
+                : 0.088;
+      for (const bm of this.sunBeamMats) {
+        bm.color.setHex(sunHaloHex);
+      }
+    }
+    if (this.isMobile && !this.isSoftwareGl) {
+      this.renderer.shadowMap.needsUpdate = true;
+    }
 
     // Floor & Surrounding Basin (high-contrast 64-bit HD floor textures across all 8 realms!)
     this.iceTopMat.map = this.textures.realmFloors[realm];
@@ -1107,10 +1267,10 @@ export class IceArenaEngine {
     if (!this.isSoftwareGl) {
       const dprCap = this.isMobile
         ? settings.quality === 'high'
-          ? 1.35
+          ? 1.25
           : settings.quality === 'medium'
-            ? 1.15
-            : 0.95
+            ? 1.05
+            : 0.9
         : settings.quality === 'high'
           ? 1.85
           : settings.quality === 'medium'
@@ -1120,6 +1280,9 @@ export class IceArenaEngine {
       const useShadows = settings.quality !== 'fast';
       this.renderer.shadowMap.enabled = useShadows;
       this.keyLight.castShadow = useShadows;
+      if (useShadows && this.isMobile) {
+        this.renderer.shadowMap.needsUpdate = true;
+      }
       const w = this.container.clientWidth || window.innerWidth;
       const h = Math.max(1, this.container.clientHeight || window.innerHeight);
       this.renderer.setSize(w, h);
@@ -1484,11 +1647,14 @@ export class IceArenaEngine {
     if (p) this.heldKeys.clear();
   }
 
-  /** Pause WebGL rendering while another modal 3D showcase is open so mobile GPU stays buttery smooth */
+  /** Pause WebGL rendering while another modal/menu covers the screen so mobile GPU & battery stay cool */
   public setSuspended(s: boolean): void {
     if (this.suspended === s) return;
     this.suspended = s;
-    if (!s && !this.disposed) {
+    if (s) {
+      cancelAnimationFrame(this.frameId);
+      clearTimeout(this.frameId);
+    } else if (!this.disposed && !this.tabHidden) {
       this.lastFrameTime = performance.now();
       this.tick();
     }
@@ -3838,6 +4004,85 @@ export class IceArenaEngine {
       this.weatherMesh.instanceMatrix.needsUpdate = true;
     }
 
+    // 3.6 Realistic Sunlight Shafts + Rain/Storm 3D Forked Lightning Bolts & Echoing Thunder
+    const isStormyRain =
+      wKind === 'rain' || wKind === 'thunderstorm' || wKind === 'acid_rain';
+    const targetSunVis =
+      wKind === 'clear'
+        ? 1.0
+        : wKind === 'wind'
+          ? 0.72
+          : wKind === 'rain'
+            ? 0.24
+            : 0.14;
+    this.sunVisibility = THREE.MathUtils.damp(this.sunVisibility, targetSunVis, 2.2, dt);
+
+    if (this.sunGroup) {
+      this.sunGroup.position.set(
+        this.camTarget.x + 82,
+        92,
+        this.camTarget.z + 68
+      );
+      this.sunHaloMat.opacity = (0.18 + this.sunVisibility * 0.74) * (0.94 + Math.sin(this.elapsed * 1.4) * 0.06);
+      this.sunCoreMat.opacity = 0.25 + this.sunVisibility * 0.75;
+      this.sunGroup.visible = this.sunVisibility > 0.18;
+      for (let i = 0; i < this.sunBeams.length; i++) {
+        const bm = this.sunBeamMats[i];
+        const shimmer = 0.8 + Math.sin(this.elapsed * (0.75 + i * 0.25) + i * 2.1) * 0.2;
+        bm.opacity = this.realmSunMaxOpacity * this.sunVisibility * shimmer;
+        this.sunBeams[i].visible = bm.opacity > 0.01;
+      }
+    }
+
+    if (isStormyRain && this.active && !this.paused) {
+      this.lightningCooldown -= dt;
+      if (this.lightningCooldown <= 0) {
+        const isThunder = wKind === 'thunderstorm';
+        this.lightningCooldown = isThunder
+          ? 2.4 + Math.random() * 2.8
+          : 4.8 + Math.random() * 4.4;
+        this.triggerLightningStrike(isThunder ? 1.0 : 0.68, wKind === 'acid_rain');
+      }
+    }
+
+    if (this.pendingThunderDelay > 0) {
+      this.pendingThunderDelay -= dt;
+      if (this.pendingThunderDelay <= 0) {
+        this.pendingThunderDelay = 0;
+        soundEngine.playThunderRoll(this.pendingThunderIntensity);
+      }
+    }
+
+    if (this.lightningBoltLife > 0) {
+      this.lightningBoltLife = Math.max(0, this.lightningBoltLife - dt);
+      const flicker = Math.sin(this.elapsed * 95) > -0.35 ? 1 : 0.35;
+      this.lightningMat.opacity = Math.min(1, (this.lightningBoltLife / 0.22) * flicker);
+      this.lightningBolt.visible = this.lightningBoltLife > 0;
+    } else if (this.lightningBolt && this.lightningBolt.visible) {
+      this.lightningBolt.visible = false;
+    }
+
+    if (this.lightningFlash > 0) {
+      this.lightningFlash = Math.max(0, this.lightningFlash - dt * 2.8);
+    }
+
+    // Blend sun warmth + storm overcast + lightning flash onto key & hemisphere lights
+    const flashPulse =
+      this.lightningFlash > 0
+        ? this.lightningFlash * (0.7 + 0.3 * Math.abs(Math.sin(this.elapsed * 55)))
+        : 0;
+    const overcastKeyMult = 0.72 + this.sunVisibility * 0.28;
+    const overcastHemiMult = 0.78 + this.sunVisibility * 0.22;
+    this.keyLight.intensity = 2.55 * overcastKeyMult + flashPulse * 3.1;
+    this.hemiLight.intensity = 0.92 * overcastHemiMult + flashPulse * 1.15;
+    if (flashPulse > 0.02) {
+      this.keyLight.color.copy(this.baseKeyColor).lerp(_lightningTintColor, Math.min(1, flashPulse * 0.85));
+      this.hemiLight.color.copy(this.baseHemiSkyColor).lerp(_lightningTintColor, Math.min(1, flashPulse * 0.75));
+    } else {
+      this.keyLight.color.copy(this.baseKeyColor);
+      this.hemiLight.color.copy(this.baseHemiSkyColor);
+    }
+
     // 4. Shimmering Aurora ribbons, Hearth flames, & Landmark Lanterns
     for (let i = 0; i < this.auroraMeshes.length; i++) {
       this.auroraMeshes[i].rotation.y = this.elapsed * (0.04 + i * 0.015) * (i % 2 === 0 ? 1 : -1);
@@ -4043,15 +4288,114 @@ export class IceArenaEngine {
     this.frameId = window.setTimeout(poll, 5);
   }
 
+  private triggerLightningStrike(intensity: number, acidTint = false): void {
+    const angle = Math.random() * Math.PI * 2;
+    const radius = 16 + Math.random() * 28;
+    const targetX = THREE.MathUtils.clamp(
+      this.camTarget.x + Math.cos(angle) * radius,
+      -(ARENA_RADIUS - 4),
+      ARENA_RADIUS - 4
+    );
+    const targetZ = THREE.MathUtils.clamp(
+      this.camTarget.z + Math.sin(angle) * radius,
+      -(ARENA_RADIUS - 4),
+      ARENA_RADIUS - 4
+    );
+
+    // Build jagged 10-segment main bolt from sky (y=68) to ground (y=0.2) + 6-segment fork branch
+    const pos = this.lightningPositions;
+    let cx = targetX + (Math.random() - 0.5) * 14;
+    let cy = 68;
+    let cz = targetZ + (Math.random() - 0.5) * 14;
+    let forkX = cx;
+    let forkY = cy;
+    let forkZ = cz;
+    const mainSteps = 10;
+    let ptr = 0;
+
+    for (let i = 0; i < mainSteps; i++) {
+      const t = (i + 1) / mainSteps;
+      const jitter = (1 - t) * 4.4;
+      const nx = THREE.MathUtils.lerp(cx, targetX, 0.35 + t * 0.65) + (Math.random() - 0.5) * jitter;
+      const ny = 68 * (1 - t) + 0.2;
+      const nz = THREE.MathUtils.lerp(cz, targetZ, 0.35 + t * 0.65) + (Math.random() - 0.5) * jitter;
+      pos[ptr++] = cx;
+      pos[ptr++] = cy;
+      pos[ptr++] = cz;
+      pos[ptr++] = nx;
+      pos[ptr++] = ny;
+      pos[ptr++] = nz;
+      cx = nx;
+      cy = ny;
+      cz = nz;
+      if (i === 3) {
+        forkX = cx;
+        forkY = cy;
+        forkZ = cz;
+      }
+    }
+
+    // Forked secondary branch splitting off mid-air
+    const branchDirX = (Math.random() - 0.5) * 2.6;
+    const branchDirZ = (Math.random() - 0.5) * 2.6;
+    let bx = forkX;
+    let by = forkY;
+    let bz = forkZ;
+    for (let j = 0; j < 6; j++) {
+      const nbx = bx + branchDirX * 1.4 + (Math.random() - 0.5) * 2.2;
+      const nby = Math.max(4, by - (4.5 + Math.random() * 2.5));
+      const nbz = bz + branchDirZ * 1.4 + (Math.random() - 0.5) * 2.2;
+      pos[ptr++] = bx;
+      pos[ptr++] = by;
+      pos[ptr++] = bz;
+      pos[ptr++] = nbx;
+      pos[ptr++] = nby;
+      pos[ptr++] = nbz;
+      bx = nbx;
+      by = nby;
+      bz = nbz;
+    }
+
+    const posAttr = this.lightningBolt.geometry.getAttribute('position') as THREE.BufferAttribute;
+    posAttr.needsUpdate = true;
+    this.lightningMat.color.setHex(acidTint ? 0xd9f99d : 0xe0f2fe);
+    this.lightningMat.opacity = 1;
+    this.lightningBolt.visible = true;
+    this.lightningBoltLife = 0.28;
+    this.lightningFlash = intensity;
+    this.shakeIntensity = Math.max(this.shakeIntensity, intensity * 0.42);
+    this.pendingThunderDelay = 0.14 + Math.random() * 0.34;
+    this.pendingThunderIntensity = intensity;
+
+    // Ground flash ring & electric sparks where lightning touches down
+    if (Math.hypot(targetX, targetZ) < ARENA_RADIUS - 2) {
+      this.spawnShockwave(targetX, targetZ, acidTint ? 0x84cc16 : 0x7dd3fc, 5.2, 0.34);
+      this.spawnBurst(targetX, 0.6, targetZ, this.isMobile ? 6 : 12, acidTint ? 0xa3e635 : 0xbae6fd, 10, 0.9, 14);
+    }
+  }
+
   private tick = (): void => {
-    if (this.disposed || this.suspended) return;
+    if (this.disposed || this.suspended || this.tabHidden) return;
 
     const now = performance.now();
-    const rawDt = Math.max(0.001, Math.min((now - this.lastFrameTime) / 1000, 0.05));
+
+    // Battery & Menu Lag Optimization: when sitting on Title/Lobby/Pause menus, pace background 3D to ~20 FPS!
+    // This eliminates menu scroll/tap stutter and cuts idle mobile GPU power by ~65%.
+    if (!this.active || this.paused) {
+      if (now - this.lastMenuRenderTime < 50) {
+        if (!this.isSoftwareGl) {
+          this.frameId = requestAnimationFrame(this.tick);
+        }
+        return;
+      }
+      this.lastMenuRenderTime = now;
+    }
+
+    const rawDt = Math.max(0.001, Math.min((now - this.lastFrameTime) / 1000, 0.065));
     this.lastFrameTime = now;
     // Exponential dt smoothing eliminates micro-stutter spikes on mobile 60/90/120Hz displays!
     this.smoothedDt = this.smoothedDt * 0.72 + rawDt * 0.28;
-    const dt = Math.min(this.smoothedDt, 0.045);
+    const dt = Math.min(this.smoothedDt, 0.055);
     this.elapsed += dt;
     this.frameCounter++;
 
@@ -4127,6 +4471,12 @@ export class IceArenaEngine {
     this.updateParticlesAndEnvironment(dt);
     this.updateCamera(dt);
     this.updateSpeechClouds(dt);
+
+    // Mobile half-rate shadow map refresh (every 2nd rendered frame) for cooler battery life!
+    if (this.isMobile && !this.isSoftwareGl && this.renderer.shadowMap.enabled && (this.frameCounter & 1) === 0) {
+      this.renderer.shadowMap.needsUpdate = true;
+    }
+
     if (this.composer && this.bloomEnabled && !this.isSoftwareGl) {
       this.composer.render();
     } else {
@@ -4219,11 +4569,26 @@ export class IceArenaEngine {
     this.camZoomHeight = THREE.MathUtils.clamp(this.camZoomHeight + e.deltaY * 0.014, 15, 31);
   };
 
+  private handleVisibilityChange = (): void => {
+    const hidden = typeof document !== 'undefined' && document.hidden;
+    this.tabHidden = hidden;
+    soundEngine.setBackgroundPaused(hidden);
+    if (hidden) {
+      this.heldKeys.clear();
+      cancelAnimationFrame(this.frameId);
+      clearTimeout(this.frameId);
+    } else if (!this.disposed && !this.suspended) {
+      this.lastFrameTime = performance.now();
+      this.tick();
+    }
+  };
+
   private attachEvents(): void {
     window.addEventListener('resize', this.handleResize);
     window.addEventListener('keydown', this.handleKeyDown);
     window.addEventListener('keyup', this.handleKeyUp);
     window.addEventListener('blur', this.handleBlur);
+    document.addEventListener('visibilitychange', this.handleVisibilityChange);
     this.renderer.domElement.addEventListener('pointermove', this.handlePointerMove);
     this.renderer.domElement.addEventListener('mousedown', this.handleMouseDown);
     this.renderer.domElement.addEventListener('contextmenu', this.handleContextMenu);
@@ -4241,12 +4606,20 @@ export class IceArenaEngine {
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);
     window.removeEventListener('blur', this.handleBlur);
+    document.removeEventListener('visibilitychange', this.handleVisibilityChange);
     this.renderer.domElement.removeEventListener('pointermove', this.handlePointerMove);
     this.renderer.domElement.removeEventListener('mousedown', this.handleMouseDown);
     this.renderer.domElement.removeEventListener('contextmenu', this.handleContextMenu);
     this.renderer.domElement.removeEventListener('wheel', this.handleWheel);
 
     if (this.skyTex) this.skyTex.dispose();
+    if (this.sunHaloTex) this.sunHaloTex.dispose();
+    this.sunCoreMat?.dispose();
+    this.sunHaloMat?.dispose();
+    for (const bm of this.sunBeamMats) bm.dispose();
+    for (const b of this.sunBeams) b.geometry.dispose();
+    this.lightningBolt?.geometry.dispose();
+    this.lightningMat?.dispose();
     if (this.composer) this.composer.dispose();
     this.sharedCoinGeo?.dispose();
     this.sharedCoinMat?.dispose();

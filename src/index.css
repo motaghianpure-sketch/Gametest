@@ -38,26 +38,23 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Frost glass surface strictly for non-playing menus/modals (Title, Lobby, Pause, Victory) */
+/* Crisp frost glass surface WITHOUT GPU-stalling backdrop-filter blur over live WebGL canvas */
 .frost-glass {
   background: linear-gradient(
-    145deg,
-    rgba(13, 29, 52, 0.72) 0%,
-    rgba(9, 20, 38, 0.84) 100%
+    155deg,
+    rgba(11, 26, 48, 0.94) 0%,
+    rgba(7, 17, 34, 0.96) 100%
   );
-  backdrop-filter: blur(22px) saturate(140%);
-  -webkit-backdrop-filter: blur(22px) saturate(140%);
-  border: 1px solid rgba(165, 226, 255, 0.22);
+  border: 1px solid rgba(165, 226, 255, 0.24);
   box-shadow:
-    0 24px 60px rgba(2, 10, 24, 0.58),
+    0 18px 44px rgba(2, 10, 24, 0.62),
     inset 0 1px 0 rgba(210, 242, 255, 0.22);
+  contain: layout style;
 }
 
 .frost-glass-soft {
-  background: rgba(14, 32, 58, 0.58);
-  backdrop-filter: blur(16px) saturate(130%);
-  -webkit-backdrop-filter: blur(16px) saturate(130%);
-  border: 1px solid rgba(165, 226, 255, 0.16);
+  background: rgba(12, 28, 52, 0.88);
+  border: 1px solid rgba(165, 226, 255, 0.2);
 }
 
 /* Active gameplay HUD surface — crisp translucent ice WITHOUT backdrop-filter so WebGL never stalls */

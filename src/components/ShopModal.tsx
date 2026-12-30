@@ -1,11 +1,16 @@
 import { useEffect, useState } from 'react';
 import {
+  AlertCircle,
   Anchor,
   Check,
+  CheckCircle2,
   Coins,
+  CreditCard,
   Dices,
+  Loader2,
   Palette,
   PawPrint,
+  Plus,
   Shield,
   ShoppingBag,
   Sparkles,
@@ -35,8 +40,10 @@ import {
   RANDOM_SKIN_BOX_PRICE,
   SHOP_SKINS,
   SPECIAL_WEAPONS,
+  SUDO_PACKS,
   SkinId,
   SpecialWeaponId,
+  SudoPackId,
   UPGRADE_DEFS,
   WeaponKind,
   formatPersianNumber,
@@ -44,10 +51,15 @@ import {
   getPetUpgradeCost,
   getUpgradeCost,
 } from '../shared/types.ts';
+import {
+  isAndroidBazaarBridgePresent,
+  isCafeBazaarNativeAvailable,
+  purchaseSudoPack,
+} from '../services/cafeBazaarBilling.ts';
 import { HeroPreviewCanvas } from './HeroPreviewCanvas.tsx';
 import { ShopShowcaseCanvas } from './ShopShowcaseCanvas.tsx';
 
-export type ShopTab = 'pets' | 'skins' | 'armor' | 'weapons' | 'hooks' | 'upgrades' | 'custom';
+export type ShopTab = 'sudo' | 'pets' | 'skins' | 'armor' | 'weapons' | 'hooks' | 'upgrades' | 'custom';
 
 interface ShopModalProps {
   open: boolean;
@@ -68,8 +80,10 @@ interface ShopModalProps {
   onEquipPet: (petId: PetId | 'none') => void;
   onUpgradePet: (petId: PetId) => void;
   onBuyUpgrade: (key: keyof HeroUpgradeLevels) => void;
+  onCreditSudo: (amount: number) => void;
   onUpdateCustomHero: (cfg: CustomHeroConfig) => void;
   onSelectCustomHero: () => void;
+  userId?: string;
 }
 
 const SKIN_TONES = ['#fce1c6', '#f1c29b', '#d99e73', '#ad724b', '#6d442d', '#cbd5e1'];
@@ -142,11 +156,15 @@ export function ShopModal({
   onEquipPet,
   onUpgradePet,
   onBuyUpgrade,
+  onCreditSudo,
   onUpdateCustomHero,
   onSelectCustomHero,
+  userId,
 }: ShopModalProps) {
   const [tab, setTab] = useState<ShopTab>(initialTab);
   const [randomResult, setRandomResult] = useState<string | null>(null);
+  const [buyingSku, setBuyingSku] = useState<SudoPackId | null>(null);
+  const [bazaarNotice, setBazaarNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [previewPetId, setPreviewPetId] = useState<PetId>(
     account.equippedPet !== 'none' ? account.equippedPet : PET_PRESETS[0].id
   );
@@ -195,6 +213,26 @@ export function ShopModal({
     }
   };
 
+  const handleBuySudoPack = async (sku: SudoPackId) => {
+    if (buyingSku) return;
+    setBuyingSku(sku);
+    setBazaarNotice(null);
+    try {
+      const outcome = await purchaseSudoPack(sku, userId || account.username);
+      if (outcome.ok && outcome.sudoAmount > 0) {
+        onCreditSudo(outcome.sudoAmount);
+        setBazaarNotice({ ok: true, text: outcome.messageFa });
+      } else {
+        setBazaarNotice({ ok: false, text: outcome.messageFa });
+      }
+    } finally {
+      setBuyingSku(null);
+    }
+  };
+
+  const nativeBazaarDetected = isCafeBazaarNativeAvailable();
+  const androidBridgePresent = isAndroidBazaarBridgePresent();
+
   const ch = account.customHero;
 
   return (
@@ -220,11 +258,19 @@ export function ShopModal({
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1.5 rounded-xl bg-amber-500/15 border border-amber-300/40 px-3 py-1.5 text-sm font-black text-amber-300 tabular-nums-fa">
+            <button
+              type="button"
+              onClick={() => setTab('sudo')}
+              title="خرید بسته سودو از کافه‌بازار"
+              className="flex items-center gap-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-300/45 px-3 py-1.5 text-sm font-black text-amber-300 tabular-nums-fa transition cursor-pointer"
+            >
               <Coins className="h-4 w-4" />
               <span>{formatPersianNumber(account.bankSudo)}</span>
-              <span className="text-[11px] font-bold text-amber-200/80">سودو</span>
-            </div>
+              <span className="text-[11px] font-bold text-amber-200/85">سودو</span>
+              <span className="flex h-4 w-4 items-center justify-center rounded-md bg-amber-400 text-slate-950">
+                <Plus className="h-3 w-3 stroke-[3]" />
+              </span>
+            </button>
             <button
               type="button"
               onClick={onClose}
@@ -237,8 +283,9 @@ export function ShopModal({
         </div>
 
         {/* Navigation Tabs */}
-        <div className="grid grid-cols-3 sm:grid-cols-7 gap-1 border-b border-sky-200/15 bg-slate-950/45 p-1.5 sm:p-2">
+        <div className="grid grid-cols-4 sm:grid-cols-8 gap-1 border-b border-sky-200/15 bg-slate-950/45 p-1.5 sm:p-2">
           {([
+            { id: 'sudo', label: 'خرید سودو', icon: CreditCard },
             { id: 'pets', label: 'حیوان (۱۰)', icon: PawPrint },
             { id: 'skins', label: '۱۰ اسکین', icon: Palette },
             { id: 'armor', label: '۱۰ زره', icon: Shield },
@@ -254,12 +301,16 @@ export function ShopModal({
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
-                className={`flex items-center justify-center gap-1 rounded-xl py-2 px-1.5 text-[11px] sm:text-xs font-black transition cursor-pointer ${
+                className={`flex items-center justify-center gap-1 rounded-xl py-2 px-1 text-[10px] sm:text-xs font-black transition cursor-pointer ${
                   active
-                    ? t.id === 'pets'
-                      ? 'bg-gradient-to-l from-emerald-400 to-amber-300 text-slate-950 shadow'
-                      : 'bg-gradient-to-l from-sky-400 to-teal-400 text-slate-950 shadow'
-                    : 'text-sky-100/80 hover:bg-white/10'
+                    ? t.id === 'sudo'
+                      ? 'bg-gradient-to-l from-amber-400 to-emerald-400 text-slate-950 shadow'
+                      : t.id === 'pets'
+                        ? 'bg-gradient-to-l from-emerald-400 to-amber-300 text-slate-950 shadow'
+                        : 'bg-gradient-to-l from-sky-400 to-teal-400 text-slate-950 shadow'
+                    : t.id === 'sudo'
+                      ? 'text-amber-300 bg-amber-500/10 border border-amber-400/25 hover:bg-amber-500/20'
+                      : 'text-sky-100/80 hover:bg-white/10'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -271,6 +322,142 @@ export function ShopModal({
 
         {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+          {/* TAB -1: CAFE BAZAAR IRAN IN-APP PURCHASE SUDO STORE */}
+          {tab === 'sudo' && (
+            <div className="flex flex-col gap-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl bg-gradient-to-l from-emerald-950/80 via-slate-900/90 to-amber-950/65 border border-emerald-400/40 p-4">
+                <div className="flex items-center gap-3 text-right">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-500/20 border border-emerald-400/45 text-emerald-300">
+                    <CreditCard className="h-6 w-6" />
+                  </div>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-base sm:text-lg font-black text-white">
+                        خرید سودو از طریق پرداخت درون‌برنامه‌ای کافه‌بازار
+                      </h3>
+                      <span className="rounded-md bg-emerald-500/25 border border-emerald-300/45 px-2 py-0.5 text-[10px] font-black text-emerald-200">
+                        کافه‌بازار ایران
+                      </span>
+                    </div>
+                    <p className="text-xs text-sky-100/80 mt-0.5">
+                      {nativeBazaarDetected
+                        ? 'متصل به درگاه امن پرداخت درون‌برنامه‌ای کافه‌بازار — بلافاصله پس از پرداخت، سودو به حسابت اضافه می‌شود.'
+                        : androidBridgePresent
+                          ? 'برای پرداخت واقعی، برنامه «کافه‌بازار» را روی گوشی خود نصب و وارد حساب بازار شوید.'
+                          : 'درگاه کافه‌بازار روی نسخه اندروید فعال است؛ در مرورگر فعلی می‌توانید پرداخت را در حالت آزمایشی تست کنید.'}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 rounded-xl bg-slate-950/75 border border-amber-300/35 px-3 py-2 text-xs font-black text-amber-300 shrink-0 tabular-nums-fa">
+                  <Coins className="h-4 w-4" />
+                  <span>موجودی فعلی: {formatPersianNumber(account.bankSudo)} سودو</span>
+                </div>
+              </div>
+
+              {bazaarNotice && (
+                <div
+                  className={`flex items-center gap-2 rounded-xl border px-4 py-3 text-xs sm:text-sm font-black ${
+                    bazaarNotice.ok
+                      ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
+                      : 'bg-rose-500/20 border-rose-400/50 text-rose-200'
+                  }`}
+                >
+                  {bazaarNotice.ok ? (
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-300" />
+                  ) : (
+                    <AlertCircle className="h-4 w-4 shrink-0 text-rose-300" />
+                  )}
+                  <span>{bazaarNotice.text}</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                {SUDO_PACKS.map((pack) => {
+                  const isBusy = buyingSku === pack.sku;
+                  return (
+                    <div
+                      key={pack.sku}
+                      className={`relative flex flex-col justify-between rounded-2xl border-2 p-4 transition ${
+                        pack.highlight
+                          ? 'bg-gradient-to-b from-amber-950/60 via-slate-950/90 to-slate-950/95 border-amber-400 shadow-[0_0_24px_rgba(251,191,36,0.22)]'
+                          : 'bg-slate-950/80 border-sky-300/25 hover:border-sky-300/50'
+                      }`}
+                    >
+                      {pack.badgeFa && (
+                        <span
+                          className="self-start rounded-lg px-2.5 py-0.5 text-[10px] font-black text-slate-950 mb-3"
+                          style={{ backgroundColor: pack.accentHex }}
+                        >
+                          {pack.badgeFa}
+                        </span>
+                      )}
+
+                      <div>
+                        <div className="flex items-center gap-2 mb-1.5">
+                          <div
+                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/20"
+                            style={{ backgroundColor: `${pack.accentHex}24`, color: pack.accentHex }}
+                          >
+                            <Coins className="h-6 w-6" />
+                          </div>
+                          <div>
+                            <div className="text-lg font-black text-white tabular-nums-fa">
+                              {pack.titleFa}
+                            </div>
+                            <div className="text-[11px] font-bold text-sky-200/70">
+                              شارژ آنی کیف پول بازی
+                            </div>
+                          </div>
+                        </div>
+
+                        <p className="text-xs text-sky-100/80 leading-relaxed mt-2 mb-4">
+                          {pack.subtitleFa}
+                        </p>
+                      </div>
+
+                      <div className="pt-3 border-t border-white/10 flex flex-col gap-2.5">
+                        <div className="flex items-baseline justify-between">
+                          <span className="text-[11px] font-bold text-sky-200/75">مبلغ پرداختی:</span>
+                          <div className="text-base sm:text-lg font-black text-emerald-300 tabular-nums-fa">
+                            {formatPersianNumber(pack.priceToman)}{' '}
+                            <span className="text-xs font-bold text-emerald-200/85">تومان</span>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={buyingSku !== null}
+                          onClick={() => handleBuySudoPack(pack.sku)}
+                          className={`w-full flex items-center justify-center gap-1.5 rounded-xl py-2.5 px-3 text-xs sm:text-sm font-black transition cursor-pointer disabled:opacity-50 ${
+                            pack.highlight
+                              ? 'bg-gradient-to-l from-amber-400 to-yellow-300 hover:from-amber-300 hover:to-yellow-200 text-slate-950'
+                              : 'bg-gradient-to-l from-emerald-400 to-teal-400 hover:from-emerald-300 hover:to-teal-300 text-slate-950'
+                          }`}
+                        >
+                          {isBusy ? (
+                            <>
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                              <span>در حال اتصال به کافه‌بازار...</span>
+                            </>
+                          ) : (
+                            <>
+                              <CreditCard className="h-4 w-4" />
+                              <span>پرداخت با کافه‌بازار</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="rounded-xl bg-slate-950/65 border border-sky-200/15 px-3.5 py-2.5 text-[11px] text-sky-200/75 leading-relaxed">
+                پرداخت از طریق درگاه رسمی شتاب و پرداخت درون‌برنامه‌ای <span className="font-bold text-emerald-300">کافه‌بازار</span> انجام می‌شود و موجودی سودو در اکانت ابری و حافظه دستگاه ذخیره می‌گردد.
+              </div>
+            </div>
+          )}
+
           {/* TAB 0: 10 MINI COMPANION PETS (UPGRADEABLE: 10 BASE + 30 PER LEVEL) */}
           {tab === 'pets' && (
             <div className="flex flex-col gap-3.5">

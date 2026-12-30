@@ -2068,6 +2068,72 @@ class SoundEngine {
     osc.start(t);
     osc.stop(t + 0.2);
   }
+
+  /** Realistic rolling sky thunder rumble for rain & thunderstorms */
+  public playThunderRoll(intensity = 1): void {
+    if (!this.ctx || !this.sfxGain || this.sfxMuted || !this.noiseBuffer) return;
+    if (this.ctx.state !== 'running') return;
+    const t = this.ctx.currentTime;
+    const vol = Math.min(1, Math.max(0.35, intensity));
+
+    // 1. Sharp sky crackle burst
+    const crack = this.ctx.createBufferSource();
+    crack.buffer = this.noiseBuffer;
+    const crackBp = this.ctx.createBiquadFilter();
+    crackBp.type = 'bandpass';
+    crackBp.frequency.setValueAtTime(1400, t);
+    crackBp.frequency.exponentialRampToValueAtTime(260, t + 0.35);
+    crackBp.Q.value = 0.8;
+    const crackG = this.ctx.createGain();
+    crackG.gain.setValueAtTime(0.36 * vol, t);
+    crackG.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+    crack.connect(crackBp).connect(crackG).connect(this.sfxGain);
+    crack.start(t);
+    crack.stop(t + 0.42);
+
+    // 2. Deep echoing thunder rumble
+    const rumble = this.ctx.createBufferSource();
+    rumble.buffer = this.noiseBuffer;
+    rumble.loop = true;
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(240, t);
+    lp.frequency.linearRampToValueAtTime(125, t + 0.65);
+    lp.frequency.exponentialRampToValueAtTime(62, t + 2.1);
+    const rg = this.ctx.createGain();
+    rg.gain.setValueAtTime(0.001, t);
+    rg.gain.linearRampToValueAtTime(0.55 * vol, t + 0.08);
+    rg.gain.setValueAtTime(0.42 * vol, t + 0.45);
+    rg.gain.linearRampToValueAtTime(0.48 * vol, t + 0.72);
+    rg.gain.exponentialRampToValueAtTime(0.001, t + 2.15);
+    rumble.connect(lp).connect(rg).connect(this.sfxGain);
+    rumble.start(t);
+    rumble.stop(t + 2.2);
+
+    // 3. Sub-bass pressure wave
+    const sub = this.ctx.createOscillator();
+    const sg = this.ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(68, t);
+    sub.frequency.exponentialRampToValueAtTime(34, t + 0.95);
+    sg.gain.setValueAtTime(0.3 * vol, t);
+    sg.gain.exponentialRampToValueAtTime(0.001, t + 1.0);
+    sub.connect(sg).connect(this.sfxGain);
+    sub.start(t);
+    sub.stop(t + 1.05);
+  }
+
+  /** Pause/resume AudioContext when app is backgrounded to save phone battery */
+  public setBackgroundPaused(paused: boolean): void {
+    if (!this.ctx) return;
+    if (paused) {
+      if (this.ctx.state === 'running') {
+        void this.ctx.suspend().catch(() => {});
+      }
+    } else if (this.ctx.state === 'suspended') {
+      void this.ctx.resume().catch(() => {});
+    }
+  }
 }
 
 export const soundEngine = new SoundEngine();
