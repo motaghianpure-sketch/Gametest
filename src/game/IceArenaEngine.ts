@@ -15,7 +15,9 @@ import {
   GameEvent,
   GameMode,
   GameSettings,
+  GraphicsQuality,
   HeroStyle,
+  MatchRuleMode,
   MatchSnapshot,
   OffscreenIndicator,
   PlayerLoadout,
@@ -285,7 +287,7 @@ export class IceArenaEngine {
   private seaUniforms = { uTime: { value: 0 }, uWaveAmp: { value: 0.36 } };
   private puddleUniforms = { uTime: { value: 0 }, uRainIntensity: { value: 0 } };
   private puddleMesh!: THREE.InstancedMesh;
-  private puddleMat!: THREE.MeshPhysicalMaterial;
+  private puddleMat!: THREE.MeshStandardMaterial | THREE.MeshPhysicalMaterial;
   private puddles: Array<{ x: number; z: number; rx: number; rz: number; angle: number }> = [];
   private rainSplashMesh!: THREE.InstancedMesh;
   private rainSplashes: Array<{ active: boolean; x: number; z: number; life: number; maxLife: number; maxSize: number }> = [];
@@ -370,10 +372,14 @@ export class IceArenaEngine {
   // 3D Third-Person Behind-the-Character Camera Mode
   private cameraMode: CameraMode = 'topdown';
   private thirdPersonYaw = 0;
+  private thirdPersonPitch = 0.36;
+  private manualCamOrbitTimer = 0;
   private camTargetY = 0.45;
   private onCameraModeChange: ((mode: CameraMode) => void) | null = null;
+  private currentQuality: GraphicsQuality = 'medium';
 
-  // Rocket League 3D Visuals (ultra-lightweight shared geometry/materials, zero extra PointLights!)
+  // Rocket League (Gol Koochik) 3D Visuals — shown ONLY in gol_koochik mode!
+  private goalGatesGroup: THREE.Group | null = null;
   private rocketBallGroup: THREE.Group | null = null;
   private rocketBallGlowMat: THREE.MeshBasicMaterial | null = null;
   private rocketBallShadow: THREE.Mesh | null = null;
@@ -381,6 +387,13 @@ export class IceArenaEngine {
     string,
     { root: THREE.Group; orb: THREE.Mesh; ringMat: THREE.MeshBasicMaterial }
   >();
+
+  // Capture the Flag 3D Pedestals & Fluttering Team Flags — shown ONLY in capture_flag mode!
+  private flagPedestalsGroup: THREE.Group | null = null;
+  private teamFlagVisuals: Record<
+    TeamId,
+    { root: THREE.Group; cloth: THREE.Mesh; beaconRing: THREE.Mesh }
+  > | null = null;
 
   private victorySoundPlayed = false;
   private suspended = false;
@@ -581,7 +594,7 @@ export class IceArenaEngine {
     const key = new THREE.DirectionalLight(0xfff7e6, 2.55);
     key.position.set(30, 50, 24);
     key.castShadow = !this.isSoftwareGl;
-    const shadowRes = this.isMobile ? 512 : 2048;
+    const shadowRes = this.isMobile ? 512 : 1024;
     key.shadow.mapSize.width = shadowRes;
     key.shadow.mapSize.height = shadowRes;
     key.shadow.camera.near = 12;
@@ -1232,11 +1245,97 @@ export class IceArenaEngine {
       rightNet.position.set(backX * 0.5, height * 0.5, halfW);
       gate.add(rightNet);
 
-      this.scene.add(gate);
+      this.goalGatesGroup!.add(gate);
     };
+
+    this.goalGatesGroup = new THREE.Group();
+    this.goalGatesGroup.visible = false;
+    this.scene.add(this.goalGatesGroup);
 
     buildGoalGate(-57, 1, 0x22d3ee); // Blue Team Goal (Cyan Neon)
     buildGoalGate(57, -1, 0xf43f5e); // Red Team Goal (Crimson Neon)
+
+    // Build Capture the Flag 3D Team Pedestals & Fluttering Flags (shown ONLY in capture_flag mode!)
+    this.flagPedestalsGroup = new THREE.Group();
+    this.flagPedestalsGroup.visible = false;
+    this.scene.add(this.flagPedestalsGroup);
+
+    const makeFlagSet = (team: TeamId, homeX: number, homeZ: number, hex: number) => {
+      // Glowing Home Capture Pedestal
+      const ped = new THREE.Group();
+      ped.position.set(homeX, 0.05, homeZ);
+      const pad = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.6, 3.0, 0.24, 16),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.72 })
+      );
+      pad.position.y = 0.12;
+      const glowRing = new THREE.Mesh(
+        new THREE.RingGeometry(2.2, 2.75, 24).rotateX(-Math.PI * 0.5),
+        new THREE.MeshBasicMaterial({
+          color: hex,
+          transparent: true,
+          opacity: 0.9,
+          side: THREE.DoubleSide,
+        })
+      );
+      glowRing.position.y = 0.26;
+      const outerZone = new THREE.Mesh(
+        new THREE.RingGeometry(4.9, 5.4, 28).rotateX(-Math.PI * 0.5),
+        new THREE.MeshBasicMaterial({
+          color: hex,
+          transparent: true,
+          opacity: 0.38,
+          side: THREE.DoubleSide,
+        })
+      );
+      outerZone.position.y = 0.08;
+      ped.add(pad, glowRing, outerZone);
+      this.flagPedestalsGroup!.add(ped);
+
+      // Movable 3D Flag (Pole + Emblem Finial + Fluttering Cloth Banner + Ground Beacon)
+      const root = new THREE.Group();
+      root.position.set(homeX, 0.15, homeZ);
+      root.visible = false;
+
+      const pole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.09, 0.11, 4.4, 8),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.25, metalness: 0.85 })
+      );
+      pole.position.y = 2.2;
+      const finial = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.32, 0),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a })
+      );
+      finial.position.y = 4.55;
+      const cloth = new THREE.Mesh(
+        new THREE.BoxGeometry(0.08, 1.35, 2.1),
+        new THREE.MeshStandardMaterial({
+          color: hex,
+          emissive: hex,
+          emissiveIntensity: 0.72,
+          roughness: 0.35,
+        })
+      );
+      cloth.position.set(0, 3.6, 1.1);
+      const beaconRing = new THREE.Mesh(
+        new THREE.RingGeometry(1.15, 1.65, 18).rotateX(-Math.PI * 0.5),
+        new THREE.MeshBasicMaterial({
+          color: hex,
+          transparent: true,
+          opacity: 0.82,
+          side: THREE.DoubleSide,
+        })
+      );
+      beaconRing.position.y = 0.1;
+      root.add(pole, finial, cloth, beaconRing);
+      this.scene.add(root);
+      return { root, cloth, beaconRing };
+    };
+
+    this.teamFlagVisuals = {
+      blue: makeFlagSet('blue', -45, 0, 0x22d3ee),
+      red: makeFlagSet('red', 45, 0, 0xf43f5e),
+    };
 
     // 2. Giant Glowing Hexagonal Rocket League Ball (3-part composite mesh + grounded contact shadow)
     const ballGroup = new THREE.Group();
@@ -1643,6 +1742,7 @@ export class IceArenaEngine {
   }
 
   public applySettings(settings: GameSettings): void {
+    this.currentQuality = settings.quality;
     this.camZoomHeight = THREE.MathUtils.clamp(settings.cameraZoom, 20, 34);
     this.bloomEnabled = settings.bloom && settings.quality === 'high' && !this.isMobile;
     if (this.bloomPass) {
@@ -1651,14 +1751,14 @@ export class IceArenaEngine {
     if (!this.isSoftwareGl) {
       const dprCap = this.isMobile
         ? settings.quality === 'high'
-          ? 1.4
+          ? 1.15
           : settings.quality === 'medium'
-            ? 1.1
-            : 0.85
+            ? 0.95
+            : 0.8
         : settings.quality === 'high'
-          ? 1.65
+          ? 1.5
           : settings.quality === 'medium'
-            ? 1.25
+            ? 1.2
             : 1.0;
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
       const useShadows = settings.quality !== 'fast';
@@ -1897,22 +1997,34 @@ export class IceArenaEngine {
     this.scene.add(this.weatherMesh);
 
     // 5. GPU-Instanced Reflective Rain Puddles with Live Animated Rain-Ripple Normal/Specular Shader!
-    const puddleCount = this.isMobile ? 16 : 28;
-    const pudGeo = new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2);
-    this.puddleMat = new THREE.MeshPhysicalMaterial({
-      color: 0x38bdf8,
-      roughness: 0.03,
-      metalness: 0.42,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.02,
-      envMapIntensity: 2.35,
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -1,
-    });
+    const puddleCount = this.isMobile ? 12 : 24;
+    const pudGeo = new THREE.CircleGeometry(1, this.isMobile ? 14 : 20).rotateX(-Math.PI / 2);
+    this.puddleMat = this.isMobile
+      ? new THREE.MeshStandardMaterial({
+          color: 0x38bdf8,
+          roughness: 0.08,
+          metalness: 0.45,
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+          polygonOffsetUnits: -1,
+        })
+      : new THREE.MeshPhysicalMaterial({
+          color: 0x38bdf8,
+          roughness: 0.03,
+          metalness: 0.42,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.02,
+          envMapIntensity: 2.35,
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+          polygonOffsetUnits: -1,
+        });
     this.puddleMat.onBeforeCompile = (shader) => {
       shader.uniforms.uTime = this.puddleUniforms.uTime;
       shader.uniforms.uRainIntensity = this.puddleUniforms.uRainIntensity;
@@ -2142,7 +2254,8 @@ export class IceArenaEngine {
     difficulty: Difficulty,
     realm: RealmId,
     loadout?: PlayerLoadout,
-    teamSize = 4
+    teamSize = 4,
+    ruleMode: MatchRuleMode = 'classic'
   ): void {
     this.clearDynamicEntities();
     this.mode = 'offline';
@@ -2161,7 +2274,8 @@ export class IceArenaEngine {
       difficulty,
       realm,
       loadout ?? this.previewLoadout,
-      teamSize
+      teamSize,
+      ruleMode
     );
     this.currentSnapshot = this.offlineSim.getSnapshot(true);
     this.applyRealm(realm);
@@ -2276,7 +2390,23 @@ export class IceArenaEngine {
       if (me) {
         this.thirdPersonYaw = me.facing;
       }
+      this.thirdPersonPitch = 0.36;
+      this.manualCamOrbitTimer = 0;
     }
+  }
+
+  /** Smoothly orbit 3D third-person camera yaw & pitch (called by touch drag with opposite finger or mouse drag) */
+  public orbitCameraBy(deltaYaw: number, deltaPitch = 0): void {
+    if (this.cameraMode !== 'third_person') return;
+    this.thirdPersonYaw -= deltaYaw;
+    while (this.thirdPersonYaw > Math.PI) this.thirdPersonYaw -= Math.PI * 2;
+    while (this.thirdPersonYaw < -Math.PI) this.thirdPersonYaw += Math.PI * 2;
+    this.thirdPersonPitch = THREE.MathUtils.clamp(
+      this.thirdPersonPitch + deltaPitch,
+      0.18,
+      0.64
+    );
+    this.manualCamOrbitTimer = 1.75;
   }
 
   public getCameraMode(): CameraMode {
@@ -3267,6 +3397,40 @@ export class IceArenaEngine {
           3.4,
           ev.z
         );
+      } else if (ev.type === 'flag_pickup') {
+        const col = ev.team === 'blue' ? 0x22d3ee : 0xf43f5e;
+        this.spawnBurst(ev.x, 1.8, ev.z, 18, col, 10, 0.9, 6);
+        this.spawnShockwave(ev.x, ev.z, col, 5.5, 0.42);
+        soundEngine.playFlagPickup();
+        const txt = `${ev.scorerName ? `${ev.scorerName}: ` : ''}پرچم دشمن را برداشت! 🚩`;
+        this.pushSpeakerFeed(ev.actorId, txt, ev.team === 'blue' ? '#22d3ee' : '#fb7185');
+        this.spawnSpeechCloud('پرچم گرفته شد! 🚩', '#fde047', 2.0, ev.actorId, ev.x, 3.5, ev.z);
+      } else if (ev.type === 'flag_capture') {
+        const col = ev.team === 'blue' ? 0x22d3ee : 0xf43f5e;
+        this.spawnBurst(ev.x, 2.4, ev.z, 34, col, 20, 1.4, 10);
+        this.spawnBurst(ev.x, 2.8, ev.z, 20, 0xfacc15, 16, 1.2, 9);
+        this.spawnShockwave(ev.x, ev.z, col, 18, 0.65);
+        this.shakeIntensity = 1.4;
+        soundEngine.playFlagCapture();
+        const txt = `${ev.scorerName ? `${ev.scorerName}: ` : ''}فتح پرچم! 🚩 (+۸۰ سودو)`;
+        const localF = this.currentSnapshot?.fighters.find((f) => f.id === this.localPlayerId);
+        if (localF) {
+          this.spawnSpeechCloud(txt, '#fde047', 2.9, localF.id, localF.x, 3.85, localF.z);
+        }
+        this.pushSpeakerFeed(ev.actorId, txt, ev.team === 'blue' ? '#22d3ee' : '#fb7185');
+      } else if (ev.type === 'flag_drop') {
+        this.spawnBurst(ev.x, 1.2, ev.z, 12, 0xfbbf24, 9, 0.8, 5);
+        soundEngine.playFlagDrop();
+        this.spawnSpeechCloud('پرچم افتاد!', '#fbbf24', 1.6, undefined, ev.x, 2.8, ev.z);
+      } else if (ev.type === 'flag_return') {
+        const col = ev.team === 'blue' ? 0x22d3ee : 0xf43f5e;
+        this.spawnShockwave(ev.x, ev.z, col, 5.0, 0.38);
+        soundEngine.playFlagDrop();
+        this.pushSpeakerFeed(
+          ev.actorId,
+          'پرچم به پایگاه بازگشت! 🛡️',
+          ev.team === 'blue' ? '#22d3ee' : '#fb7185'
+        );
       }
     }
   }
@@ -3295,9 +3459,9 @@ export class IceArenaEngine {
       moveX = inForward * sinY - inRight * cosY;
       moveZ = inForward * cosY + inRight * sinY;
 
-      // Smoothly orbit 3D behind-the-back camera when steering left/right
-      if (Math.abs(inRight) > 0.14) {
-        this.thirdPersonYaw -= inRight * dt * (inForward >= -0.1 ? 1.65 : 1.15);
+      // Only gently drift camera when player is NOT manually orbiting with opposite finger!
+      if (this.manualCamOrbitTimer <= 0 && Math.abs(inRight) > 0.2 && inForward > 0.25) {
+        this.thirdPersonYaw -= inRight * dt * 0.55;
       }
     }
 
@@ -3324,16 +3488,26 @@ export class IceArenaEngine {
       }
     } else {
       this.aimStick.autoSwingAccum = 0.28;
-      if (me && this.pointerNdc.active && Math.hypot(this.touchMove.x, this.touchMove.z) < 0.05) {
+      if (
+        !inThirdPerson &&
+        me &&
+        this.pointerNdc.active &&
+        Math.hypot(this.touchMove.x, this.touchMove.z) < 0.05
+      ) {
         _ndc.set(this.pointerNdc.x, this.pointerNdc.y);
         _raycaster.setFromCamera(_ndc, this.camera);
         if (_raycaster.ray.intersectPlane(_groundPlane, _aimHit)) {
           aimAngle = Math.atan2(_aimHit.x - me.x, _aimHit.z - me.z);
         }
+      } else if (
+        inThirdPerson &&
+        (this.edgeSwing || this.edgeSmash || this.edgeHook || this.edgeDash)
+      ) {
+        // In 3D third-person, tapping an attack/hook aims cleanly along the camera forward view!
+        aimAngle = this.thirdPersonYaw;
       }
 
       // Fair Auto-Attack: Automatically attacks when a valid target enters TRUE effective weapon range
-      // (strictly honors real melee/ranged reach, cooldowns, invisibility, flight, and symmetric bot rules!)
       if (
         me &&
         me.alive &&
@@ -3355,10 +3529,15 @@ export class IceArenaEngine {
           sw?.id === 'laser_sniper' ||
           sw?.id === 'plasma_rpg' ||
           sw?.id === 'railgun_x' ||
-          sw?.id === 'tesla_cannon';
+          sw?.id === 'tesla_cannon' ||
+          sw?.id === 'venom_crossbow' ||
+          sw?.id === 'phoenix_cannon';
         const effectiveRange = me.mountedTurretId
           ? 98
-          : sw?.id === 'laser_sniper' || sw?.id === 'railgun_x' || heroPreset.weapon === 'rifle'
+          : sw?.id === 'laser_sniper' ||
+              sw?.id === 'railgun_x' ||
+              sw?.id === 'venom_crossbow' ||
+              heroPreset.weapon === 'rifle'
             ? 15.8
             : sw?.id === 'hell_shotgun'
               ? 8.8
@@ -3515,7 +3694,8 @@ export class IceArenaEngine {
           f.skinId,
           f.specialWeaponId,
           f.customHero,
-          f.armorId
+          f.armorId,
+          this.isMobile || this.currentQuality !== 'high'
         );
         this.scene.add(rig.root);
         this.heroRigs.set(f.id, rig);
@@ -4830,8 +5010,16 @@ export class IceArenaEngine {
   }
 
   private syncRocketLeagueVisuals(snap: MatchSnapshot, dt: number): void {
+    const isGolKoochik = snap.ruleMode === 'gol_koochik';
+    const isCtf = snap.ruleMode === 'capture_flag';
+
+    // Show Goal Gates ONLY in Gol Koochik mode!
+    if (this.goalGatesGroup) {
+      this.goalGatesGroup.visible = isGolKoochik;
+    }
+
     // 1. Giant Glowing Rocket Ball
-    const ball = snap.rocketBall;
+    const ball = isGolKoochik ? snap.rocketBall : null;
     if (this.rocketBallGroup && this.rocketBallShadow) {
       if (ball && ball.respawnTimer <= 0) {
         this.rocketBallGroup.visible = true;
@@ -4852,13 +5040,16 @@ export class IceArenaEngine {
           this.rocketBallGlowMat.color.setHex(glowHex);
         }
 
-        // Contact shadow shrinks & softens gracefully with aerial height
         const heightScale = Math.max(0.45, 1.0 - (by - ball.radius) * 0.06);
         this.rocketBallShadow.position.set(bx, 0.05, bz);
         this.rocketBallShadow.scale.set(heightScale, heightScale, 1);
 
-        // Physics-based water spray when the giant Rocket Ball rolls fast through rain puddles!
-        if (this.surfaceWetness > 0.22 && by <= ball.radius + 0.35 && Math.hypot(ball.vx, ball.vz) > 4.5 && Math.random() < 0.24) {
+        if (
+          this.surfaceWetness > 0.22 &&
+          by <= ball.radius + 0.35 &&
+          Math.hypot(ball.vx, ball.vz) > 4.5 &&
+          Math.random() < 0.24
+        ) {
           this.spawnRainSplashAt(bx, bz, 1.35);
           this.spawnBurst(bx, 0.25, bz, 2, 0xbae6fd, 5.5, 0.55, 12);
         }
@@ -4868,8 +5059,12 @@ export class IceArenaEngine {
       }
     }
 
-    // 2. Six Hexagonal Glowing Boost Pads
-    const pads = snap.boostPads ?? [];
+    // 2. Six Hexagonal Glowing Boost Pads (visible ONLY in Gol Koochik!)
+    const pads = isGolKoochik ? (snap.boostPads ?? []) : [];
+    const activePadIds = new Set(pads.map((p) => p.id));
+    for (const [id, vis] of this.boostPadVisuals.entries()) {
+      vis.root.visible = isGolKoochik && activePadIds.has(id);
+    }
     for (const pad of pads) {
       let vis = this.boostPadVisuals.get(pad.id);
       if (!vis) {
@@ -4915,6 +5110,7 @@ export class IceArenaEngine {
         this.boostPadVisuals.set(pad.id, vis);
       }
 
+      vis.root.visible = true;
       vis.orb.visible = pad.active;
       if (pad.active) {
         vis.orb.rotation.y = this.elapsed * 2.8;
@@ -4925,6 +5121,50 @@ export class IceArenaEngine {
         vis.ringMat.color.setHex(0x475569);
         vis.ringMat.opacity = 0.38;
       }
+    }
+
+    // 3. Capture the Flag 3D Team Pedestals & Fluttering Flags (visible ONLY in capture_flag!)
+    if (this.flagPedestalsGroup) {
+      this.flagPedestalsGroup.visible = isCtf;
+    }
+    if (this.teamFlagVisuals) {
+      const flags = isCtf ? snap.teamFlags : null;
+      (['blue', 'red'] as TeamId[]).forEach((team) => {
+        const vis = this.teamFlagVisuals![team];
+        const fState = flags ? flags[team] : null;
+        if (!fState) {
+          vis.root.visible = false;
+          return;
+        }
+        vis.root.visible = true;
+        // Flutter animation
+        vis.cloth.rotation.y = Math.sin(this.elapsed * 7.5 + (team === 'blue' ? 0 : 2)) * 0.28;
+
+        if (fState.status === 'carried' && fState.carrierId) {
+          const vp = this.heroVisualPos.get(fState.carrierId);
+          const carrier = snap.fighters.find((item) => item.id === fState.carrierId);
+          const cx = vp ? vp.x : fState.x;
+          const cz = vp ? vp.z : fState.z;
+          const cFacing = vp ? vp.facing : (carrier?.facing ?? 0);
+          vis.root.position.set(
+            cx - Math.sin(cFacing) * 0.7,
+            1.45,
+            cz - Math.cos(cFacing) * 0.7
+          );
+          vis.root.rotation.set(-0.22, cFacing + Math.PI, 0);
+          vis.beaconRing.visible = false;
+        } else if (fState.status === 'dropped') {
+          vis.root.position.set(fState.x, 0.25, fState.z);
+          vis.root.rotation.set(0.32, this.elapsed * 2.2, 0.14);
+          vis.beaconRing.visible = true;
+          const pulse = 1 + Math.sin(this.elapsed * 8) * 0.22;
+          vis.beaconRing.scale.set(pulse, pulse, 1);
+        } else {
+          vis.root.position.set(fState.homeX, 0.16, fState.homeZ);
+          vis.root.rotation.set(0, team === 'blue' ? Math.PI * 0.5 : -Math.PI * 0.5, 0);
+          vis.beaconRing.visible = false;
+        }
+      });
     }
   }
 
@@ -5622,30 +5862,32 @@ export class IceArenaEngine {
     // 3D THIRD-PERSON BEHIND-THE-CHARACTER CAMERA MODE!
     // =========================================================================
     if (this.cameraMode === 'third_person' && me && meState && !onTurret) {
+      if (this.manualCamOrbitTimer > 0) {
+        this.manualCamOrbitTimer = Math.max(0, this.manualCamOrbitTimer - dt);
+      }
       const speed = Math.hypot(meState.vx, meState.vz);
       const jumpLift = meState.jumpY ?? 0;
       const flyLift = (meState.flyTimer ?? 0) > 0 ? 1.85 : 0;
 
-      // Gently align camera behind hero's travel direction when sprinting forward or aiming
+      // Gently align camera behind hero ONLY when sprinting forward AND player isn't manually orbiting!
       const sinCam = Math.sin(this.thirdPersonYaw);
       const cosCam = Math.cos(this.thirdPersonYaw);
       const forwardDot = meState.vx * sinCam + meState.vz * cosCam;
-      if (speed > 2.8 && forwardDot > 1.2) {
+      if (this.manualCamOrbitTimer <= 0 && speed > 3.2 && forwardDot > 2.0) {
         const moveAng = Math.atan2(meState.vx, meState.vz);
         let diff = moveAng - this.thirdPersonYaw;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        this.thirdPersonYaw += diff * Math.min(1, dt * (meState.boosting ? 3.8 : 2.1));
+        this.thirdPersonYaw += diff * Math.min(1, dt * (meState.boosting ? 2.4 : 1.15));
       }
 
-      const backDist =
-        THREE.MathUtils.clamp(this.camZoomHeight * 0.42, 8.6, 13.8) +
+      const orbitDist =
+        THREE.MathUtils.clamp(this.camZoomHeight * 0.44, 9.0, 14.2) +
         (meState.boosting ? 1.55 : 0) +
         (meState.dashTimer > 0 ? 1.15 : 0);
+      const horizDist = Math.cos(this.thirdPersonPitch) * orbitDist;
       const camH =
-        THREE.MathUtils.clamp(this.camZoomHeight * 0.21, 4.4, 6.2) +
-        jumpLift * 0.55 +
-        flyLift;
+        1.55 + Math.sin(this.thirdPersonPitch) * orbitDist + jumpLift * 0.55 + flyLift;
 
       const targetFov = meState.boosting
         ? 66
@@ -5660,15 +5902,15 @@ export class IceArenaEngine {
 
       const yawSin = Math.sin(this.thirdPersonYaw);
       const yawCos = Math.cos(this.thirdPersonYaw);
-      const desiredCamX = me.x - yawSin * backDist;
+      const desiredCamX = me.x - yawSin * horizDist;
       const desiredCamY = camH;
-      const desiredCamZ = me.z - yawCos * backDist;
+      const desiredCamZ = me.z - yawCos * horizDist;
 
-      this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, desiredCamX, 10.5, dt);
-      this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, desiredCamY, 10.5, dt);
-      this.camera.position.z = THREE.MathUtils.damp(this.camera.position.z, desiredCamZ, 10.5, dt);
+      this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, desiredCamX, 11.5, dt);
+      this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, desiredCamY, 11.5, dt);
+      this.camera.position.z = THREE.MathUtils.damp(this.camera.position.z, desiredCamZ, 11.5, dt);
 
-      const lookAhead = meState.boosting ? 6.2 : 4.8;
+      const lookAhead = meState.boosting ? 6.2 : 4.6;
       this.camTarget.x = THREE.MathUtils.damp(this.camTarget.x, me.x + yawSin * lookAhead, 12.0, dt);
       this.camTarget.z = THREE.MathUtils.damp(this.camTarget.z, me.z + yawCos * lookAhead, 12.0, dt);
       this.camTargetY = THREE.MathUtils.damp(
@@ -5966,10 +6208,10 @@ export class IceArenaEngine {
 
     const now = performance.now();
 
-    // Battery & Menu Lag Optimization: when sitting on Title/Lobby/Pause menus, pace background 3D to ~20 FPS!
-    // This eliminates menu scroll/tap stutter and cuts idle mobile GPU power by ~65%.
-    if (!this.active || this.paused) {
-      if (now - this.lastMenuRenderTime < 50) {
+    // Menu & Pause Lag Fix: pace background 3D to ~15 FPS and bypass heavy post-processing/shadows!
+    const inMenuOrPause = !this.active || this.paused;
+    if (inMenuOrPause) {
+      if (now - this.lastMenuRenderTime < 66) {
         if (!this.isSoftwareGl) {
           this.frameId = requestAnimationFrame(this.tick);
         }
@@ -6055,18 +6297,22 @@ export class IceArenaEngine {
         }
       }
 
-      // Automatic Adaptive FPS Guard for mid-range devices: smoothly trims GPU load if FPS dips below ~32
-      if (!this.isSoftwareGl && rawDt > 0.031) {
+      // Fast Adaptive FPS Guard: automatically scales down GPU load within 1.0s if frame time drops below ~35 FPS
+      if (!this.isSoftwareGl && rawDt > 0.028) {
         this.slowFrameAccum += rawDt;
-        if (this.slowFrameAccum > 1.8 && this.autoPerfStep < 2) {
+        if (this.slowFrameAccum > 1.0 && this.autoPerfStep < 3) {
           this.slowFrameAccum = 0;
           this.autoPerfStep++;
           const curPr = this.renderer.getPixelRatio();
-          const nextPr = Math.max(0.85, curPr - 0.15);
+          const nextPr = Math.max(0.75, curPr - 0.15);
           if (nextPr < curPr - 0.02) {
             this.renderer.setPixelRatio(nextPr);
           }
-          if (this.autoPerfStep >= 2 && this.isMobile) {
+          if (this.autoPerfStep >= 1 && this.bloomEnabled) {
+            this.bloomEnabled = false;
+            if (this.bloomPass) this.bloomPass.strength = 0;
+          }
+          if (this.autoPerfStep >= 2) {
             this.renderer.shadowMap.enabled = false;
             this.keyLight.castShadow = false;
           }
@@ -6076,16 +6322,26 @@ export class IceArenaEngine {
       }
     }
 
-    this.updateParticlesAndEnvironment(dt);
+    if (!inMenuOrPause) {
+      this.updateParticlesAndEnvironment(dt);
+    }
     this.updateCamera(dt);
-    this.updateSpeechClouds(dt);
+    if (!inMenuOrPause) {
+      this.updateSpeechClouds(dt);
+    }
 
-    // Mobile throttled shadow map refresh (every 3rd rendered frame) for smooth FPS & cool battery
-    if (this.isMobile && !this.isSoftwareGl && this.renderer.shadowMap.enabled && this.frameCounter % 3 === 0) {
+    // Mobile throttled shadow map refresh (every 4th active frame) for smooth FPS & cool battery
+    if (
+      !inMenuOrPause &&
+      this.isMobile &&
+      !this.isSoftwareGl &&
+      this.renderer.shadowMap.enabled &&
+      this.frameCounter % 4 === 0
+    ) {
       this.renderer.shadowMap.needsUpdate = true;
     }
 
-    if (this.composer && this.bloomEnabled && !this.isSoftwareGl) {
+    if (!inMenuOrPause && this.composer && this.bloomEnabled && !this.isSoftwareGl) {
       this.composer.render();
     } else {
       this.renderer.render(this.scene, this.camera);

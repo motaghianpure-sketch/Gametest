@@ -252,6 +252,22 @@ function buildNormalMapFromHeightCanvas(
   return tex;
 }
 
+let sharedPreviewTexturePack: VoxelTexturePack | null = null;
+const HERO_NORMAL_SCALE_SM = new THREE.Vector2(0.35, 0.35);
+const HERO_NORMAL_SCALE_MD = new THREE.Vector2(0.55, 0.55);
+const HERO_NORMAL_SCALE_LG = new THREE.Vector2(0.75, 0.75);
+
+/**
+ * Lightweight cached texture pack for Shop & Hero Preview modals.
+ * Avoids regenerating 20+ procedural 512x512 canvases on every modal open or tab switch!
+ */
+export function getSharedPreviewTexturePack(): VoxelTexturePack {
+  if (!sharedPreviewTexturePack) {
+    sharedPreviewTexturePack = createVoxelTexturePack(1);
+  }
+  return sharedPreviewTexturePack;
+}
+
 export function createVoxelTexturePack(maxAnisotropy: number): VoxelTexturePack {
   // 1. 32-BIT HD PIXEL ART Frosted Glacier Ice Slabs (fine 2px micro-pixels, 10-tone 32-bit shading, luminous bevels & crystalline cracks!)
   const glacierFloor = makePixelCanvasTexture(
@@ -1682,7 +1698,8 @@ export function createHeroVoxelModel(
   skinId?: SkinId | 'none',
   specialWeaponId?: SpecialWeaponId | 'none',
   customHero?: CustomHeroConfig,
-  armorId?: ArmorId | 'none'
+  armorId?: ArmorId | 'none',
+  lowPower = false
 ): HeroRig {
   const visualKey = getHeroVisualKey(team, style, skinId, specialWeaponId, customHero, armorId);
   const skin = getSkinPreset(skinId);
@@ -1749,7 +1766,7 @@ export function createHeroVoxelModel(
   root.add(iceRefl);
 
   const teamRing = new THREE.Mesh(
-    new THREE.RingGeometry(0.78, 0.96, 28).rotateX(-Math.PI / 2),
+    new THREE.RingGeometry(0.78, 0.96, lowPower ? 18 : 28).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({
       color: brightRingCol,
       transparent: true,
@@ -1761,45 +1778,58 @@ export function createHeroVoxelModel(
   teamRing.position.y = 0.036;
   root.add(teamRing);
 
-  // 2. 64-Bit Detailed PBR Ice Skates (rubberized leather boot, armored shin cuff, mirror chrome steel blade!)
+  // 2. 64-Bit Detailed PBR Ice Skates (fast MeshStandardMaterial on mobile/lowPower, Physical clearcoat on desktop High!)
   const bootMat = registerMat(
     new THREE.MeshStandardMaterial({
       color: 0x1e293b,
       map: textures.heroCloth,
-      normalMap: textures.heroNormal,
-      normalScale: new THREE.Vector2(0.55, 0.55),
-      roughnessMap: textures.heroRoughness,
+      normalMap: lowPower ? null : textures.heroNormal,
+      normalScale: HERO_NORMAL_SCALE_MD,
+      roughnessMap: lowPower ? null : textures.heroRoughness,
       roughness: 0.76,
       metalness: 0.08,
     })
   );
-  const bladeMat = new THREE.MeshPhysicalMaterial({
-    color: 0xf1f5f9,
-    map: textures.heroMetal,
-    normalMap: textures.heroNormal,
-    normalScale: new THREE.Vector2(0.35, 0.35),
-    roughness: 0.09,
-    metalness: 0.96,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.06,
-    envMapIntensity: 1.45,
-  });
+  const bladeMat = lowPower
+    ? new THREE.MeshStandardMaterial({
+        color: 0xf1f5f9,
+        map: textures.heroMetal,
+        roughness: 0.16,
+        metalness: 0.88,
+      })
+    : new THREE.MeshPhysicalMaterial({
+        color: 0xf1f5f9,
+        map: textures.heroMetal,
+        normalMap: textures.heroNormal,
+        normalScale: HERO_NORMAL_SCALE_SM,
+        roughness: 0.09,
+        metalness: 0.96,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.06,
+        envMapIntensity: 1.45,
+      });
 
-  const makeSkate = (xPos: number) => {
-    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, 0.48), bootMat);
-    boot.position.set(xPos, 0.18, 0);
-    boot.castShadow = true;
-    const shinCuff = new THREE.Mesh(
-      new THREE.BoxGeometry(0.34, 0.08, 0.34),
-      new THREE.MeshPhysicalMaterial({
+  const shinCuffMat = lowPower
+    ? new THREE.MeshStandardMaterial({
+        color: team === 'blue' ? 0x38bdf8 : 0xfb7185,
+        map: textures.heroMetal,
+        roughness: 0.3,
+        metalness: 0.62,
+      })
+    : new THREE.MeshPhysicalMaterial({
         color: team === 'blue' ? 0x38bdf8 : 0xfb7185,
         map: textures.heroMetal,
         roughness: 0.26,
         metalness: 0.65,
         clearcoat: 0.85,
         clearcoatRoughness: 0.12,
-      })
-    );
+      });
+
+  const makeSkate = (xPos: number) => {
+    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, 0.48), bootMat);
+    boot.position.set(xPos, 0.18, 0);
+    boot.castShadow = !lowPower;
+    const shinCuff = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.08, 0.34), shinCuffMat);
     shinCuff.position.set(0, 0.13, -0.02);
     const toeCap = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.1, 0.14), bladeMat);
     toeCap.position.set(0, -0.05, 0.19);
@@ -1812,35 +1842,49 @@ export function createHeroVoxelModel(
   const rightFoot = makeSkate(0.22);
   bodyGroup.add(leftFoot, rightFoot);
 
-  // 3. 64-Bit PBR Textured Character Body (Clearcoat Gold, Brushed Chrome Iron, Matte Leather, Velvet Cloth)
+  // 3. 64-Bit PBR Textured Character Body (Clearcoat on high desktop; crisp fast PBR on mobile/medium!)
   const teamBandCol = team === 'blue' ? 0x0ea5e9 : 0xe11d48;
   const goldMat = registerMat(
-    new THREE.MeshPhysicalMaterial({
-      color: 0xfbbf24,
-      map: textures.heroMetal,
-      normalMap: textures.heroNormal,
-      normalScale: new THREE.Vector2(0.75, 0.75),
-      roughnessMap: textures.heroRoughness,
-      roughness: 0.18,
-      metalness: 0.94,
-      clearcoat: 0.9,
-      clearcoatRoughness: 0.1,
-      envMapIntensity: 1.4,
-    })
+    lowPower
+      ? new THREE.MeshStandardMaterial({
+          color: 0xfbbf24,
+          map: textures.heroMetal,
+          roughness: 0.22,
+          metalness: 0.88,
+        })
+      : new THREE.MeshPhysicalMaterial({
+          color: 0xfbbf24,
+          map: textures.heroMetal,
+          normalMap: textures.heroNormal,
+          normalScale: HERO_NORMAL_SCALE_LG,
+          roughnessMap: textures.heroRoughness,
+          roughness: 0.18,
+          metalness: 0.94,
+          clearcoat: 0.9,
+          clearcoatRoughness: 0.1,
+          envMapIntensity: 1.4,
+        })
   );
   const ironArmorMat = registerMat(
-    new THREE.MeshPhysicalMaterial({
-      color: 0x475569,
-      map: textures.heroMetal,
-      normalMap: textures.heroNormal,
-      normalScale: new THREE.Vector2(0.85, 0.85),
-      roughnessMap: textures.heroRoughness,
-      roughness: 0.26,
-      metalness: 0.88,
-      clearcoat: 0.72,
-      clearcoatRoughness: 0.16,
-      envMapIntensity: 1.32,
-    })
+    lowPower
+      ? new THREE.MeshStandardMaterial({
+          color: 0x475569,
+          map: textures.heroMetal,
+          roughness: 0.3,
+          metalness: 0.82,
+        })
+      : new THREE.MeshPhysicalMaterial({
+          color: 0x475569,
+          map: textures.heroMetal,
+          normalMap: textures.heroNormal,
+          normalScale: HERO_NORMAL_SCALE_LG,
+          roughnessMap: textures.heroRoughness,
+          roughness: 0.26,
+          metalness: 0.88,
+          clearcoat: 0.72,
+          clearcoatRoughness: 0.16,
+          envMapIntensity: 1.32,
+        })
   );
   const furMat = registerMat(
     new THREE.MeshStandardMaterial({
@@ -1940,12 +1984,12 @@ export function createHeroVoxelModel(
     emissiveIntensity = 0
   ) =>
     registerMat(
-      useMetal
+      useMetal && !lowPower
         ? new THREE.MeshPhysicalMaterial({
             color,
             map: textures.heroMetal,
             normalMap: textures.heroNormal,
-            normalScale: new THREE.Vector2(0.7, 0.7),
+            normalScale: HERO_NORMAL_SCALE_LG,
             roughnessMap: textures.heroRoughness,
             roughness,
             metalness,
@@ -1956,10 +2000,10 @@ export function createHeroVoxelModel(
           })
         : new THREE.MeshStandardMaterial({
             color,
-            map: textures.heroCloth,
-            normalMap: textures.heroNormal,
-            normalScale: new THREE.Vector2(0.52, 0.52),
-            roughnessMap: textures.heroRoughness,
+            map: useMetal ? textures.heroMetal : textures.heroCloth,
+            normalMap: lowPower ? null : textures.heroNormal,
+            normalScale: HERO_NORMAL_SCALE_MD,
+            roughnessMap: lowPower ? null : textures.heroRoughness,
             roughness,
             metalness,
             ...(emissive ? { emissive, emissiveIntensity } : {}),
@@ -2030,6 +2074,24 @@ export function createHeroVoxelModel(
   } else if (style === 'arash') {
     torsoMat = make64TorsoMat(0x1e3a8a, 0.3, 0.66, true, new THREE.Color(0x38bdf8), 0.24);
     sleeveCol = 0x0369a1;
+  } else if (style === 'farhad_kuh') {
+    torsoMat = make64TorsoMat(0x334155, 0.42, 0.52, true, new THREE.Color(0x34d399), 0.16);
+    sleeveCol = 0x475569;
+  } else if (style === 'kaveh_ahan') {
+    torsoMat = make64TorsoMat(0x7c2d12, 0.38, 0.62, true, new THREE.Color(0xf97316), 0.22);
+    sleeveCol = 0x9a3412;
+  } else if (style === 'gordafarid') {
+    torsoMat = make64TorsoMat(0x9f1239, 0.34, 0.64, true, new THREE.Color(0xf43f5e), 0.2);
+    sleeveCol = 0xbe123c;
+  } else if (style === 'esfandiar') {
+    torsoMat = make64TorsoMat(0xb45309, 0.24, 0.85, true, new THREE.Color(0xfbbf24), 0.3);
+    sleeveCol = 0xd97706;
+  } else if (style === 'sohrab') {
+    torsoMat = make64TorsoMat(0x1d4ed8, 0.26, 0.78, true, new THREE.Color(0x38bdf8), 0.28);
+    sleeveCol = 0x0284c7;
+  } else if (style === 'div_sefid') {
+    torsoMat = make64TorsoMat(0xe2e8f0, 0.32, 0.58, true, new THREE.Color(0x67e8f9), 0.32);
+    sleeveCol = 0x94a3b8;
   } else {
     torsoMat = registerMat(
       new THREE.MeshStandardMaterial({
@@ -2326,25 +2388,50 @@ export function createHeroVoxelModel(
                       ? 0xf59e0b
                       : style === 'zahhak'
                         ? 0x4c0519
-                        : style === 'arash'
+                        : style === 'arash' || style === 'sohrab'
                           ? 0x1d4ed8
-                          : style === 'parisa'
-                            ? 0x7e22ce
-                            : style === 'pir_jadoo'
-                              ? 0x312e81
-                              : team === 'blue'
-                                ? 0x38bdf8
-                                : 0xf43f5e,
+                          : style === 'farhad_kuh'
+                            ? 0x047857
+                            : style === 'kaveh_ahan'
+                              ? 0xc2410c
+                              : style === 'gordafarid'
+                                ? 0xbe123c
+                                : style === 'esfandiar'
+                                  ? 0xd97706
+                                  : style === 'div_sefid'
+                                    ? 0x0e7490
+                                    : style === 'parisa'
+                                      ? 0x7e22ce
+                                      : style === 'pir_jadoo'
+                                        ? 0x312e81
+                                        : team === 'blue'
+                                          ? 0x38bdf8
+                                          : 0xf43f5e,
       emissive: skin
         ? new THREE.Color(skin.glowHex)
-        : style === 'simorgh'
+        : style === 'simorgh' || style === 'esfandiar'
           ? new THREE.Color(0xfbbf24)
-          : style === 'zahhak'
+          : style === 'zahhak' || style === 'gordafarid'
             ? new THREE.Color(0xe11d48)
-            : style === 'arash'
+            : style === 'arash' || style === 'sohrab' || style === 'div_sefid'
               ? new THREE.Color(0x38bdf8)
-              : new THREE.Color(0x000000),
-      emissiveIntensity: skin ? 0.12 : style === 'simorgh' || style === 'zahhak' || style === 'arash' ? 0.28 : 0,
+              : style === 'kaveh_ahan'
+                ? new THREE.Color(0xf97316)
+                : style === 'farhad_kuh'
+                  ? new THREE.Color(0x10b981)
+                  : new THREE.Color(0x000000),
+      emissiveIntensity: skin
+        ? 0.12
+        : style === 'simorgh' ||
+            style === 'zahhak' ||
+            style === 'arash' ||
+            style === 'esfandiar' ||
+            style === 'sohrab' ||
+            style === 'div_sefid'
+          ? 0.28
+          : style === 'farhad_kuh' || style === 'kaveh_ahan' || style === 'gordafarid'
+            ? 0.18
+            : 0,
       roughness: 0.66,
     })
   );
@@ -2362,7 +2449,13 @@ export function createHeroVoxelModel(
     style === 'bahram' ||
     style === 'simorgh' ||
     style === 'zahhak' ||
-    style === 'arash';
+    style === 'arash' ||
+    style === 'farhad_kuh' ||
+    style === 'kaveh_ahan' ||
+    style === 'gordafarid' ||
+    style === 'esfandiar' ||
+    style === 'sohrab' ||
+    style === 'div_sefid';
   const capeW = hasFullCape ? 0.68 : 0.3;
   const capeL =
     skin ||
@@ -2373,9 +2466,13 @@ export function createHeroVoxelModel(
     style === 'cyrus' ||
     style === 'simorgh' ||
     style === 'zahhak' ||
-    style === 'arash'
+    style === 'arash' ||
+    style === 'gordafarid' ||
+    style === 'esfandiar' ||
+    style === 'sohrab' ||
+    style === 'div_sefid'
       ? 0.98
-      : style === 'crown'
+      : style === 'crown' || style === 'farhad_kuh' || style === 'kaveh_ahan'
         ? 0.88
         : 0.68;
   const scarfTail = new THREE.Mesh(new THREE.BoxGeometry(capeW, 0.1, capeL * 0.62), scarfMat);
@@ -3036,6 +3133,136 @@ export function createHeroVoxelModel(
     const beard = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.34, 0.22), hairMat);
     beard.position.set(0, 1.07, 0.38);
     upperBody.add(hair, circlet, crest, wingL, wingR, beard);
+  } else if (style === 'farhad_kuh') {
+    // ✦ حماسی فرهاد کوه‌کن — Craggy Jade-Stone Crown Band + Heavy Beard!
+    const jadeGlow = new THREE.MeshStandardMaterial({
+      color: 0x34d399,
+      emissive: 0x059669,
+      emissiveIntensity: 1.0,
+      roughness: 0.22,
+    });
+    const hairMat = registerMat(new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 }));
+    const hair = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.34, 0.9), hairMat);
+    hair.position.y = 1.74;
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.18, 0.94), jadeGlow);
+    band.position.y = 1.62;
+    const stoneCrest = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.36, 0.16), ironArmorMat);
+    stoneCrest.position.set(0, 1.82, 0.45);
+    const beard = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.42, 0.26), hairMat);
+    beard.position.set(0, 1.04, 0.39);
+    upperBody.add(hair, band, stoneCrest, beard);
+  } else if (style === 'kaveh_ahan') {
+    // ✦ حماسی کاوه آهنگر — Forged Iron Horned Smith Helm + Blazing Ember Eyes!
+    const emberMat = new THREE.MeshStandardMaterial({
+      color: 0xfdba74,
+      emissive: 0xf97316,
+      emissiveIntensity: 1.3,
+      roughness: 0.18,
+    });
+    const helm = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.46, 0.92), ironArmorMat);
+    helm.position.y = 1.74;
+    const visorBand = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.16, 0.96), emberMat);
+    visorBand.position.y = 1.56;
+    const hornL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.42, 0.18), goldMat);
+    hornL.position.set(-0.54, 1.94, 0.1);
+    hornL.rotation.z = 0.28;
+    const hornR = hornL.clone();
+    hornR.position.x = 0.54;
+    hornR.rotation.z = -0.28;
+    const beard = new THREE.Mesh(
+      new THREE.BoxGeometry(0.82, 0.38, 0.24),
+      registerMat(new THREE.MeshStandardMaterial({ color: 0x292524, roughness: 0.85 }))
+    );
+    beard.position.set(0, 1.06, 0.38);
+    upperBody.add(helm, visorBand, hornL, hornR, beard);
+  } else if (style === 'gordafarid') {
+    // ✦ حماسی گردآفرید — Crimson-Gold Persian Plumed War Helm!
+    const plumeMat = new THREE.MeshStandardMaterial({
+      color: 0xfb7185,
+      emissive: 0xe11d48,
+      emissiveIntensity: 0.95,
+      roughness: 0.28,
+    });
+    const helm = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.42, 0.9), goldMat);
+    helm.position.y = 1.74;
+    const spire = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.46, 0.18), goldMat);
+    spire.position.set(0, 2.08, 0);
+    const plume = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.44, 0.62), plumeMat);
+    plume.position.set(0, 2.02, -0.24);
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.14, 0.94), plumeMat);
+    brow.position.y = 1.56;
+    upperBody.add(helm, spire, plume, brow);
+  } else if (style === 'esfandiar') {
+    // ★ لجندری اسفندیار رویین‌تن — Radiant Brass-Gold Solar Halo Crown + Blazing Eyes!
+    const solarGlow = new THREE.MeshStandardMaterial({
+      color: 0xfef08a,
+      emissive: 0xf59e0b,
+      emissiveIntensity: 1.5,
+      roughness: 0.14,
+    });
+    const helm = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.44, 0.92), goldMat);
+    helm.position.y = 1.74;
+    const crownC = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.62, 0.2), solarGlow);
+    crownC.position.set(0, 2.12, 0.22);
+    const crownL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.48, 0.18), goldMat);
+    crownL.position.set(-0.36, 2.04, 0.14);
+    crownL.rotation.z = 0.22;
+    const crownR = crownL.clone();
+    crownR.position.x = 0.36;
+    crownR.rotation.z = -0.22;
+    const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.1, 0.06), solarGlow);
+    eyeL.position.set(-0.2, 1.38, 0.43);
+    const eyeR = eyeL.clone();
+    eyeR.position.x = 0.2;
+    upperBody.add(helm, crownC, crownL, crownR, eyeL, eyeR);
+  } else if (style === 'sohrab') {
+    // ★ لجندری سهراب پهلوان — Platinum-Sapphire Winged Paladin Helm + Storm Eyes!
+    const stormGlow = new THREE.MeshStandardMaterial({
+      color: 0x7dd3fc,
+      emissive: 0x0284c7,
+      emissiveIntensity: 1.45,
+      roughness: 0.14,
+    });
+    const helm = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.44, 0.92), ironArmorMat);
+    helm.position.y = 1.74;
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.16, 0.96), goldMat);
+    trim.position.y = 1.58;
+    const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.64, 0.36), stormGlow);
+    wingL.position.set(-0.56, 1.94, -0.06);
+    wingL.rotation.z = 0.36;
+    const wingR = wingL.clone();
+    wingR.position.x = 0.56;
+    wingR.rotation.z = -0.36;
+    const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.1, 0.06), stormGlow);
+    eyeL.position.set(-0.2, 1.38, 0.43);
+    const eyeR = eyeL.clone();
+    eyeR.position.x = 0.2;
+    upperBody.add(helm, trim, wingL, wingR, eyeL, eyeR);
+  } else if (style === 'div_sefid') {
+    // ★ لجندری دیو سپید مازندران — Giant Ivory Demon Horns + Frost-Blaze Eyes + Fangs!
+    const frostGlow = new THREE.MeshStandardMaterial({
+      color: 0xa5f3fc,
+      emissive: 0x06b6d4,
+      emissiveIntensity: 1.6,
+      roughness: 0.12,
+    });
+    const mane = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.46, 0.98), whiteTrimMat);
+    mane.position.y = 1.76;
+    const hornL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.72, 0.22), whiteTrimMat);
+    hornL.position.set(-0.56, 2.08, 0.12);
+    hornL.rotation.z = 0.45;
+    const hornR = hornL.clone();
+    hornR.position.x = 0.56;
+    hornR.rotation.z = -0.45;
+    const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 0.07), frostGlow);
+    eyeL.position.set(-0.22, 1.38, 0.43);
+    const eyeR = eyeL.clone();
+    eyeR.position.x = 0.22;
+    const fangL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.2, 0.09), whiteTrimMat);
+    fangL.position.set(-0.18, 1.12, 0.43);
+    const fangR = fangL.clone();
+    fangR.position.x = 0.18;
+    upperBody.add(mane, hornL, hornR, eyeL, eyeR, fangL, fangR);
   } else {
     // پیتر — Cheerful Bright Knitted Pom-Pom Beanie + Rosy Cheeks & Big Smile!
     const dome = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.44, 0.86), helmetBaseMat);
@@ -3470,6 +3697,101 @@ export function createHeroVoxelModel(
     const teeth = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.42, 1.72), plasmaRed);
     teeth.position.set(0, 0.06, 1.68);
     malletPivot.add(engine, bar, teeth);
+  } else if (activeSpecialWeapon === 'storm_axe') {
+    const stormGlow = new THREE.MeshStandardMaterial({
+      color: 0x7dd3fc,
+      emissive: 0x0284c7,
+      emissiveIntensity: 1.45,
+      roughness: 0.14,
+    });
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 2.25), darkIronMat);
+    shaft.position.set(0, 0, 1.05);
+    const headL = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.14, 0.82), steelMat);
+    headL.position.set(-0.34, 0, 1.78);
+    const headR = headL.clone();
+    headR.position.x = 0.34;
+    const runeCore = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.18, 0.28), stormGlow);
+    runeCore.position.set(0, 0, 1.78);
+    malletPivot.add(shaft, headL, headR, runeCore);
+  } else if (activeSpecialWeapon === 'venom_crossbow') {
+    const venomGlow = new THREE.MeshStandardMaterial({
+      color: 0x86efac,
+      emissive: 0x16a34a,
+      emissiveIntensity: 1.45,
+      roughness: 0.15,
+    });
+    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.26, 1.48), darkIronMat);
+    stock.position.set(0, 0.06, 0.85);
+    const limbs = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.12, 0.22), goldMat);
+    limbs.position.set(0, 0.1, 1.42);
+    const bolt = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 1.5), venomGlow);
+    bolt.position.set(0, 0.2, 1.15);
+    malletPivot.add(stock, limbs, bolt);
+  } else if (activeSpecialWeapon === 'chrono_blade') {
+    const chronoGlow = new THREE.MeshStandardMaterial({
+      color: 0xfef08a,
+      emissive: 0x06b6d4,
+      emissiveIntensity: 1.5,
+      roughness: 0.12,
+    });
+    const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.56), goldMat);
+    hilt.position.set(0, 0, 0.35);
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.2, 0.18), goldMat);
+    guard.position.set(0, 0, 0.64);
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.1, 2.25), chronoGlow);
+    blade.position.set(0, 0, 1.82);
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), goldMat);
+    core.position.set(0, 0, 0.92);
+    malletPivot.add(hilt, guard, blade, core);
+  } else if (activeSpecialWeapon === 'phoenix_cannon') {
+    const phoenixGlow = new THREE.MeshStandardMaterial({
+      color: 0xfef08a,
+      emissive: 0xea580c,
+      emissiveIntensity: 1.6,
+      roughness: 0.14,
+    });
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 1.85, 8), goldMat);
+    barrel.rotation.x = Math.PI / 2;
+    barrel.position.set(0, 0.1, 1.15);
+    const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.12, 0.55), phoenixGlow);
+    wingL.position.set(-0.42, 0.14, 1.1);
+    wingL.rotation.z = 0.25;
+    const wingR = wingL.clone();
+    wingR.position.x = 0.42;
+    wingR.rotation.z = -0.25;
+    const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 1), phoenixGlow);
+    orb.position.set(0, 0.1, 2.15);
+    malletPivot.add(barrel, wingL, wingR, orb);
+  } else if (activeSpecialWeapon === 'dragon_glaive') {
+    const rubyGlow = new THREE.MeshStandardMaterial({
+      color: 0xfda4af,
+      emissive: 0xdc2626,
+      emissiveIntensity: 1.55,
+      roughness: 0.14,
+    });
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 2.55, 6), goldMat);
+    pole.rotation.x = Math.PI / 2;
+    pole.position.set(0, 0, 1.15);
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.12, 1.26), rubyGlow);
+    blade.position.set(0.14, 0, 2.18);
+    const fang = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.65, 4), goldMat);
+    fang.rotation.x = Math.PI / 2;
+    fang.position.set(0, 0, 2.95);
+    malletPivot.add(pole, blade, fang);
+  } else if (activeSpecialWeapon === 'astral_katana') {
+    const astralGlow = new THREE.MeshStandardMaterial({
+      color: 0xe9d5ff,
+      emissive: 0x8b5cf6,
+      emissiveIntensity: 1.65,
+      roughness: 0.1,
+    });
+    const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.58), darkIronMat);
+    hilt.position.set(0, 0, 0.34);
+    const guard = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.05, 6, 12), goldMat);
+    guard.position.set(0, 0, 0.62);
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 2.55), astralGlow);
+    blade.position.set(0, 0, 1.92);
+    malletPivot.add(hilt, guard, blade);
   } else if (effectiveWeapon === 'mace') {
     // میرقلی / غلام آهنگر — Heavy Spiked Iron Voxel Mace (گرز میخ‌دار / چوگان مذاب!)
     const handle = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 1.95), woodMat);
@@ -6833,8 +7155,7 @@ export function createSpecialWeaponModel(weaponId: SpecialWeaponId): THREE.Group
     const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 1), arcMat);
     orb.position.set(0, 0.08, 1.04);
     pivot.add(chassis, barrel, coil1, coil2, orb);
-  } else {
-    // cyber_chainsaw
+  } else if (weaponId === 'cyber_chainsaw') {
     const plasmaRed = new THREE.MeshStandardMaterial({ color: 0xfca5a5, emissive: 0xef4444, emissiveIntensity: 1.5, roughness: 0.15 });
     const engine = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.44, 0.84), darkIronMat);
     engine.position.set(0, 0.06, -0.86);
@@ -6843,6 +7164,69 @@ export function createSpecialWeaponModel(weaponId: SpecialWeaponId): THREE.Group
     const teeth = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.46, 1.82), plasmaRed);
     teeth.position.set(0, 0.04, 0.44);
     pivot.add(engine, bar, teeth);
+  } else if (weaponId === 'storm_axe') {
+    const stormGlow = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x0284c7, emissiveIntensity: 1.45, roughness: 0.14 });
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 2.35), darkIronMat);
+    const headL = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.15, 0.88), steelMat);
+    headL.position.set(-0.36, 0, 0.72);
+    const headR = headL.clone();
+    headR.position.x = 0.36;
+    const rune = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.2, 0.3), stormGlow);
+    rune.position.set(0, 0, 0.72);
+    pivot.add(shaft, headL, headR, rune);
+  } else if (weaponId === 'venom_crossbow') {
+    const venomGlow = new THREE.MeshStandardMaterial({ color: 0x86efac, emissive: 0x16a34a, emissiveIntensity: 1.45, roughness: 0.15 });
+    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 1.65), darkIronMat);
+    stock.position.set(0, 0, -0.15);
+    const limbs = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.14, 0.24), goldMat);
+    limbs.position.set(0, 0.06, 0.56);
+    const bolt = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 1.68), venomGlow);
+    bolt.position.set(0, 0.18, 0.28);
+    pivot.add(stock, limbs, bolt);
+  } else if (weaponId === 'chrono_blade') {
+    const chronoGlow = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0x06b6d4, emissiveIntensity: 1.5, roughness: 0.12 });
+    const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.62), goldMat);
+    hilt.position.set(0, 0, -1.2);
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.22, 0.2), goldMat);
+    guard.position.set(0, 0, -0.86);
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.11, 2.35), chronoGlow);
+    blade.position.set(0, 0, 0.38);
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), goldMat);
+    core.position.set(0, 0, -0.46);
+    pivot.add(hilt, guard, blade, core);
+  } else if (weaponId === 'phoenix_cannon') {
+    const phoenixGlow = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xea580c, emissiveIntensity: 1.6, roughness: 0.14 });
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 2.05, 8), goldMat);
+    barrel.rotation.x = Math.PI / 2;
+    const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.14, 0.64), phoenixGlow);
+    wingL.position.set(-0.46, 0.08, 0.04);
+    wingL.rotation.z = 0.26;
+    const wingR = wingL.clone();
+    wingR.position.x = 0.46;
+    wingR.rotation.z = -0.26;
+    const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 1), phoenixGlow);
+    orb.position.set(0, 0, 1.15);
+    pivot.add(barrel, wingL, wingR, orb);
+  } else if (weaponId === 'dragon_glaive') {
+    const rubyGlow = new THREE.MeshStandardMaterial({ color: 0xfda4af, emissive: 0xdc2626, emissiveIntensity: 1.55, roughness: 0.14 });
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 2.65, 6), goldMat);
+    pole.rotation.x = Math.PI / 2;
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.13, 1.38), rubyGlow);
+    blade.position.set(0.18, 0, 0.92);
+    const fang = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.72, 4), goldMat);
+    fang.rotation.x = Math.PI / 2;
+    fang.position.set(0, 0, 1.68);
+    pivot.add(pole, blade, fang);
+  } else {
+    // astral_katana
+    const astralGlow = new THREE.MeshStandardMaterial({ color: 0xe9d5ff, emissive: 0x8b5cf6, emissiveIntensity: 1.65, roughness: 0.1 });
+    const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.13, 0.62), darkIronMat);
+    hilt.position.set(0, 0, -1.22);
+    const guard = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.06, 6, 12), goldMat);
+    guard.position.set(0, 0, -0.88);
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.09, 2.68), astralGlow);
+    blade.position.set(0, 0, 0.48);
+    pivot.add(hilt, guard, blade);
   }
 
   // Angle slightly diagonally like a hero weapon showcase rack

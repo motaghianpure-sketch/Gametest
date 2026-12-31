@@ -19,6 +19,12 @@ export type HeroStyle =
   | 'simorgh'
   | 'zahhak'
   | 'arash'
+  | 'farhad_kuh'
+  | 'kaveh_ahan'
+  | 'gordafarid'
+  | 'esfandiar'
+  | 'sohrab'
+  | 'div_sefid'
   | 'custom';
 
 export type RealmId =
@@ -35,6 +41,46 @@ export type RealmId =
 export type Difficulty = 'easy' | 'normal' | 'epic';
 
 export type GameMode = 'offline' | 'online';
+
+export type MatchRuleMode = 'classic' | 'gol_koochik' | 'capture_flag';
+
+export interface MatchRulePreset {
+  id: MatchRuleMode;
+  titleFa: string;
+  shortTitleFa: string;
+  subtitleFa: string;
+  badgeColor: string;
+  emoji: string;
+}
+
+export const TARGET_FLAG_CAPTURES = 20;
+
+export const MATCH_RULE_PRESETS: MatchRulePreset[] = [
+  {
+    id: 'classic',
+    titleFa: 'نبرد آزاد',
+    shortTitleFa: 'نبرد آزاد',
+    subtitleFa: 'جمع‌آوری سودو، نبرد تیمی و ناک‌اوت حریفان',
+    badgeColor: '#38bdf8',
+    emoji: '⚔️',
+  },
+  {
+    id: 'gol_koochik',
+    titleFa: 'گل کوچیک',
+    shortTitleFa: 'گل کوچیک',
+    subtitleFa: 'سبک راکت‌لیگ: توپ غول‌پیکر، دروازه‌های نئونی، توربو و پرش هوایی!',
+    badgeColor: '#f59e0b',
+    emoji: '⚽',
+  },
+  {
+    id: 'capture_flag',
+    titleFa: 'فتح پرچم',
+    shortTitleFa: 'فتح پرچم',
+    subtitleFa: '۶ دقیقه سرعتی · اولین تیم با ۲۰ فتح مقر حریف برنده است!',
+    badgeColor: '#ec4899',
+    emoji: '🚩',
+  },
+];
 
 export type NpcKind =
   | 'penguin'
@@ -93,7 +139,13 @@ export type SpecialWeaponId =
   | 'railgun_x'
   | 'void_greatsword'
   | 'tesla_cannon'
-  | 'cyber_chainsaw';
+  | 'cyber_chainsaw'
+  | 'storm_axe'
+  | 'venom_crossbow'
+  | 'chrono_blade'
+  | 'phoenix_cannon'
+  | 'dragon_glaive'
+  | 'astral_katana';
 
 export type ArmorId =
   | 'wooden_buckler'
@@ -389,6 +441,7 @@ export interface SpecialWeaponPreset {
   titleFa: string;
   shortNameFa: string;
   category: 'gun' | 'sword' | 'heavy';
+  rarityFa?: 'کمیاب' | 'حماسی' | 'افسانه‌ای';
   perkFa: string;
   price: number;
   damageMultiplier: number;
@@ -586,12 +639,92 @@ export const SPECIAL_WEAPONS: SpecialWeaponPreset[] = [
     titleFa: 'اره‌برقی سایبری',
     shortNameFa: 'اره‌برقی',
     category: 'heavy',
+    rarityFa: 'حماسی',
     perkFa: 'ضربات سریع پیاپی با خونریزی مداوم و ۱۰٪ بازگشت جان به خودت',
     price: 18800,
     damageMultiplier: 0.84,
     rangeBonus: 0.42,
     cooldownMultiplier: 0.82,
     badgeColor: '#ef4444',
+  },
+  // 6 NEW PAID EPIC & LEGENDARY SPECIAL WEAPONS (3 EPIC + 3 LEGENDARY — LOCKED UNTIL PURCHASED!)
+  {
+    id: 'storm_axe',
+    titleFa: 'تبر طوفان',
+    shortNameFa: 'تبر طوفان',
+    category: 'heavy',
+    rarityFa: 'حماسی',
+    perkFa: '★ حماسی · تبر سنگین بادی با شوک صاعقه‌ای و کندکردن حریفان نزدیک',
+    price: 17500,
+    damageMultiplier: 0.98,
+    rangeBonus: 0.58,
+    cooldownMultiplier: 0.98,
+    badgeColor: '#0ea5e9',
+  },
+  {
+    id: 'venom_crossbow',
+    titleFa: 'کمان زنبورکی سمی',
+    shortNameFa: 'کمان سمی',
+    category: 'gun',
+    rarityFa: 'حماسی',
+    perkFa: '★ حماسی · تیر زهرآگین سریع با آسیب مداوم خونریزی و زهر روی هدف',
+    price: 18600,
+    damageMultiplier: 0.92,
+    rangeBonus: 0,
+    cooldownMultiplier: 0.9,
+    badgeColor: '#84cc16',
+  },
+  {
+    id: 'chrono_blade',
+    titleFa: 'تیغه زمان',
+    shortNameFa: 'تیغه زمان',
+    category: 'sword',
+    rarityFa: 'حماسی',
+    perkFa: '★ حماسی · برش‌های برق‌آسا با موج زمان که سرعت حریف را قفل و کند می‌کند',
+    price: 19800,
+    damageMultiplier: 0.88,
+    rangeBonus: 0.52,
+    cooldownMultiplier: 0.84,
+    badgeColor: '#22d3ee',
+  },
+  {
+    id: 'phoenix_cannon',
+    titleFa: 'توپ ققنوس افسانه‌ای',
+    shortNameFa: 'توپ ققنوس',
+    category: 'gun',
+    rarityFa: 'افسانه‌ای',
+    perkFa: '★ افسانه‌ای · شلیک گوی خورشیدی ققنوس با انفجار آتشین و سوختگی گسترده',
+    price: 24000,
+    damageMultiplier: 1.06,
+    rangeBonus: 0,
+    cooldownMultiplier: 1.04,
+    badgeColor: '#f97316',
+  },
+  {
+    id: 'dragon_glaive',
+    titleFa: 'نیزه اژدهاکش',
+    shortNameFa: 'اژدهاکش',
+    category: 'heavy',
+    rarityFa: 'افسانه‌ای',
+    perkFa: '★ افسانه‌ای · برد بلند اژدهایی با موج آتش و ۱۲٪ بازگشت جان در هر ضربه',
+    price: 26200,
+    damageMultiplier: 1.0,
+    rangeBonus: 0.72,
+    cooldownMultiplier: 0.96,
+    badgeColor: '#f43f5e',
+  },
+  {
+    id: 'astral_katana',
+    titleFa: 'کاتانای اخترشکن',
+    shortNameFa: 'اخترشکن',
+    category: 'sword',
+    rarityFa: 'افسانه‌ای',
+    perkFa: '★ افسانه‌ای · برش ستاره‌ای پرسرعت با موج کهکشانی و ضربه بحرانی هر ۳ ضربه',
+    price: 28500,
+    damageMultiplier: 0.92,
+    rangeBonus: 0.58,
+    cooldownMultiplier: 0.84,
+    badgeColor: '#fbbf24',
   },
 ];
 
@@ -1690,7 +1823,8 @@ export interface HeroPreset {
   portraitUrl: string;
   accentHex: string;
   malletWoodHex: string;
-  rarity?: 'legendary';
+  rarity?: 'epic' | 'legendary';
+  price?: number; // > 0 means PAID hero (must be unlocked with Sudo!)
 }
 
 export const HERO_PRESETS: HeroPreset[] = [
@@ -1951,6 +2085,103 @@ export const HERO_PRESETS: HeroPreset[] = [
     malletWoodHex: '#1d4ed8',
     rarity: 'legendary',
   },
+  // 6 NEW PAID EPIC & LEGENDARY HEROES (3 EPIC + 3 LEGENDARY — PAID WITH SUDO, NOT FREE!)
+  {
+    style: 'farhad_kuh',
+    titleFa: 'فرهاد کوه‌کن',
+    subtitleFa: '★ حماسی · تیشه کوه‌شکن · زمین‌لرزه بیستون · اسرار: سیلی آتشین',
+    weapon: 'mace',
+    weaponNameFa: 'تیشه کوه‌شکن',
+    specialNameFa: 'لرزش بیستون',
+    specialPhraseFa: 'کوه رو می‌شکافم!',
+    mysticPower: 'fiery_slap',
+    speedMultiplier: 1.05,
+    portraitUrl: '/src/assets/images/portrait_farhad_kuh_1798740069307.jpg',
+    accentHex: '#38bdf8',
+    malletWoodHex: '#b45309',
+    rarity: 'epic',
+    price: 15500,
+  },
+  {
+    style: 'kaveh_ahan',
+    titleFa: 'کاوه آهنگر',
+    subtitleFa: '★ حماسی · پتک درفش کاویانی · موج کوره آتش · اسرار: خشم اهریمنی',
+    weapon: 'cleaver',
+    weaponNameFa: 'پتک کاوه',
+    specialNameFa: 'موج درفش',
+    specialPhraseFa: 'درفش کاویانی بالاست!',
+    mysticPower: 'blood_berserk',
+    speedMultiplier: 1.06,
+    portraitUrl: '/src/assets/images/portrait_kaveh_ahan_1798740071171.jpg',
+    accentHex: '#f97316',
+    malletWoodHex: '#991b1b',
+    rarity: 'epic',
+    price: 16800,
+  },
+  {
+    style: 'gordafarid',
+    titleFa: 'گردآفرید',
+    subtitleFa: '★ حماسی · شمشیر دوقلو پارسی · گردباد تیغه‌ها · اسرار: سرعت صاعقه',
+    weapon: 'sword',
+    weaponNameFa: 'شمشیر پارسی',
+    specialNameFa: 'گردباد تیغه‌ها',
+    specialPhraseFa: 'آماده نبرد باش!',
+    mysticPower: 'hyper_speed',
+    speedMultiplier: 1.2,
+    portraitUrl: '/src/assets/images/portrait_gordafarid_1798740070846.jpg',
+    accentHex: '#a855f7',
+    malletWoodHex: '#047857',
+    rarity: 'epic',
+    price: 17900,
+  },
+  {
+    style: 'esfandiar',
+    titleFa: 'اسفندیار رویین‌تن',
+    subtitleFa: '★ لجندری · شمشیر خورشیدی رویین · پرتو رویین‌تنی · اسرار: شفای تیمی',
+    weapon: 'sword',
+    weaponNameFa: 'شمشیر رویین',
+    specialNameFa: 'پرتو رویین‌تن',
+    specialPhraseFa: 'هیچ تیغی بر من کارگر نیست!',
+    mysticPower: 'team_heal',
+    speedMultiplier: 1.1,
+    portraitUrl: '/src/assets/images/portrait_esfandiar_1798740072410.jpg',
+    accentHex: '#fbbf24',
+    malletWoodHex: '#d97706',
+    rarity: 'legendary',
+    price: 24000,
+  },
+  {
+    style: 'sohrab',
+    titleFa: 'سهراب پهلوان',
+    subtitleFa: '★ لجندری · نیزه آذرخش تهمتن · طوفان پهلوانی · اسرار: بال پرواز',
+    weapon: 'chogan',
+    weaponNameFa: 'نیزه آذرخش',
+    specialNameFa: 'طوفان سهراب',
+    specialPhraseFa: 'پرواز تهمتن!',
+    mysticPower: 'angel_wings',
+    speedMultiplier: 1.18,
+    portraitUrl: '/src/assets/images/portrait_sohrab_1798740072818.jpg',
+    accentHex: '#38bdf8',
+    malletWoodHex: '#1d4ed8',
+    rarity: 'legendary',
+    price: 26500,
+  },
+  {
+    style: 'div_sefid',
+    titleFa: 'دیو سپید مازندران',
+    subtitleFa: '★ لجندری · گرز یخی اهریمنی · کولاک تاریکی · اسرار: کندکردن رقیب',
+    weapon: 'mace',
+    weaponNameFa: 'گرز یخی دیو',
+    specialNameFa: 'کولاک مازندران',
+    specialPhraseFa: 'یخ می‌زنی در تاریکی!',
+    mysticPower: 'cripple_enemies',
+    speedMultiplier: 1.04,
+    portraitUrl: '/src/assets/images/portrait_div_sefid_1798740072524.jpg',
+    accentHex: '#67e8f9',
+    malletWoodHex: '#1e1b4b',
+    rarity: 'legendary',
+    price: 29000,
+  },
   {
     style: 'custom',
     titleFa: 'قهرمان شخصی',
@@ -1966,6 +2197,12 @@ export const HERO_PRESETS: HeroPreset[] = [
     malletWoodHex: '#fbbf24',
   },
 ];
+
+export function isHeroPaidLocked(style: HeroStyle, unlockedHeroes: HeroStyle[] = []): boolean {
+  const preset = HERO_PRESETS.find((h) => h.style === style);
+  if (!preset || !preset.price || preset.price <= 0) return false;
+  return !unlockedHeroes.includes(style);
+}
 
 export function getHeroPreset(style: HeroStyle, customHero?: CustomHeroConfig): HeroPreset {
   if (style === 'custom') {
@@ -2137,6 +2374,17 @@ export interface BoostPadState {
   z: number;
   active: boolean;
   respawnTimer: number;
+}
+
+export interface TeamFlagState {
+  team: TeamId;
+  x: number;
+  z: number;
+  homeX: number;
+  homeZ: number;
+  status: 'home' | 'carried' | 'dropped';
+  carrierId: string | null;
+  dropTimer: number;
 }
 
 export interface PetState {
@@ -2364,7 +2612,11 @@ export type GameEventType =
   | 'ball_hit'
   | 'boost_pickup'
   | 'supersonic_demo'
-  | 'rocket_jump';
+  | 'rocket_jump'
+  | 'flag_pickup'
+  | 'flag_drop'
+  | 'flag_return'
+  | 'flag_capture';
 
 export interface GameEvent {
   id: number;
@@ -2399,10 +2651,14 @@ export interface GameEvent {
 export interface MatchSnapshot {
   tick: number;
   realm: RealmId;
+  ruleMode?: MatchRuleMode;
   timeRemaining: number;
   teamSudo: Record<TeamId, number>;
   teamKills: Record<TeamId, number>;
   teamGoals?: Record<TeamId, number>;
+  teamFlagCaptures?: Record<TeamId, number>;
+  targetFlagCaptures?: number;
+  teamFlags?: Record<TeamId, TeamFlagState> | null;
   killGoal: number;
   weather: WeatherState;
   centerControlTeam: TeamId | null;
@@ -2437,17 +2693,19 @@ export interface RoomState {
   code: string;
   status: 'lobby' | 'playing';
   realm: RealmId;
+  ruleMode?: MatchRuleMode;
   teamSize: number; // 1..5 players per team (up to 5v5)
   players: LobbyPlayer[];
   hostId: string;
 }
 
 export type ClientMessage =
-  | { type: 'create_room'; name: string; style: HeroStyle; realm: RealmId; teamSize?: number }
+  | { type: 'create_room'; name: string; style: HeroStyle; realm: RealmId; teamSize?: number; ruleMode?: MatchRuleMode }
   | { type: 'join_room'; code: string; name: string; style: HeroStyle }
   | { type: 'switch_team'; team: TeamId }
   | { type: 'change_style'; style: HeroStyle }
   | { type: 'change_realm'; realm: RealmId }
+  | { type: 'change_rule_mode'; ruleMode: MatchRuleMode }
   | { type: 'change_team_size'; teamSize: number }
   | { type: 'start_match' }
   | { type: 'leave_room' }

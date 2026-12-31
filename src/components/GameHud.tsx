@@ -6,6 +6,7 @@ import {
   CloudRain,
   Coins,
   Crosshair,
+  Flag,
   Flame,
   Heart,
   LifeBuoy,
@@ -30,6 +31,7 @@ import {
   GameSettings,
   HeroStyle,
   SUDO_PER_LEVEL,
+  TARGET_FLAG_CAPTURES,
   TEAM_META,
   WIN_SUDO_GOAL,
   VoiceEmote,
@@ -56,6 +58,7 @@ interface GameHudProps {
   onAimStick: (x: number, z: number, active: boolean, tapSwing?: boolean) => void;
   onAction: (action: 'swing' | 'smash' | 'dash' | 'hook' | 'mystic' | 'rally' | 'jump') => void;
   onBoostHeld: (held: boolean) => void;
+  onOrbitCamera?: (deltaYaw: number, deltaPitch: number) => void;
   onEmote: (emote: VoiceEmote) => void;
 }
 
@@ -85,6 +88,12 @@ function getSpecialShortLabel(style: HeroStyle, customSpecial?: Exclude<HeroStyl
   if (eff === 'simorgh') return 'سیمرغ';
   if (eff === 'zahhak') return 'مارها';
   if (eff === 'arash') return 'تیرنور';
+  if (eff === 'farhad_kuh') return 'پتک';
+  if (eff === 'kaveh_ahan') return 'سندان';
+  if (eff === 'gordafarid') return 'نیزه';
+  if (eff === 'esfandiar') return 'رویین';
+  if (eff === 'sohrab') return 'رعد';
+  if (eff === 'div_sefid') return 'تاریکی';
   return 'کبوتر';
 }
 
@@ -104,9 +113,11 @@ export function GameHud({
   onAimStick,
   onAction,
   onBoostHeld,
+  onOrbitCamera,
   onEmote,
 }: GameHudProps) {
   const { snapshot, localPlayerId, heartPulse, indicators, speakerFeed = [] } = hud;
+  const ruleMode = snapshot.ruleMode ?? 'classic';
   const me = snapshot.fighters.find((f) => f.id === localPlayerId);
   const myPreset = me ? getHeroPreset(me.style, me.customHero) : null;
   const mySpecialWeapon = me ? getSpecialWeaponPreset(me.specialWeaponId) : null;
@@ -258,8 +269,51 @@ export function GameHud({
     scheduleAimHide();
   };
 
+  // Opposite-finger / multi-touch 3D Camera Orbit Layer (active in third_person mode!)
+  const camDragRef = useRef<{ pointerId: number; lastX: number; lastY: number } | null>(null);
+  const handleCamDragStart = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (camDragRef.current) return;
+    if (
+      moveOrigin.current?.pointerId === e.pointerId ||
+      aimOrigin.current?.pointerId === e.pointerId
+    ) {
+      return;
+    }
+    e.currentTarget.setPointerCapture(e.pointerId);
+    camDragRef.current = {
+      pointerId: e.pointerId,
+      lastX: e.clientX,
+      lastY: e.clientY,
+    };
+  };
+  const handleCamDragMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!camDragRef.current || camDragRef.current.pointerId !== e.pointerId) return;
+    const dx = e.clientX - camDragRef.current.lastX;
+    const dy = e.clientY - camDragRef.current.lastY;
+    camDragRef.current.lastX = e.clientX;
+    camDragRef.current.lastY = e.clientY;
+    onOrbitCamera?.(dx * 0.0072, dy * 0.0044);
+  };
+  const handleCamDragEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!camDragRef.current || camDragRef.current.pointerId !== e.pointerId) return;
+    camDragRef.current = null;
+  };
+
   return (
     <div className="pointer-events-none fixed inset-0 z-20 overflow-hidden select-none">
+      {/* Full-Screen Opposite-Finger Touch-Drag Camera Orbit Surface (Third-Person 3D Only) */}
+      {cameraMode === 'third_person' && !snapshot.winner && !mountedTurret && (
+        <div
+          onPointerDown={handleCamDragStart}
+          onPointerMove={handleCamDragMove}
+          onPointerUp={handleCamDragEnd}
+          onPointerCancel={handleCamDragEnd}
+          style={{ touchAction: 'none' }}
+          className="pointer-events-auto fixed inset-0 z-0"
+          aria-label="کشیدن برای چرخش دوربین سه‌بعدی"
+        />
+      )}
+
       {/* Subtle Dreamy Ambient Frost/Glow Rim Vignette (GPU-free radial gradient) */}
       <div
         className="pointer-events-none fixed inset-0"
@@ -419,7 +473,7 @@ export function GameHud({
       ))}
 
       {/* TOP EDGE: Minimal Icon-Based Vitals (Right), Compact Scoreboard (Center), Mini-Radar (Left) */}
-      <div className="hud-top-bar flex items-start justify-between gap-2 p-2.5 sm:p-3.5">
+      <div className="hud-top-bar relative z-10 flex items-start justify-between gap-2 p-2.5 sm:p-3.5">
         {/* Top-Right in RTL: Minimal Icon-Based Player Vitals + Tiny Menu/Audio Icons */}
         <div className="flex flex-col gap-1.5 items-start">
           <div className="pointer-events-auto flex items-center gap-1">
@@ -577,18 +631,35 @@ export function GameHud({
               <div className="flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full bg-teal-400" />
                 <div className="flex flex-col items-start leading-none">
-                  <span className="text-xs sm:text-sm font-black text-white">
-                    {formatPersianNumber(snapshot.teamSudo.blue)}
-                  </span>
-                  <span className="flex items-center gap-1 text-[9px] font-bold text-teal-300">
-                    <span className="flex items-center gap-0.5">
-                      <Skull className="h-2.5 w-2.5" />
-                      {formatPersianNumber(snapshot.teamKills?.blue ?? 0)}/{formatPersianNumber(snapshot.killGoal ?? 20)}
-                    </span>
-                    <span className="text-amber-300" title="گل‌های راکتی تیم آبی">
-                      ⚽{formatPersianNumber(snapshot.teamGoals?.blue ?? 0)}
-                    </span>
-                  </span>
+                  {ruleMode === 'capture_flag' ? (
+                    <>
+                      <span className="text-xs sm:text-sm font-black text-teal-300">
+                        🚩 {formatPersianNumber(snapshot.teamFlagCaptures?.blue ?? 0)}/{formatPersianNumber(TARGET_FLAG_CAPTURES)}
+                      </span>
+                      <span className="text-[9px] font-bold text-sky-200/75">
+                        {formatPersianNumber(snapshot.teamKills?.blue ?? 0)} کیل
+                      </span>
+                    </>
+                  ) : ruleMode === 'gol_koochik' ? (
+                    <>
+                      <span className="text-xs sm:text-sm font-black text-amber-300">
+                        ⚽ {formatPersianNumber(snapshot.teamGoals?.blue ?? 0)}
+                      </span>
+                      <span className="text-[9px] font-bold text-teal-300/80">
+                        {formatPersianNumber(snapshot.teamSudo.blue)} سودو
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-xs sm:text-sm font-black text-white">
+                        {formatPersianNumber(snapshot.teamSudo.blue)}
+                      </span>
+                      <span className="flex items-center gap-0.5 text-[9px] font-bold text-teal-300">
+                        <Skull className="h-2.5 w-2.5" />
+                        {formatPersianNumber(snapshot.teamKills?.blue ?? 0)}/{formatPersianNumber(snapshot.killGoal ?? 20)}
+                      </span>
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -597,28 +668,94 @@ export function GameHud({
                   {formatTimer(snapshot.timeRemaining)}
                 </span>
                 <span className="hidden sm:inline text-[9px] font-bold text-sky-200/65">
-                  هدف {formatPersianNumber(WIN_SUDO_GOAL)} سودو
+                  {ruleMode === 'capture_flag'
+                    ? `فتح پرچم · هدف ${formatPersianNumber(TARGET_FLAG_CAPTURES)}`
+                    : ruleMode === 'gol_koochik'
+                      ? 'گل کوچیک · هدف ۱۵ گل'
+                      : `هدف ${formatPersianNumber(WIN_SUDO_GOAL)} سودو`}
                 </span>
               </div>
 
               <div className="flex items-center gap-1.5">
                 <div className="flex flex-col items-end leading-none">
-                  <span className="text-xs sm:text-sm font-black text-white">
-                    {formatPersianNumber(snapshot.teamSudo.red)}
-                  </span>
-                  <span className="flex items-center gap-1 text-[9px] font-bold text-rose-300">
-                    <span className="text-amber-300" title="گل‌های راکتی تیم قرمز">
-                      {formatPersianNumber(snapshot.teamGoals?.red ?? 0)}⚽
-                    </span>
-                    <span className="flex items-center gap-0.5">
-                      {formatPersianNumber(snapshot.teamKills?.red ?? 0)}/{formatPersianNumber(snapshot.killGoal ?? 20)}
-                      <Skull className="h-2.5 w-2.5" />
-                    </span>
-                  </span>
+                  {ruleMode === 'capture_flag' ? (
+                    <>
+                      <span className="text-xs sm:text-sm font-black text-rose-300">
+                        {formatPersianNumber(snapshot.teamFlagCaptures?.red ?? 0)}/{formatPersianNumber(TARGET_FLAG_CAPTURES)} 🚩
+                      </span>
+                      <span className="text-[9px] font-bold text-sky-200/75">
+                        {formatPersianNumber(snapshot.teamKills?.red ?? 0)} کیل
+                      </span>
+                    </>
+                  ) : ruleMode === 'gol_koochik' ? (
+                    <>
+                      <span className="text-xs sm:text-sm font-black text-amber-300">
+                        {formatPersianNumber(snapshot.teamGoals?.red ?? 0)} ⚽
+                      </span>
+                      <span className="text-[9px] font-bold text-rose-300/80">
+                        {formatPersianNumber(snapshot.teamSudo.red)} سودو
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-xs sm:text-sm font-black text-white">
+                        {formatPersianNumber(snapshot.teamSudo.red)}
+                      </span>
+                      <span className="flex items-center gap-0.5 text-[9px] font-bold text-rose-300">
+                        {formatPersianNumber(snapshot.teamKills?.red ?? 0)}/{formatPersianNumber(snapshot.killGoal ?? 20)}
+                        <Skull className="h-2.5 w-2.5" />
+                      </span>
+                    </>
+                  )}
                 </div>
                 <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
               </div>
             </div>
+
+            {/* Capture the Flag Live Flag Status Pill */}
+            {ruleMode === 'capture_flag' && snapshot.teamFlags && (() => {
+              const bf = snapshot.teamFlags.blue;
+              const rf = snapshot.teamFlags.red;
+              const alerts: Array<{ text: string; cls: string }> = [];
+              if (bf.carrierId) {
+                const isMeCarrier = bf.carrierId === localPlayerId;
+                alerts.push({
+                  text: isMeCarrier ? '🚩 پرچم آبی دست توئه! برگرد مقر!' : '⚠️ پرچم آبی در دست دشمن!',
+                  cls: 'bg-teal-950/90 border-teal-400/70 text-teal-100',
+                });
+              } else if (bf.status === 'dropped') {
+                alerts.push({
+                  text: '🚩 پرچم آبی روی زمین افتاده!',
+                  cls: 'bg-amber-950/90 border-amber-400/65 text-amber-200',
+                });
+              }
+              if (rf.carrierId) {
+                const isMeCarrier = rf.carrierId === localPlayerId;
+                alerts.push({
+                  text: isMeCarrier ? '🚩 پرچم قرمز دست توئه! سریع برگرد مقر!' : '🔥 پرچم قرمز در دست تیم آبی!',
+                  cls: 'bg-rose-950/90 border-rose-400/70 text-rose-100',
+                });
+              } else if (rf.status === 'dropped') {
+                alerts.push({
+                  text: '🚩 پرچم قرمز روی زمین افتاده!',
+                  cls: 'bg-amber-950/90 border-amber-400/65 text-amber-200',
+                });
+              }
+              if (alerts.length === 0) return null;
+              return (
+                <div className="flex flex-col items-end gap-1">
+                  {alerts.map((al, idx) => (
+                    <div
+                      key={idx}
+                      className={`flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-black shadow-sm ${al.cls}`}
+                    >
+                      <Flag className="h-3 w-3 shrink-0" />
+                      <span>{al.text}</span>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
 
             {/* Active Temporary Weather Status Pill */}
             {snapshot.weather && snapshot.weather.kind !== 'clear' && (() => {
@@ -937,53 +1074,94 @@ export function GameHud({
                       <circle cx="0" cy="0" r="1.8" fill="#fef08a" />
                     </g>
                   )}
-                  {/* Rocket League Team Goals (Blue Left, Red Right) */}
-                  <rect
-                    x={(-57 / ARENA_RADIUS) * 43 - 1.5}
-                    y={-4.2}
-                    width="3"
-                    height="8.4"
-                    rx="1"
-                    fill="#22d3ee"
-                  />
-                  <rect
-                    x={(57 / ARENA_RADIUS) * 43 - 1.5}
-                    y={-4.2}
-                    width="3"
-                    height="8.4"
-                    rx="1"
-                    fill="#f43f5e"
-                  />
-                  {/* Rocket Boost Pads */}
-                  {(snapshot.boostPads ?? [])
-                    .filter((b) => b.active)
-                    .map((b) => (
-                      <circle
-                        key={b.id}
-                        cx={(b.x / ARENA_RADIUS) * 43}
-                        cy={(b.z / ARENA_RADIUS) * 43}
-                        r="1.9"
-                        fill="#f97316"
-                        stroke="#fef08a"
-                        strokeWidth="0.6"
+                  {/* Rocket League Team Goals, Boost Pads & Ball (Gol Koochik Mode Only!) */}
+                  {ruleMode === 'gol_koochik' && (
+                    <>
+                      <rect
+                        x={(-57 / ARENA_RADIUS) * 43 - 1.5}
+                        y={-4.2}
+                        width="3"
+                        height="8.4"
+                        rx="1"
+                        fill="#22d3ee"
                       />
-                    ))}
-                  {/* Giant Rocket Ball Marker */}
-                  {snapshot.rocketBall && snapshot.rocketBall.respawnTimer <= 0 && (
-                    <circle
-                      cx={(snapshot.rocketBall.x / ARENA_RADIUS) * 43}
-                      cy={(snapshot.rocketBall.z / ARENA_RADIUS) * 43}
-                      r="3.2"
-                      fill="#ffffff"
-                      stroke={
-                        snapshot.rocketBall.lastTouchTeam === 'blue'
-                          ? '#22d3ee'
-                          : snapshot.rocketBall.lastTouchTeam === 'red'
-                            ? '#f43f5e'
-                            : '#facc15'
-                      }
-                      strokeWidth="1.4"
-                    />
+                      <rect
+                        x={(57 / ARENA_RADIUS) * 43 - 1.5}
+                        y={-4.2}
+                        width="3"
+                        height="8.4"
+                        rx="1"
+                        fill="#f43f5e"
+                      />
+                      {(snapshot.boostPads ?? [])
+                        .filter((b) => b.active)
+                        .map((b) => (
+                          <circle
+                            key={b.id}
+                            cx={(b.x / ARENA_RADIUS) * 43}
+                            cy={(b.z / ARENA_RADIUS) * 43}
+                            r="1.9"
+                            fill="#f97316"
+                            stroke="#fef08a"
+                            strokeWidth="0.6"
+                          />
+                        ))}
+                      {snapshot.rocketBall && snapshot.rocketBall.respawnTimer <= 0 && (
+                        <circle
+                          cx={(snapshot.rocketBall.x / ARENA_RADIUS) * 43}
+                          cy={(snapshot.rocketBall.z / ARENA_RADIUS) * 43}
+                          r="3.2"
+                          fill="#ffffff"
+                          stroke={
+                            snapshot.rocketBall.lastTouchTeam === 'blue'
+                              ? '#22d3ee'
+                              : snapshot.rocketBall.lastTouchTeam === 'red'
+                                ? '#f43f5e'
+                                : '#facc15'
+                          }
+                          strokeWidth="1.4"
+                        />
+                      )}
+                    </>
+                  )}
+                  {/* Capture the Flag Live Flag Markers (CTF Mode Only!) */}
+                  {ruleMode === 'capture_flag' && snapshot.teamFlags && (
+                    <>
+                      {(['blue', 'red'] as const).map((t) => {
+                        const fl = snapshot.teamFlags![t];
+                        const fx = (fl.x / ARENA_RADIUS) * 43;
+                        const fz = (fl.z / ARENA_RADIUS) * 43;
+                        const activeAlert = Boolean(fl.carrierId || fl.status === 'dropped');
+                        return (
+                          <g key={`flag_${t}`} transform={`translate(${fx} ${fz})`}>
+                            {activeAlert && (
+                              <circle
+                                cx="0"
+                                cy="0"
+                                r="5.4"
+                                fill="none"
+                                stroke="#facc15"
+                                strokeWidth="1.2"
+                              />
+                            )}
+                            <polygon
+                              points="-1.6,-3.8 3.6,-1.6 -1.6,0.8"
+                              fill={t === 'blue' ? '#22d3ee' : '#fb7185'}
+                              stroke="#ffffff"
+                              strokeWidth="0.7"
+                            />
+                            <line
+                              x1="-1.6"
+                              y1="-4"
+                              x2="-1.6"
+                              y2="3.5"
+                              stroke="#ffffff"
+                              strokeWidth="1"
+                            />
+                          </g>
+                        );
+                      })}
+                    </>
                   )}
                   {/* Fighters + Local Player Directional Arrow */}
                   {snapshot.fighters
@@ -1092,7 +1270,7 @@ export function GameHud({
 
       {/* BOTTOM-LEFT (FAR EDGE): Quick Emotes + Upgraded Hook directly ABOVE Left Movement Joystick */}
       {me && !snapshot.winner && (
-        <div className="hud-bottom-dock pointer-events-auto fixed bottom-5 left-4 sm:left-[12%] md:left-[16%] flex flex-col items-center gap-2">
+        <div className="hud-bottom-dock pointer-events-auto fixed bottom-5 left-4 sm:left-[12%] md:left-[16%] z-10 flex flex-col items-center gap-2">
           {/* Quick Expressive Text Emote Icons */}
           <div className="flex items-center gap-1.5">
             <button
@@ -1195,27 +1373,35 @@ export function GameHud({
         </div>
       )}
 
-      {/* BOTTOM-CENTER: Hero Magic Special (E) + Hero Mystical Power (R) + Rocket League Turbo Boost (B) & Aerial Jump (J) */}
+      {/* BOTTOM-CENTER: Hero Magic Special (E) + Hero Mystical Power (R) + Gol Koochik Rocket Controls */}
       {me && !snapshot.winner && (
-        <div className="hud-bottom-dock pointer-events-auto fixed bottom-5 left-1/2 -translate-x-1/2 flex items-center gap-1.5 sm:gap-2.5">
-          {/* Rocket Aerial Jump (پرش هوایی - J) */}
-          <button
-            type="button"
-            onPointerDown={(e) => {
-              e.stopPropagation();
-              onAction('jump');
-            }}
-            title="پرش هوایی راکت‌لیگ (کلید J)"
-            aria-label="پرش"
-            className={`hud-skill-btn flex h-11 w-11 sm:h-14 sm:w-14 flex-col items-center justify-center rounded-full border-2 transition active:scale-90 cursor-pointer ${
-              (me.jumpY ?? 0) > 0.05
-                ? 'bg-sky-400 border-white text-slate-950'
-                : 'bg-sky-950/90 border-sky-300/70 text-sky-200 hover:bg-sky-800/90 shadow-[0_4px_14px_rgba(56,189,248,0.35)]'
-            }`}
-          >
-            <ArrowUp className="h-4 w-4 sm:h-5 sm:w-5" />
-            <span className="text-[9px] sm:text-[10px] font-black leading-none mt-0.5">پرش</span>
-          </button>
+        <div className="hud-bottom-dock pointer-events-auto fixed bottom-5 left-1/2 -translate-x-1/2 z-10 flex flex-col items-center gap-1.5">
+          {cameraMode === 'third_person' && !mountedTurret && (
+            <div className="pointer-events-none rounded-full bg-slate-950/65 border border-sky-300/30 px-2.5 py-0.5 text-[9px] font-bold text-sky-200/85 whitespace-nowrap">
+              کشیدن انگشت روی صفحه = چرخش دوربین ۳بعدی
+            </div>
+          )}
+          <div className="flex items-center gap-1.5 sm:gap-2.5">
+          {/* Rocket Aerial Jump (پرش هوایی - J, Gol Koochik Mode Only) */}
+          {ruleMode === 'gol_koochik' && (
+            <button
+              type="button"
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                onAction('jump');
+              }}
+              title="پرش هوایی گل کوچیک (کلید J)"
+              aria-label="پرش"
+              className={`hud-skill-btn flex h-11 w-11 sm:h-14 sm:w-14 flex-col items-center justify-center rounded-full border-2 transition active:scale-90 cursor-pointer ${
+                (me.jumpY ?? 0) > 0.05
+                  ? 'bg-sky-400 border-white text-slate-950'
+                  : 'bg-sky-950/90 border-sky-300/70 text-sky-200 hover:bg-sky-800/90 shadow-[0_4px_14px_rgba(56,189,248,0.35)]'
+              }`}
+            >
+              <ArrowUp className="h-4 w-4 sm:h-5 sm:w-5" />
+              <span className="text-[9px] sm:text-[10px] font-black leading-none mt-0.5">پرش</span>
+            </button>
+          )}
 
           {/* Hero Magic Special (ضربه جادویی - E) */}
           <button
@@ -1291,42 +1477,45 @@ export function GameHud({
             </button>
           )}
 
-          {/* Rocket League Supersonic Turbo Boost (نگه‌دار برای توربو - B) */}
-          <button
-            type="button"
-            onPointerDown={(e) => {
-              e.stopPropagation();
-              e.currentTarget.setPointerCapture(e.pointerId);
-              onBoostHeld(true);
-            }}
-            onPointerUp={(e) => {
-              e.stopPropagation();
-              onBoostHeld(false);
-            }}
-            onPointerCancel={() => onBoostHeld(false)}
-            onLostPointerCapture={() => onBoostHeld(false)}
-            style={{ touchAction: 'none' }}
-            title="توربو موشکی راکت‌لیگ · نگه دار برای سرعت سوپرسونیک و تخریب دشمن! (کلید B یا C)"
-            aria-label="توربو موشکی"
-            className={`hud-skill-btn relative flex h-11 w-11 sm:h-14 sm:w-14 flex-col items-center justify-center rounded-full border-2 transition active:scale-95 cursor-pointer tabular-nums-fa select-none ${
-              me.boosting
-                ? 'bg-gradient-to-br from-orange-400 via-amber-400 to-yellow-300 border-white text-slate-950 shadow-[0_0_22px_rgba(249,115,22,0.85)]'
-                : (me.boost ?? 0) > 5
-                  ? 'bg-gradient-to-br from-orange-600 to-rose-600 border-amber-300/80 text-white shadow-[0_4px_16px_rgba(249,115,22,0.45)]'
-                  : 'bg-slate-950/75 border-white/15 text-slate-400'
-            }`}
-          >
-            <Rocket className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-            <span className="text-[9px] sm:text-[10px] font-black leading-none mt-0.5">
-              {formatPersianNumber(Math.round(me.boost ?? 0))}
-            </span>
-          </button>
+          {/* Rocket League Supersonic Turbo Boost (نگه‌دار برای توربو - B, Gol Koochik Mode Only) */}
+          {ruleMode === 'gol_koochik' && (
+            <button
+              type="button"
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                e.currentTarget.setPointerCapture(e.pointerId);
+                onBoostHeld(true);
+              }}
+              onPointerUp={(e) => {
+                e.stopPropagation();
+                onBoostHeld(false);
+              }}
+              onPointerCancel={() => onBoostHeld(false)}
+              onLostPointerCapture={() => onBoostHeld(false)}
+              style={{ touchAction: 'none' }}
+              title="توربو موشکی گل کوچیک · نگه دار برای سرعت سوپرسونیک و تخریب دشمن! (کلید B یا C)"
+              aria-label="توربو موشکی"
+              className={`hud-skill-btn relative flex h-11 w-11 sm:h-14 sm:w-14 flex-col items-center justify-center rounded-full border-2 transition active:scale-95 cursor-pointer tabular-nums-fa select-none ${
+                me.boosting
+                  ? 'bg-gradient-to-br from-orange-400 via-amber-400 to-yellow-300 border-white text-slate-950 shadow-[0_0_22px_rgba(249,115,22,0.85)]'
+                  : (me.boost ?? 0) > 5
+                    ? 'bg-gradient-to-br from-orange-600 to-rose-600 border-amber-300/80 text-white shadow-[0_4px_16px_rgba(249,115,22,0.45)]'
+                    : 'bg-slate-950/75 border-white/15 text-slate-400'
+              }`}
+            >
+              <Rocket className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+              <span className="text-[9px] sm:text-[10px] font-black leading-none mt-0.5">
+                {formatPersianNumber(Math.round(me.boost ?? 0))}
+              </span>
+            </button>
+          )}
+          </div>
         </div>
       )}
 
       {/* BOTTOM-RIGHT (FAR EDGE): Dash directly ABOVE Right Directional Attack Joystick (Auto-Attack Active!) */}
       {me && !snapshot.winner && (
-        <div className="hud-bottom-dock pointer-events-auto fixed bottom-5 right-4 sm:right-[12%] md:right-[16%] flex flex-col items-center gap-2">
+        <div className="hud-bottom-dock pointer-events-auto fixed bottom-5 right-4 sm:right-[12%] md:right-[16%] z-10 flex flex-col items-center gap-2">
           {/* Dash (دَش) — Positioned directly ABOVE Right Attack Joystick */}
           <button
             type="button"

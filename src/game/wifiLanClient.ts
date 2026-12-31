@@ -3,6 +3,7 @@ import type {
   FighterInput,
   HeroStyle,
   LobbyPlayer,
+  MatchRuleMode,
   MatchSnapshot,
   RealmId,
   RoomState,
@@ -128,7 +129,8 @@ class WifiLanClient {
     hostStyle: HeroStyle,
     realm: RealmId,
     teamSize: number,
-    callbacks: WifiLanCallbacks
+    callbacks: WifiLanCallbacks,
+    ruleMode: MatchRuleMode = 'classic'
   ): RoomState {
     this.disconnect();
     this.role = 'host';
@@ -141,6 +143,7 @@ class WifiLanClient {
       code: 'WIFI',
       hostId: this.localPlayerId,
       realm,
+      ruleMode,
       teamSize: clampedSize,
       status: 'lobby',
       players: [
@@ -287,6 +290,12 @@ class WifiLanClient {
     this.broadcastRoomState();
   }
 
+  public setRuleMode(ruleMode: MatchRuleMode): void {
+    if (this.role !== 'host' || !this.room || this.room.status === 'playing') return;
+    this.room.ruleMode = ruleMode;
+    this.broadcastRoomState();
+  }
+
   public setTeamSize(size: number): void {
     if (this.role !== 'host' || !this.room || this.room.status === 'playing') return;
     const clamped = Math.max(1, Math.min(MAX_PLAYERS_PER_TEAM, Math.floor(size || 2)));
@@ -324,7 +333,12 @@ class WifiLanClient {
     this.stopSimLoop();
     this.room.status = 'playing';
     this.sim = new GameSimulation('normal');
-    this.sim.initMatch(this.room.players, this.room.realm, this.room.teamSize);
+    this.sim.initMatch(
+      this.room.players,
+      this.room.realm,
+      this.room.teamSize,
+      this.room.ruleMode ?? 'classic'
+    );
     const initialSnap = this.sim.getSnapshot(true);
 
     this.broadcastRoomState();

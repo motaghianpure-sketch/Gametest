@@ -2,6 +2,7 @@ import {
   ClientMessage,
   FighterInput,
   HeroStyle,
+  MatchRuleMode,
   MatchSnapshot,
   RealmId,
   RoomState,
@@ -135,9 +136,10 @@ export class MultiplayerClient {
     name: string,
     style: HeroStyle,
     realm: RealmId,
-    teamSize = 2
+    teamSize = 2,
+    ruleMode: MatchRuleMode = 'classic'
   ): void {
-    this.send({ type: 'create_room', name, style, realm, teamSize });
+    this.send({ type: 'create_room', name, style, realm, teamSize, ruleMode });
   }
 
   public joinRoom(code: string, name: string, style: HeroStyle): void {
@@ -154,6 +156,10 @@ export class MultiplayerClient {
 
   public changeRealm(realm: RealmId): void {
     this.send({ type: 'change_realm', realm });
+  }
+
+  public changeRuleMode(ruleMode: MatchRuleMode): void {
+    this.send({ type: 'change_rule_mode', ruleMode });
   }
 
   public changeTeamSize(teamSize: number): void {

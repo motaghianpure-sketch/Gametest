@@ -9,6 +9,9 @@ import {
   Coins,
   Copy,
   Crown,
+  Flag,
+  Gamepad2,
+  Lock,
   Map as MapIcon,
   Music,
   Palette,
@@ -38,6 +41,8 @@ import {
   GameSettings,
   HERO_PRESETS,
   HeroStyle,
+  MATCH_RULE_PRESETS,
+  MatchRuleMode,
   MatchSnapshot,
   PET_PRESETS,
   PetId,
@@ -48,6 +53,7 @@ import {
   SPECIAL_WEAPONS,
   SkinId,
   SpecialWeaponId,
+  TARGET_FLAG_CAPTURES,
   TEAM_META,
   TeamId,
   formatPersianNumber,
@@ -57,7 +63,9 @@ import {
   getPetPreset,
   getSkinPreset,
   getSpecialWeaponPreset,
+  isHeroPaidLocked,
 } from '../shared/types.ts';
+import { ShopTab } from './ShopModal.tsx';
 import { TitleEmblem } from './TitleEmblem.tsx';
 
 export type ScreenMode = 'title' | 'online_lobby' | 'playing' | 'paused' | 'gameover';
@@ -69,6 +77,7 @@ interface MenuOverlaysProps {
   realm: RealmId;
   difficulty: Difficulty;
   teamSize: number;
+  ruleMode: MatchRuleMode;
   musicMuted: boolean;
   sfxMuted: boolean;
   roomState: RoomState | null;
@@ -86,6 +95,7 @@ interface MenuOverlaysProps {
   onChangeRealm: (realm: RealmId) => void;
   onChangeDifficulty: (diff: Difficulty) => void;
   onChangeTeamSize: (size: number) => void;
+  onChangeRuleMode: (mode: MatchRuleMode) => void;
   onStartOffline: () => void;
   onOpenOnline: () => void;
   onOpenWifi: () => void;
@@ -99,7 +109,7 @@ interface MenuOverlaysProps {
   onBackToTitle: () => void;
   onToggleMusic: () => void;
   onToggleSfx: () => void;
-  onOpenShop: (tab?: 'sudo' | 'pets' | 'skins' | 'armor' | 'weapons' | 'hooks' | 'upgrades' | 'custom') => void;
+  onOpenShop: (tab?: ShopTab) => void;
   onOpenSettings: () => void;
   onOpenAccount: () => void;
   onOpenTutorial: () => void;
@@ -119,6 +129,7 @@ export function MenuOverlays({
   realm,
   difficulty,
   teamSize,
+  ruleMode,
   musicMuted,
   sfxMuted,
   roomState,
@@ -136,6 +147,7 @@ export function MenuOverlays({
   onChangeRealm,
   onChangeDifficulty,
   onChangeTeamSize,
+  onChangeRuleMode,
   onStartOffline,
   onOpenOnline,
   onOpenWifi,
@@ -337,7 +349,43 @@ export function MenuOverlays({
               </div>
             </div>
 
-            {/* 7 Playable Realms Selector (Live 3D Preview behind glass!) */}
+            {/* Match Style Selector: Classic, Gol Koochik (Rocket League), Capture the Flag */}
+            <div>
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-sky-200/85 mb-1.5">
+                <Gamepad2 className="w-3.5 h-3.5 text-amber-300" />
+                <span>سبک بازی</span>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {MATCH_RULE_PRESETS.map((m) => {
+                  const selected = ruleMode === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => onChangeRuleMode(m.id)}
+                      className={`rounded-xl px-2.5 py-2 text-right transition cursor-pointer border-2 ${
+                        selected
+                          ? 'bg-white/15 border-amber-300 text-white'
+                          : 'bg-slate-950/50 border-white/10 text-sky-100/80 hover:border-sky-300/45'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className="h-2.5 w-2.5 rounded-full shrink-0"
+                          style={{ backgroundColor: m.badgeColor }}
+                        />
+                        <span className="text-xs sm:text-sm font-black truncate">{m.titleFa}</span>
+                      </div>
+                      <div className="text-[10px] text-sky-200/75 truncate mt-0.5">
+                        {m.subtitleFa}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Playable Realms Selector (Live 3D Preview behind glass!) */}
             <div>
               <div className="flex items-center gap-1.5 text-xs font-semibold text-sky-200/85 mb-1.5">
                 <MapIcon className="w-3.5 h-3.5 text-sky-300" />
@@ -373,39 +421,53 @@ export function MenuOverlays({
               </div>
             </div>
 
-            {/* 7 Named Hero Characters + Custom Hero Creator Card */}
+            {/* Hero Characters + Paid Epic & Legendary + Custom Hero Creator Card */}
             <div>
               <div className="flex items-center justify-between gap-2 text-xs font-semibold text-sky-200/85 mb-1.5">
                 <span>انتخاب کاراکتر ({formatPersianNumber(HERO_PRESETS.length)} قهرمان)</span>
-                <span className="text-[11px] text-amber-300/95 truncate">
-                  {getHeroPreset(heroStyle, account.customHero).subtitleFa}
-                </span>
+                <button
+                  type="button"
+                  onClick={() => onOpenShop('heroes')}
+                  className="text-[11px] font-black text-amber-300 hover:text-amber-200 cursor-pointer shrink-0"
+                >
+                  قهرمانان اپیک و لجندری ←
+                </button>
               </div>
               <div className="max-h-[268px] sm:max-h-[296px] overflow-y-auto pr-0.5 grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {HERO_PRESETS.filter((h) => h.style !== 'custom').map((preset) => {
                   const selected = heroStyle === preset.style;
                   const isLegendary = preset.rarity === 'legendary';
+                  const isEpic = preset.rarity === 'epic';
+                  const locked = isHeroPaidLocked(preset.style, account.unlockedHeroes);
                   return (
                     <button
                       key={preset.style}
                       type="button"
-                      onClick={() => onChangeStyle(preset.style)}
+                      onClick={() =>
+                        locked ? onOpenShop('heroes') : onChangeStyle(preset.style)
+                      }
                       className={`group flex flex-col items-stretch overflow-hidden rounded-xl text-right transition cursor-pointer border-2 ${
                         selected
                           ? isLegendary
-                            ? 'bg-amber-500/25 border-yellow-300 text-white shadow-[0_0_24px_rgba(251,191,36,0.62)] scale-[1.02]'
-                            : 'bg-sky-500/25 border-amber-300 text-white shadow-[0_0_20px_rgba(251,191,36,0.38)] scale-[1.02]'
+                            ? 'bg-amber-500/25 border-yellow-300 text-white'
+                            : isEpic
+                              ? 'bg-fuchsia-500/25 border-fuchsia-300 text-white'
+                              : 'bg-sky-500/25 border-amber-300 text-white'
                           : isLegendary
-                            ? 'bg-gradient-to-b from-amber-950/60 via-slate-950/75 to-slate-950/85 border-amber-400/75 text-amber-50 hover:border-yellow-300 shadow-[0_0_12px_rgba(245,158,11,0.22)]'
-                            : 'bg-slate-950/55 border-white/10 text-sky-100/85 hover:border-sky-300/50'
+                            ? 'bg-gradient-to-b from-amber-950/60 via-slate-950/75 to-slate-950/85 border-amber-400/75 text-amber-50 hover:border-yellow-300'
+                            : isEpic
+                              ? 'bg-gradient-to-b from-fuchsia-950/55 via-slate-950/75 to-slate-950/85 border-fuchsia-400/70 text-fuchsia-50 hover:border-fuchsia-300'
+                              : 'bg-slate-950/55 border-white/10 text-sky-100/85 hover:border-sky-300/50'
                       }`}
                     >
-                      <div className="relative aspect-[5/4] w-full overflow-hidden bg-gradient-to-br from-slate-800 via-sky-950 to-slate-950">
+                      <div className="relative aspect-[5/4] w-full overflow-hidden bg-slate-900">
                         <img
                           src={preset.portraitUrl}
                           alt={preset.titleFa}
+                          loading="lazy"
+                          decoding="async"
                           referrerPolicy="no-referrer"
-                          className="h-full w-full object-cover object-top transition-transform duration-200 group-hover:scale-105"
+                          className={`h-full w-full object-cover object-top ${locked ? 'opacity-70' : ''}`}
                         />
                         <div className="absolute inset-x-0 bottom-0 h-9 bg-gradient-to-t from-slate-950/90 to-transparent" />
                         <span
@@ -415,35 +477,53 @@ export function MenuOverlays({
                           {preset.weaponNameFa}
                         </span>
                         {isLegendary && (
-                          <span className="absolute bottom-1 right-1.5 rounded bg-gradient-to-l from-amber-400 to-yellow-300 px-1.5 py-0.5 text-[9px] font-black text-slate-950 shadow">
+                          <span className="absolute bottom-1 right-1.5 rounded bg-gradient-to-l from-amber-400 to-yellow-300 px-1.5 py-0.5 text-[9px] font-black text-slate-950">
                             ★ لجندری
                           </span>
                         )}
-                        {selected && (
-                          <span className="absolute top-1.5 left-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-amber-400 text-slate-950 shadow">
-                            <Check className="h-3.5 w-3.5 stroke-[3]" />
+                        {isEpic && (
+                          <span className="absolute bottom-1 right-1.5 rounded bg-gradient-to-l from-fuchsia-500 to-purple-500 px-1.5 py-0.5 text-[9px] font-black text-white">
+                            ✦ اپیک
                           </span>
+                        )}
+                        {locked ? (
+                          <span className="absolute top-1.5 left-1.5 flex items-center gap-0.5 rounded-md bg-slate-950/90 border border-amber-300/65 px-1.5 py-0.5 text-[9px] font-black text-amber-300 tabular-nums-fa">
+                            <Lock className="h-2.5 w-2.5" />
+                            <span>{formatPersianNumber(preset.price ?? 0)}</span>
+                          </span>
+                        ) : (
+                          selected && (
+                            <span className="absolute top-1.5 left-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-amber-400 text-slate-950">
+                              <Check className="h-3.5 w-3.5 stroke-[3]" />
+                            </span>
+                          )
                         )}
                       </div>
                       <div className="px-2 py-1.5 flex flex-col gap-0.5">
-                        <div className={`text-xs font-black truncate ${isLegendary ? 'text-amber-300' : 'text-white'}`}>
+                        <div
+                          className={`text-xs font-black truncate ${
+                            isLegendary ? 'text-amber-300' : isEpic ? 'text-fuchsia-200' : 'text-white'
+                          }`}
+                        >
                           {preset.titleFa}
                         </div>
                         <div className="text-[10px] font-bold text-amber-200/90 truncate">
-                          جادو: {preset.specialNameFa}
+                          {locked
+                            ? `پولی · ${formatPersianNumber(preset.price ?? 0)} سودو`
+                            : `جادو: ${preset.specialNameFa}`}
                         </div>
                       </div>
                     </button>
                   );
                 })}
 
-                {/* 8th Card: Custom Player Hero! */}
+                {/* Custom Player Hero Card */}
                 <button
                   type="button"
                   onClick={() => onChangeStyle('custom')}
                   className={`group flex flex-col items-stretch overflow-hidden rounded-xl text-right transition cursor-pointer border-2 ${
                     heroStyle === 'custom'
-                      ? 'bg-purple-500/25 border-amber-300 text-white shadow-[0_0_20px_rgba(251,191,36,0.38)] scale-[1.02]'
+                      ? 'bg-purple-500/25 border-amber-300 text-white'
                       : 'bg-slate-950/55 border-purple-300/30 text-sky-100/85 hover:border-purple-300/70'
                   }`}
                 >
@@ -453,12 +533,12 @@ export function MenuOverlays({
                       background: `linear-gradient(135deg, ${account.customHero.primaryHex}, ${account.customHero.capeHex})`,
                     }}
                   >
-                    <UserCog className="h-10 w-10 text-white/90 drop-shadow" />
+                    <UserCog className="h-10 w-10 text-white/90" />
                     <span className="absolute top-1.5 right-1.5 rounded-md bg-slate-950/85 border border-white/15 px-1.5 py-0.5 text-[10px] font-black text-amber-300">
                       شخصی‌سازی
                     </span>
                     {heroStyle === 'custom' && (
-                      <span className="absolute top-1.5 left-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-amber-400 text-slate-950 shadow">
+                      <span className="absolute top-1.5 left-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-amber-400 text-slate-950">
                         <Check className="h-3.5 w-3.5 stroke-[3]" />
                       </span>
                     )}
@@ -629,27 +709,37 @@ export function MenuOverlays({
                 {HERO_PRESETS.find((h) => h.style === heroStyle)?.titleFa}
               </span>
             </div>
-            <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
+            <div className="max-h-[144px] overflow-y-auto grid grid-cols-4 sm:grid-cols-6 gap-1.5">
               {HERO_PRESETS.filter((h) => h.style !== 'custom').map((preset) => {
                 const selected = heroStyle === preset.style;
+                const locked = isHeroPaidLocked(preset.style, account.unlockedHeroes);
                 return (
                   <button
                     key={preset.style}
                     type="button"
-                    onClick={() => onChangeStyle(preset.style)}
-                    title={`${preset.titleFa} (${preset.weaponNameFa})`}
-                    className={`flex flex-col items-center overflow-hidden rounded-lg border-2 p-0.5 transition cursor-pointer ${
+                    onClick={() => (locked ? onOpenShop('heroes') : onChangeStyle(preset.style))}
+                    title={
+                      locked
+                        ? `${preset.titleFa} (قفل · ${formatPersianNumber(preset.price ?? 0)} سودو)`
+                        : `${preset.titleFa} (${preset.weaponNameFa})`
+                    }
+                    className={`relative flex flex-col items-center overflow-hidden rounded-lg border-2 p-0.5 transition cursor-pointer ${
                       selected
-                        ? 'bg-sky-500/25 border-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.35)]'
+                        ? 'bg-sky-500/25 border-amber-300'
                         : 'bg-slate-950/55 border-white/10 hover:border-sky-300/50'
                     }`}
                   >
                     <img
                       src={preset.portraitUrl}
                       alt={preset.titleFa}
+                      loading="lazy"
+                      decoding="async"
                       referrerPolicy="no-referrer"
-                      className="h-10 w-full rounded object-cover object-top"
+                      className={`h-10 w-full rounded object-cover object-top ${locked ? 'opacity-55' : ''}`}
                     />
+                    {locked && (
+                      <Lock className="absolute top-1 left-1 h-3 w-3 text-amber-300" />
+                    )}
                     <span className="text-[9px] font-black text-white truncate w-full text-center mt-0.5">
                       {preset.titleFa.split(' ')[0]}
                     </span>
@@ -718,6 +808,34 @@ export function MenuOverlays({
                   {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
                   <span>{copied ? 'کپی شد!' : 'کپی کد'}</span>
                 </button>
+              </div>
+
+              {/* Match Style Picker inside Online Lobby */}
+              <div>
+                <div className="text-xs font-semibold text-sky-200/80 mb-1.5">
+                  سبک مسابقه {roomState.hostId === onlinePlayerId ? '(قابل تغییر توسط میزبان)' : ''}
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {MATCH_RULE_PRESETS.map((m) => {
+                    const selected = (roomState.ruleMode ?? 'classic') === m.id;
+                    const canPick = roomState.hostId === onlinePlayerId;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        disabled={!canPick}
+                        onClick={() => canPick && onChangeRuleMode(m.id)}
+                        className={`rounded-lg px-2 py-1.5 text-xs font-black border transition ${
+                          selected
+                            ? 'bg-amber-400 border-amber-200 text-slate-950'
+                            : 'bg-slate-950/45 border-white/10 text-sky-200/75'
+                        } ${canPick ? 'cursor-pointer hover:border-amber-300/60' : 'cursor-default'}`}
+                      >
+                        {m.titleFa}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               {/* Realm Picker inside Online Lobby (Host can switch live!) */}
@@ -924,28 +1042,66 @@ export function MenuOverlays({
                     <div>
                       <div className="text-xs font-black text-teal-200">{TEAM_META.blue.nameFa}</div>
                       <div className="flex items-center gap-1 text-[10px] font-bold text-teal-300/90 mt-0.5">
-                        <Skull className="h-3 w-3" />
-                        <span>
-                          {formatPersianNumber(liveSnapshot.teamKills?.blue ?? 0)} / {formatPersianNumber(liveSnapshot.killGoal ?? 20)} کیل
-                        </span>
+                        {liveSnapshot.ruleMode === 'capture_flag' ? (
+                          <>
+                            <Flag className="h-3 w-3" />
+                            <span>
+                              {formatPersianNumber(liveSnapshot.teamFlagCaptures?.blue ?? 0)} / {formatPersianNumber(TARGET_FLAG_CAPTURES)} فتح پرچم
+                            </span>
+                          </>
+                        ) : liveSnapshot.ruleMode === 'gol_koochik' ? (
+                          <span>
+                            ⚽ {formatPersianNumber(liveSnapshot.teamGoals?.blue ?? 0)} گل
+                          </span>
+                        ) : (
+                          <>
+                            <Skull className="h-3 w-3" />
+                            <span>
+                              {formatPersianNumber(liveSnapshot.teamKills?.blue ?? 0)} / {formatPersianNumber(liveSnapshot.killGoal ?? 20)} کیل
+                            </span>
+                          </>
+                        )}
                       </div>
                     </div>
                     <span className="text-xl font-black text-white">
-                      {formatPersianNumber(liveSnapshot.teamSudo.blue)}
+                      {liveSnapshot.ruleMode === 'capture_flag'
+                        ? formatPersianNumber(liveSnapshot.teamFlagCaptures?.blue ?? 0)
+                        : liveSnapshot.ruleMode === 'gol_koochik'
+                          ? formatPersianNumber(liveSnapshot.teamGoals?.blue ?? 0)
+                          : formatPersianNumber(liveSnapshot.teamSudo.blue)}
                     </span>
                   </div>
                   <div className="rounded-xl bg-rose-950/55 border border-rose-400/35 p-3 flex items-center justify-between">
                     <div>
                       <div className="text-xs font-black text-rose-200">{TEAM_META.red.nameFa}</div>
                       <div className="flex items-center gap-1 text-[10px] font-bold text-rose-300/90 mt-0.5">
-                        <Skull className="h-3 w-3" />
-                        <span>
-                          {formatPersianNumber(liveSnapshot.teamKills?.red ?? 0)} / {formatPersianNumber(liveSnapshot.killGoal ?? 20)} کیل
-                        </span>
+                        {liveSnapshot.ruleMode === 'capture_flag' ? (
+                          <>
+                            <Flag className="h-3 w-3" />
+                            <span>
+                              {formatPersianNumber(liveSnapshot.teamFlagCaptures?.red ?? 0)} / {formatPersianNumber(TARGET_FLAG_CAPTURES)} فتح پرچم
+                            </span>
+                          </>
+                        ) : liveSnapshot.ruleMode === 'gol_koochik' ? (
+                          <span>
+                            ⚽ {formatPersianNumber(liveSnapshot.teamGoals?.red ?? 0)} گل
+                          </span>
+                        ) : (
+                          <>
+                            <Skull className="h-3 w-3" />
+                            <span>
+                              {formatPersianNumber(liveSnapshot.teamKills?.red ?? 0)} / {formatPersianNumber(liveSnapshot.killGoal ?? 20)} کیل
+                            </span>
+                          </>
+                        )}
                       </div>
                     </div>
                     <span className="text-xl font-black text-white">
-                      {formatPersianNumber(liveSnapshot.teamSudo.red)}
+                      {liveSnapshot.ruleMode === 'capture_flag'
+                        ? formatPersianNumber(liveSnapshot.teamFlagCaptures?.red ?? 0)
+                        : liveSnapshot.ruleMode === 'gol_koochik'
+                          ? formatPersianNumber(liveSnapshot.teamGoals?.red ?? 0)
+                          : formatPersianNumber(liveSnapshot.teamSudo.red)}
                     </span>
                   </div>
                 </div>
@@ -1004,31 +1160,53 @@ export function MenuOverlays({
                     {HERO_PRESETS.filter((h) => h.style !== 'custom').map((preset) => {
                       const selected = heroStyle === preset.style;
                       const isLegendary = preset.rarity === 'legendary';
+                      const isEpic = preset.rarity === 'epic';
+                      const locked = isHeroPaidLocked(preset.style, account.unlockedHeroes);
                       return (
                         <button
                           key={preset.style}
                           type="button"
-                          onClick={() => onChangeStyle(preset.style)}
+                          onClick={() =>
+                            locked ? onOpenShop('heroes') : onChangeStyle(preset.style)
+                          }
                           className={`relative flex flex-col items-center overflow-hidden rounded-lg border-2 p-1 transition cursor-pointer ${
                             selected
-                              ? 'bg-sky-500/30 border-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.4)]'
+                              ? 'bg-sky-500/30 border-amber-300'
                               : isLegendary
                                 ? 'bg-amber-950/50 border-amber-400/70 hover:border-yellow-300'
-                                : 'bg-slate-950/55 border-white/10 hover:border-sky-300/50'
+                                : isEpic
+                                  ? 'bg-fuchsia-950/50 border-fuchsia-400/65 hover:border-fuchsia-300'
+                                  : 'bg-slate-950/55 border-white/10 hover:border-sky-300/50'
                           }`}
                         >
                           <img
                             src={preset.portraitUrl}
                             alt={preset.titleFa}
+                            loading="lazy"
+                            decoding="async"
                             referrerPolicy="no-referrer"
-                            className="h-11 w-full rounded object-cover object-top"
+                            className={`h-11 w-full rounded object-cover object-top ${locked ? 'opacity-55' : ''}`}
                           />
+                          {locked ? (
+                            <span className="absolute top-1 left-1 rounded bg-slate-950/90 p-0.5 text-amber-300">
+                              <Lock className="h-2.5 w-2.5" />
+                            </span>
+                          ) : null}
                           {isLegendary && (
                             <span className="absolute top-1 right-1 rounded bg-amber-400 px-1 text-[8px] font-black text-slate-950">
                               ★
                             </span>
                           )}
-                          <span className={`text-[10px] font-black truncate w-full text-center mt-0.5 ${isLegendary ? 'text-amber-300' : 'text-white'}`}>
+                          {isEpic && (
+                            <span className="absolute top-1 right-1 rounded bg-fuchsia-500 px-1 text-[8px] font-black text-white">
+                              ✦
+                            </span>
+                          )}
+                          <span
+                            className={`text-[10px] font-black truncate w-full text-center mt-0.5 ${
+                              isLegendary ? 'text-amber-300' : isEpic ? 'text-fuchsia-200' : 'text-white'
+                            }`}
+                          >
                             {preset.titleFa}
                           </span>
                         </button>
@@ -1379,15 +1557,39 @@ export function MenuOverlays({
                         : `تیم ${TEAM_META[finalSnapshot.winner as TeamId].nameFa} پیروز شد!`}
                   </h2>
                   <div className="mt-2 flex flex-wrap items-center justify-center gap-3 text-sm font-bold tabular-nums-fa">
-                    <span className="text-teal-300">
-                      {TEAM_META.blue.nameFa}: {formatPersianNumber(finalSnapshot.teamSudo.blue)} سودو ·{' '}
-                      {formatPersianNumber(finalSnapshot.teamKills?.blue ?? 0)} کیل
-                    </span>
-                    <span className="text-slate-400">در برابر</span>
-                    <span className="text-rose-300">
-                      {TEAM_META.red.nameFa}: {formatPersianNumber(finalSnapshot.teamSudo.red)} سودو ·{' '}
-                      {formatPersianNumber(finalSnapshot.teamKills?.red ?? 0)} کیل
-                    </span>
+                    {finalSnapshot.ruleMode === 'capture_flag' ? (
+                      <>
+                        <span className="text-teal-300">
+                          {TEAM_META.blue.nameFa}: 🚩 {formatPersianNumber(finalSnapshot.teamFlagCaptures?.blue ?? 0)} فتح مقر
+                        </span>
+                        <span className="text-slate-400">در برابر</span>
+                        <span className="text-rose-300">
+                          {TEAM_META.red.nameFa}: 🚩 {formatPersianNumber(finalSnapshot.teamFlagCaptures?.red ?? 0)} فتح مقر
+                        </span>
+                      </>
+                    ) : finalSnapshot.ruleMode === 'gol_koochik' ? (
+                      <>
+                        <span className="text-teal-300">
+                          {TEAM_META.blue.nameFa}: ⚽ {formatPersianNumber(finalSnapshot.teamGoals?.blue ?? 0)} گل
+                        </span>
+                        <span className="text-slate-400">در برابر</span>
+                        <span className="text-rose-300">
+                          {TEAM_META.red.nameFa}: ⚽ {formatPersianNumber(finalSnapshot.teamGoals?.red ?? 0)} گل
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="text-teal-300">
+                          {TEAM_META.blue.nameFa}: {formatPersianNumber(finalSnapshot.teamSudo.blue)} سودو ·{' '}
+                          {formatPersianNumber(finalSnapshot.teamKills?.blue ?? 0)} کیل
+                        </span>
+                        <span className="text-slate-400">در برابر</span>
+                        <span className="text-rose-300">
+                          {TEAM_META.red.nameFa}: {formatPersianNumber(finalSnapshot.teamSudo.red)} سودو ·{' '}
+                          {formatPersianNumber(finalSnapshot.teamKills?.red ?? 0)} کیل
+                        </span>
+                      </>
+                    )}
                   </div>
                 </div>
 

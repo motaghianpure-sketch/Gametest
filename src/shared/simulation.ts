@@ -9,6 +9,7 @@ import {
   MATCH_DURATION_SEC,
   MAX_PLAYERS_PER_TEAM,
   SUDO_PER_LEVEL,
+  TARGET_FLAG_CAPTURES,
   TEAM_META,
   WIN_SUDO_GOAL,
   getArmorPreset,
@@ -37,6 +38,7 @@ import type {
   HookState,
   HookUpgradeId,
   LobbyPlayer,
+  MatchRuleMode,
   MatchSnapshot,
   NpcKind,
   NpcState,
@@ -49,6 +51,7 @@ import type {
   RocketBallState,
   SafeZoneState,
   SudoDropState,
+  TeamFlagState,
   TeamId,
   TrapState,
   TurretState,
@@ -104,10 +107,13 @@ function angleDiff(a: number, b: number): number {
 export class GameSimulation {
   public tick = 0;
   public realm: RealmId = 'glacier';
+  public ruleMode: MatchRuleMode = 'classic';
   public timeRemaining = MATCH_DURATION_SEC;
   public teamSudo: Record<TeamId, number> = { blue: 0, red: 0 };
   public teamKills: Record<TeamId, number> = { blue: 0, red: 0 };
   public teamGoals: Record<TeamId, number> = { blue: 0, red: 0 };
+  public teamFlagCaptures: Record<TeamId, number> = { blue: 0, red: 0 };
+  public teamFlags: Record<TeamId, TeamFlagState> | null = null;
   public killGoal = 20;
   public weather: WeatherState = {
     kind: 'clear',
@@ -199,7 +205,8 @@ export class GameSimulation {
     difficulty: Difficulty = 'normal',
     realm: RealmId = 'glacier',
     loadout?: PlayerLoadout,
-    teamSize = 4
+    teamSize = 4,
+    ruleMode: MatchRuleMode = 'classic'
   ): string {
     this.difficulty = difficulty;
     const preset = getHeroPreset(playerStyle, loadout?.customHero);
@@ -210,7 +217,7 @@ export class GameSimulation {
       style: playerStyle,
       isHost: true,
     };
-    this.initMatch([human], realm, teamSize);
+    this.initMatch([human], realm, teamSize, ruleMode);
     if (loadout) {
       this.applyFighterLoadout(human.id, playerStyle, human.name, loadout, true);
     }
@@ -220,14 +227,42 @@ export class GameSimulation {
   public initMatch(
     humanPlayers: LobbyPlayer[],
     realm: RealmId = 'glacier',
-    teamSize = 4
+    teamSize = 4,
+    ruleMode: MatchRuleMode = 'classic'
   ): void {
     this.tick = 0;
     this.realm = realm;
-    this.timeRemaining = MATCH_DURATION_SEC;
+    this.ruleMode = ruleMode;
+    this.timeRemaining = ruleMode === 'capture_flag' ? 360 : MATCH_DURATION_SEC;
     this.teamSudo = { blue: 0, red: 0 };
     this.teamKills = { blue: 0, red: 0 };
     this.teamGoals = { blue: 0, red: 0 };
+    this.teamFlagCaptures = { blue: 0, red: 0 };
+    this.teamFlags =
+      ruleMode === 'capture_flag'
+        ? {
+            blue: {
+              team: 'blue',
+              homeX: -45,
+              homeZ: 0,
+              x: -45,
+              z: 0,
+              status: 'home',
+              carrierId: null,
+              dropTimer: 0,
+            },
+            red: {
+              team: 'red',
+              homeX: 45,
+              homeZ: 0,
+              x: 45,
+              z: 0,
+              status: 'home',
+              carrierId: null,
+              dropTimer: 0,
+            },
+          }
+        : null;
     this.centerControlTeam = null;
     this.winner = null;
     this.fighters = [];
@@ -243,29 +278,35 @@ export class GameSimulation {
     this.airRaidWaveTriggered = [false, false];
     this.jetBombQueue = [];
     this.mortarQueue = [];
-    this.rocketBall = {
-      x: 0,
-      y: 2.2,
-      z: 0,
-      vx: 0,
-      vy: 0,
-      vz: 0,
-      radius: 1.55,
-      spinX: 0,
-      spinZ: 0,
-      lastTouchTeam: null,
-      lastTouchId: null,
-      lastTouchName: null,
-      respawnTimer: 0,
-    };
-    this.boostPads = [
-      { id: 'boost_nw', x: -25, z: -25, active: true, respawnTimer: 0 },
-      { id: 'boost_ne', x: 25, z: -25, active: true, respawnTimer: 0 },
-      { id: 'boost_sw', x: -25, z: 25, active: true, respawnTimer: 0 },
-      { id: 'boost_se', x: 25, z: 25, active: true, respawnTimer: 0 },
-      { id: 'boost_n', x: 0, z: -34, active: true, respawnTimer: 0 },
-      { id: 'boost_s', x: 0, z: 34, active: true, respawnTimer: 0 },
-    ];
+    this.rocketBall =
+      ruleMode === 'gol_koochik'
+        ? {
+            x: 0,
+            y: 2.2,
+            z: 0,
+            vx: 0,
+            vy: 0,
+            vz: 0,
+            radius: 1.55,
+            spinX: 0,
+            spinZ: 0,
+            lastTouchTeam: null,
+            lastTouchId: null,
+            lastTouchName: null,
+            respawnTimer: 0,
+          }
+        : null;
+    this.boostPads =
+      ruleMode === 'gol_koochik'
+        ? [
+            { id: 'boost_nw', x: -25, z: -25, active: true, respawnTimer: 0 },
+            { id: 'boost_ne', x: 25, z: -25, active: true, respawnTimer: 0 },
+            { id: 'boost_sw', x: -25, z: 25, active: true, respawnTimer: 0 },
+            { id: 'boost_se', x: 25, z: 25, active: true, respawnTimer: 0 },
+            { id: 'boost_n', x: 0, z: -34, active: true, respawnTimer: 0 },
+            { id: 'boost_s', x: 0, z: 34, active: true, respawnTimer: 0 },
+          ]
+        : [];
     this.supersonicDemoCooldown.clear();
     this.safeZones = [
       { id: 'safe_n', x: 0, z: -30, radius: 9.5 },
@@ -1332,7 +1373,12 @@ export class GameSimulation {
         const dz = b.z - a.z;
         const d2 = dx * dx + dz * dz;
         const dy = Math.abs((a.jumpY ?? 0) - (b.jumpY ?? 0));
-        if (d2 < 2.25 * 2.25 && dy < 2.1 && a.team !== b.team) {
+        if (
+          this.ruleMode === 'gol_koochik' &&
+          d2 < 2.25 * 2.25 &&
+          dy < 2.1 &&
+          a.team !== b.team
+        ) {
           const speedA = Math.hypot(a.vx, a.vz);
           const speedB = Math.hypot(b.vx, b.vz);
           if (a.boosting && speedA > 14.0 && b.invulnTimer <= 0) {
@@ -1395,9 +1441,13 @@ export class GameSimulation {
     // Update Sudo drops & pickup
     this.updateDrops(clampedDt);
 
-    // Update Rocket League Boost Pads & Giant Glowing Rocket Ball!
-    this.updateBoostPads(clampedDt);
-    this.updateRocketBall(clampedDt);
+    // Update mode-specific objectives: Gol Koochik (Rocket Ball & Boost) or Capture the Flag
+    if (this.ruleMode === 'gol_koochik') {
+      this.updateBoostPads(clampedDt);
+      this.updateRocketBall(clampedDt);
+    } else if (this.ruleMode === 'capture_flag') {
+      this.updateCaptureFlags(clampedDt);
+    }
 
     // Center Frozen Crown Ring strategic control
     this.updateCenterControl(clampedDt);
@@ -1408,17 +1458,48 @@ export class GameSimulation {
     // World War 2-Wave Fighter Jet Carpet Bombing & Mortar Barrages!
     this.updateBombardment(clampedDt);
 
-    // Check win conditions: Early Victory at 10 kills per team player, or Sudo goal, or 6:00 timer!
-    if (this.teamKills.blue >= this.killGoal || this.teamSudo.blue >= WIN_SUDO_GOAL) {
-      this.winner = 'blue';
-    } else if (this.teamKills.red >= this.killGoal || this.teamSudo.red >= WIN_SUDO_GOAL) {
-      this.winner = 'red';
-    } else if (this.timeRemaining <= 0) {
-      if (this.teamKills.blue > this.teamKills.red) this.winner = 'blue';
-      else if (this.teamKills.red > this.teamKills.blue) this.winner = 'red';
-      else if (this.teamSudo.blue > this.teamSudo.red) this.winner = 'blue';
-      else if (this.teamSudo.red > this.teamSudo.blue) this.winner = 'red';
-      else this.winner = 'draw';
+    // Check mode-specific win conditions!
+    if (this.ruleMode === 'capture_flag') {
+      if (this.teamFlagCaptures.blue >= TARGET_FLAG_CAPTURES) {
+        this.winner = 'blue';
+      } else if (this.teamFlagCaptures.red >= TARGET_FLAG_CAPTURES) {
+        this.winner = 'red';
+      } else if (this.timeRemaining <= 0) {
+        if (this.teamFlagCaptures.blue > this.teamFlagCaptures.red) this.winner = 'blue';
+        else if (this.teamFlagCaptures.red > this.teamFlagCaptures.blue) this.winner = 'red';
+        else if (this.teamKills.blue > this.teamKills.red) this.winner = 'blue';
+        else if (this.teamKills.red > this.teamKills.blue) this.winner = 'red';
+        else if (this.teamSudo.blue > this.teamSudo.red) this.winner = 'blue';
+        else if (this.teamSudo.red > this.teamSudo.blue) this.winner = 'red';
+        else this.winner = 'draw';
+      }
+    } else if (this.ruleMode === 'gol_koochik') {
+      if (this.teamGoals.blue >= 15) {
+        this.winner = 'blue';
+      } else if (this.teamGoals.red >= 15) {
+        this.winner = 'red';
+      } else if (this.timeRemaining <= 0) {
+        if (this.teamGoals.blue > this.teamGoals.red) this.winner = 'blue';
+        else if (this.teamGoals.red > this.teamGoals.blue) this.winner = 'red';
+        else if (this.teamKills.blue > this.teamKills.red) this.winner = 'blue';
+        else if (this.teamKills.red > this.teamKills.blue) this.winner = 'red';
+        else if (this.teamSudo.blue > this.teamSudo.red) this.winner = 'blue';
+        else if (this.teamSudo.red > this.teamSudo.blue) this.winner = 'red';
+        else this.winner = 'draw';
+      }
+    } else {
+      // Classic Free Brawl: Early Victory at killGoal, or Sudo goal, or 6:00 timer!
+      if (this.teamKills.blue >= this.killGoal || this.teamSudo.blue >= WIN_SUDO_GOAL) {
+        this.winner = 'blue';
+      } else if (this.teamKills.red >= this.killGoal || this.teamSudo.red >= WIN_SUDO_GOAL) {
+        this.winner = 'red';
+      } else if (this.timeRemaining <= 0) {
+        if (this.teamKills.blue > this.teamKills.red) this.winner = 'blue';
+        else if (this.teamKills.red > this.teamKills.blue) this.winner = 'red';
+        else if (this.teamSudo.blue > this.teamSudo.red) this.winner = 'blue';
+        else if (this.teamSudo.red > this.teamSudo.blue) this.winner = 'red';
+        else this.winner = 'draw';
+      }
     }
 
     return this.getSnapshot(true);
@@ -1885,43 +1966,48 @@ export class GameSimulation {
 
     const cdMul = f.cooldownBonusMult ?? 1;
 
-    // Rocket League Aerial Jump & Supersonic Boost state
-    let jumpY = f.jumpY ?? 0;
-    let jumpVy = f.jumpVy ?? 0;
-    if (f.stunTimer <= 0 && input.jump && jumpY <= 0.02) {
-      jumpVy = 12.8;
-      // Front-flip forward hop burst when jumping while moving!
-      const hopX = moveLen > 0.12 ? mx : Math.sin(f.facing);
-      const hopZ = moveLen > 0.12 ? mz : Math.cos(f.facing);
-      f.vx += hopX * 5.2;
-      f.vz += hopZ * 5.2;
-      this.emitEvent({
-        type: 'rocket_jump',
-        x: f.x,
-        z: f.z,
-        actorId: f.id,
-        team: f.team,
-      });
-    }
-    if (jumpY > 0 || jumpVy !== 0) {
-      jumpVy -= 31.0 * dt;
-      jumpY += jumpVy * dt;
-      if (jumpY <= 0) {
-        jumpY = 0;
-        jumpVy = 0;
+    // Rocket League Aerial Jump & Supersonic Boost (ONLY in Gol Koochik mode!)
+    if (this.ruleMode === 'gol_koochik') {
+      let jumpY = f.jumpY ?? 0;
+      let jumpVy = f.jumpVy ?? 0;
+      if (f.stunTimer <= 0 && input.jump && jumpY <= 0.02) {
+        jumpVy = 12.8;
+        const hopX = moveLen > 0.12 ? mx : Math.sin(f.facing);
+        const hopZ = moveLen > 0.12 ? mz : Math.cos(f.facing);
+        f.vx += hopX * 5.2;
+        f.vz += hopZ * 5.2;
+        this.emitEvent({
+          type: 'rocket_jump',
+          x: f.x,
+          z: f.z,
+          actorId: f.id,
+          team: f.team,
+        });
       }
-    }
-    f.jumpY = jumpY;
-    f.jumpVy = jumpVy;
+      if (jumpY > 0 || jumpVy !== 0) {
+        jumpVy -= 31.0 * dt;
+        jumpY += jumpVy * dt;
+        if (jumpY <= 0) {
+          jumpY = 0;
+          jumpVy = 0;
+        }
+      }
+      f.jumpY = jumpY;
+      f.jumpVy = jumpVy;
 
-    const currentBoost = f.boost ?? 60;
-    const wantsBoost = Boolean(input.boost) && f.stunTimer <= 0 && currentBoost > 1.5;
-    if (wantsBoost) {
-      f.boosting = true;
-      f.boost = Math.max(0, currentBoost - 32 * dt);
+      const currentBoost = f.boost ?? 60;
+      const wantsBoost = Boolean(input.boost) && f.stunTimer <= 0 && currentBoost > 1.5;
+      if (wantsBoost) {
+        f.boosting = true;
+        f.boost = Math.max(0, currentBoost - 32 * dt);
+      } else {
+        f.boosting = false;
+        f.boost = Math.min(100, currentBoost + 4.5 * dt);
+      }
     } else {
+      f.jumpY = 0;
+      f.jumpVy = 0;
       f.boosting = false;
-      f.boost = Math.min(100, currentBoost + 4.5 * dt);
     }
 
     if (f.stunTimer <= 0) {
@@ -1934,13 +2020,15 @@ export class GameSimulation {
             : 1;
       const hasteMul = f.hasteTimer > 0 ? 1.65 : f.invisTimer > 0 ? 1.2 : 1;
       const boostMul = f.boosting ? 1.62 : 1;
+      const ctfSpeedMul = this.ruleMode === 'capture_flag' ? 1.18 : 1;
       const moveSpeed =
         (10.8 + Math.min(2.4, (f.level - 1) * 0.22)) *
         heroPreset.speedMultiplier *
         (f.speedBonusMult ?? 1) *
         slowMul *
         hasteMul *
-        boostMul;
+        boostMul *
+        ctfSpeedMul;
       const accel = f.dashTimer > 0 ? 12 : f.boosting ? 32 : 42;
       const driveX = moveLen > 0.05 ? mx : f.boosting ? Math.sin(f.facing) : 0;
       const driveZ = moveLen > 0.05 ? mz : f.boosting ? Math.cos(f.facing) : 0;
@@ -2307,6 +2395,53 @@ export class GameSimulation {
             type: 'thunder_strike',
             x: f.x + fx * 1.35,
             z: f.z + fz * 1.35,
+            actorId: f.id,
+            team: f.team,
+          });
+        } else if (sw?.id === 'venom_crossbow') {
+          // Epic Venom Crossbow: rapid venomous bolt
+          const spd = 48;
+          this.projectiles.push({
+            id: `proj_${this.nextProjId++}`,
+            ownerId: f.id,
+            kind: 'frost_bullet',
+            team: f.team,
+            x: f.x + fx * 1.3,
+            z: f.z + fz * 1.3,
+            vx: fx * spd,
+            vz: fz * spd,
+            damage: Math.round(f.attackPower * sw.damageMultiplier),
+            life: 0.54,
+            facing: f.facing,
+          });
+          this.emitEvent({
+            type: 'pistol_shot',
+            x: f.x + fx * 1.25,
+            z: f.z + fz * 1.25,
+            actorId: f.id,
+            team: f.team,
+          });
+        } else if (sw?.id === 'phoenix_cannon') {
+          // Legendary Phoenix Cannon: blazing solar mortar shell with massive splash!
+          const spd = 31;
+          this.projectiles.push({
+            id: `proj_${this.nextProjId++}`,
+            ownerId: f.id,
+            kind: 'magma_ball',
+            team: f.team,
+            x: f.x + fx * 1.45,
+            z: f.z + fz * 1.45,
+            vx: fx * spd,
+            vz: fz * spd,
+            damage: Math.round(f.attackPower * sw.damageMultiplier),
+            life: 0.78,
+            splashRadius: 4.1,
+            facing: f.facing,
+          });
+          this.emitEvent({
+            type: 'fireball_cast',
+            x: f.x + fx * 1.4,
+            z: f.z + fz * 1.4,
             actorId: f.id,
             team: f.team,
           });
@@ -2854,6 +2989,149 @@ export class GameSimulation {
           facing: ang,
         });
       }
+    } else if (effectiveStyle === 'farhad_kuh') {
+      // EPIC Farhad the Mountain-Carver: Seismic Ground Shatter + Triple Boulder Burst!
+      f.smashTimer = 0.62;
+      this.performAttack(f, true);
+      for (const off of [-0.34, 0, 0.34]) {
+        const ang = f.facing + off;
+        const bx = Math.sin(ang);
+        const bz = Math.cos(ang);
+        this.projectiles.push({
+          id: `proj_${this.nextProjId++}`,
+          ownerId: f.id,
+          kind: 'magma_ball',
+          team: f.team,
+          x: f.x + bx * 1.4,
+          z: f.z + bz * 1.4,
+          vx: bx * 27,
+          vz: bz * 27,
+          damage: Math.round(f.attackPower * 1.45),
+          life: 0.62,
+          splashRadius: 3.4,
+          facing: ang,
+        });
+      }
+    } else if (effectiveStyle === 'kaveh_ahan') {
+      // EPIC Kaveh the Blacksmith: Molten Anvil Slam + 4-Way Forge Flame Sparks + Fury!
+      f.smashTimer = 0.58;
+      f.berserkTimer = Math.max(f.berserkTimer, 2.2);
+      this.performAttack(f, true);
+      for (let i = 0; i < 4; i++) {
+        const ang = f.facing + (i * Math.PI) / 2;
+        const bx = Math.sin(ang);
+        const bz = Math.cos(ang);
+        this.projectiles.push({
+          id: `proj_${this.nextProjId++}`,
+          ownerId: f.id,
+          kind: 'flame_bolt',
+          team: f.team,
+          x: f.x + bx * 1.35,
+          z: f.z + bz * 1.35,
+          vx: bx * 32,
+          vz: bz * 32,
+          damage: Math.round(f.attackPower * 1.4),
+          life: 0.56,
+          splashRadius: 2.8,
+          facing: ang,
+        });
+      }
+    } else if (effectiveStyle === 'gordafarid') {
+      // EPIC Gordafarid: Swift Crimson Spear Lunge + Triple Piercing Javelins!
+      f.swingTimer = 0.36;
+      f.hasteTimer = Math.max(f.hasteTimer, 2.4);
+      f.vx += fx * 15;
+      f.vz += fz * 15;
+      for (const off of [-0.22, 0, 0.22]) {
+        const ang = f.facing + off;
+        const bx = Math.sin(ang);
+        const bz = Math.cos(ang);
+        this.projectiles.push({
+          id: `proj_${this.nextProjId++}`,
+          ownerId: f.id,
+          kind: 'sniper_beam',
+          team: f.team,
+          x: f.x + bx * 1.35,
+          z: f.z + bz * 1.35,
+          vx: bx * 52,
+          vz: bz * 52,
+          damage: Math.round(f.attackPower * 1.45),
+          life: 0.58,
+          facing: ang,
+          piercing: true,
+        });
+      }
+    } else if (effectiveStyle === 'esfandiar') {
+      // LEGENDARY Esfandiar the Invincible: Golden Brass Shield Invulnerability + 6-Way Solar Radiance!
+      f.smashTimer = 0.55;
+      f.invulnTimer = Math.max(f.invulnTimer, 1.5);
+      f.hp = Math.min(f.maxHp, f.hp + Math.round(f.maxHp * 0.14));
+      for (let i = 0; i < 6; i++) {
+        const ang = f.facing + (i / 6) * Math.PI * 2;
+        const bx = Math.sin(ang);
+        const bz = Math.cos(ang);
+        this.projectiles.push({
+          id: `proj_${this.nextProjId++}`,
+          ownerId: f.id,
+          kind: 'arcane_bolt',
+          team: f.team,
+          x: f.x + bx * 1.4,
+          z: f.z + bz * 1.4,
+          vx: bx * 36,
+          vz: bz * 36,
+          damage: Math.round(f.attackPower * 1.6),
+          life: 0.62,
+          splashRadius: 3.1,
+          facing: ang,
+        });
+      }
+    } else if (effectiveStyle === 'sohrab') {
+      // LEGENDARY Sohrab: Twin Piercing Crescent Waves + Lightning Sprint!
+      f.swingTimer = 0.36;
+      f.hasteTimer = Math.max(f.hasteTimer, 2.5);
+      for (const off of [-0.14, 0.14]) {
+        const ang = f.facing + off;
+        const bx = Math.sin(ang);
+        const bz = Math.cos(ang);
+        this.projectiles.push({
+          id: `proj_${this.nextProjId++}`,
+          ownerId: f.id,
+          kind: 'sniper_beam',
+          team: f.team,
+          x: f.x + bx * 1.4,
+          z: f.z + bz * 1.4,
+          vx: bx * 58,
+          vz: bz * 58,
+          damage: Math.round(f.attackPower * 1.8),
+          life: 0.68,
+          facing: ang,
+          piercing: true,
+        });
+      }
+    } else if (effectiveStyle === 'div_sefid') {
+      // LEGENDARY White Demon of Mazandaran: Colossal Frost Quake + 8-Way Blizzard Nova!
+      f.smashTimer = 0.64;
+      f.hp = Math.min(f.maxHp, f.hp + Math.round(f.maxHp * 0.1));
+      this.performAttack(f, true);
+      for (let i = 0; i < 8; i++) {
+        const ang = f.facing + (i / 8) * Math.PI * 2;
+        const bx = Math.sin(ang);
+        const bz = Math.cos(ang);
+        this.projectiles.push({
+          id: `proj_${this.nextProjId++}`,
+          ownerId: f.id,
+          kind: 'frost_bullet',
+          team: f.team,
+          x: f.x + bx * 1.45,
+          z: f.z + bz * 1.45,
+          vx: bx * 38,
+          vz: bz * 38,
+          damage: Math.round(f.attackPower * 1.55),
+          life: 0.6,
+          splashRadius: 2.6,
+          facing: ang,
+        });
+      }
     } else {
       f.smashTimer = 0.62;
       this.performAttack(f, true);
@@ -2925,6 +3203,8 @@ export class GameSimulation {
       let rawHit = effectiveDamage;
       if (sw?.id === 'shadow_scimitar' && ((attacker.hitCounter ?? 0) + 1) % 4 === 0) {
         rawHit = Math.round(rawHit * 1.35);
+      } else if (sw?.id === 'astral_katana' && ((attacker.hitCounter ?? 0) + 1) % 3 === 0) {
+        rawHit = Math.round(rawHit * 1.4);
       }
       const dealtDamage = this.applyArmorDefense(target, rawHit, attacker);
       target.hp -= dealtDamage;
@@ -2937,24 +3217,43 @@ export class GameSimulation {
         }
       }
       // Special Sword & Heavy on-hit perks
-      if (sw?.id === 'inferno_blade' || sw?.id === 'solar_halberd') {
-        target.burnTimer = Math.max(target.burnTimer, 2.5);
+      if (sw?.id === 'inferno_blade' || sw?.id === 'solar_halberd' || sw?.id === 'dragon_glaive') {
+        target.burnTimer = Math.max(target.burnTimer, 2.7);
         this.burnState.set(target.id, { ownerId: attacker.id, accum: 0 });
-      } else if (sw?.id === 'frostbite_claymore') {
-        target.slowTimer = Math.max(target.slowTimer ?? 0, 2.0);
+      } else if (sw?.id === 'frostbite_claymore' || sw?.id === 'storm_axe') {
+        target.slowTimer = Math.max(target.slowTimer ?? 0, 2.2);
+        if (sw?.id === 'storm_axe') {
+          this.emitEvent({
+            type: 'thunder_strike',
+            x: target.x,
+            z: target.z,
+            actorId: attacker.id,
+            targetId: target.id,
+            team: attacker.team,
+          });
+        }
+      } else if (sw?.id === 'chrono_blade') {
+        target.slowTimer = Math.max(target.slowTimer ?? 0, 2.5);
+        attacker.hasteTimer = Math.max(attacker.hasteTimer, 1.15);
       } else if (sw?.id === 'void_greatsword') {
         target.slowTimer = Math.max(target.slowTimer ?? 0, 2.2);
         if (target.berserkTimer <= 0) {
           target.vx -= nx * 6.5;
           target.vz -= nz * 6.5;
         }
-      } else if (sw?.id === 'shadow_scimitar' || sw?.id === 'cyber_chainsaw') {
+      } else if (
+        sw?.id === 'shadow_scimitar' ||
+        sw?.id === 'cyber_chainsaw' ||
+        sw?.id === 'astral_katana'
+      ) {
         target.bleedTimer = Math.max(target.bleedTimer, 2.6);
         this.bleedState.set(target.id, { ownerId: attacker.id, accum: 0 });
       }
       landedAny = true;
       if (sw?.id === 'vampire_scythe') {
         totalLifesteal += Math.max(6, Math.round(dealtDamage * 0.14));
+      } else if (sw?.id === 'dragon_glaive') {
+        totalLifesteal += Math.max(5, Math.round(dealtDamage * 0.12));
       } else if (sw?.id === 'cyber_chainsaw') {
         totalLifesteal += Math.max(5, Math.round(dealtDamage * 0.1));
       }
@@ -3443,8 +3742,9 @@ export class GameSimulation {
   private handleFighterDefeated(killer: FighterState, victim: FighterState): void {
     victim.alive = false;
     victim.hp = 0;
-    victim.respawnTimer = 3.2;
+    victim.respawnTimer = this.ruleMode === 'capture_flag' ? 2.8 : 3.2;
     victim.stunTimer = 0;
+    this.dropCarriedFlag(victim);
     killer.kills++;
     this.teamKills[killer.team]++;
 
@@ -5553,6 +5853,167 @@ export class GameSimulation {
     }
   }
 
+  private dropCarriedFlag(fighter: FighterState): void {
+    if (!this.teamFlags) return;
+    (['blue', 'red'] as TeamId[]).forEach((team) => {
+      const flag = this.teamFlags![team];
+      if (flag.status === 'carried' && flag.carrierId === fighter.id) {
+        flag.status = 'dropped';
+        flag.carrierId = null;
+        flag.x = clamp(fighter.x, -ARENA_RADIUS + 4, ARENA_RADIUS - 4);
+        flag.z = clamp(fighter.z, -ARENA_RADIUS + 4, ARENA_RADIUS - 4);
+        flag.dropTimer = 10.0;
+        this.emitEvent({
+          type: 'flag_drop',
+          x: flag.x,
+          z: flag.z,
+          actorId: fighter.id,
+          team: flag.team,
+          comicWord: 'پرچم افتاد!',
+        });
+      }
+    });
+  }
+
+  private updateCaptureFlags(dt: number): void {
+    if (!this.teamFlags) return;
+    const teams: TeamId[] = ['blue', 'red'];
+
+    for (const flagTeam of teams) {
+      const flag = this.teamFlags[flagTeam];
+      const enemyTeam: TeamId = flagTeam === 'blue' ? 'red' : 'blue';
+
+      if (flag.status === 'carried') {
+        const carrier = flag.carrierId
+          ? this.fighters.find((f) => f.id === flag.carrierId)
+          : undefined;
+        if (!carrier || !carrier.alive) {
+          flag.status = 'dropped';
+          flag.carrierId = null;
+          flag.dropTimer = 10.0;
+          this.emitEvent({
+            type: 'flag_drop',
+            x: flag.x,
+            z: flag.z,
+            team: flag.team,
+            comicWord: 'پرچم افتاد!',
+          });
+          continue;
+        }
+
+        // Flag tracks carrier smoothly
+        flag.x = carrier.x;
+        flag.z = carrier.z;
+
+        // Check if carrier reached their OWN team base to score a Capture!
+        const ownHome = this.teamFlags[carrier.team];
+        if (distSq(carrier.x, carrier.z, ownHome.homeX, ownHome.homeZ) <= 5.6 * 5.6) {
+          this.teamFlagCaptures[carrier.team] =
+            (this.teamFlagCaptures[carrier.team] ?? 0) + 1;
+          this.grantSudo(carrier, 80);
+
+          // Immediately reset enemy flag to its home pedestal for fast-paced 20-capture sprints!
+          flag.status = 'home';
+          flag.carrierId = null;
+          flag.x = flag.homeX;
+          flag.z = flag.homeZ;
+          flag.dropTimer = 0;
+
+          this.emitEvent({
+            type: 'flag_capture',
+            x: ownHome.homeX,
+            z: ownHome.homeZ,
+            actorId: carrier.id,
+            team: carrier.team,
+            amount: 80,
+            scorerName: carrier.name,
+            comicWord: 'فتح پرچم! 🚩',
+          });
+        }
+        continue;
+      }
+
+      if (flag.status === 'dropped') {
+        flag.dropTimer -= dt;
+        if (flag.dropTimer <= 0) {
+          flag.status = 'home';
+          flag.carrierId = null;
+          flag.x = flag.homeX;
+          flag.z = flag.homeZ;
+          flag.dropTimer = 0;
+          this.emitEvent({
+            type: 'flag_return',
+            x: flag.homeX,
+            z: flag.homeZ,
+            team: flag.team,
+            comicWord: 'بازگشت پرچم!',
+          });
+          continue;
+        }
+        // Check friendly return or enemy pickup
+        for (const f of this.fighters) {
+          if (!f.alive) continue;
+          if (distSq(f.x, f.z, flag.x, flag.z) > 2.65 * 2.65) continue;
+          if (f.team === flagTeam) {
+            flag.status = 'home';
+            flag.carrierId = null;
+            flag.x = flag.homeX;
+            flag.z = flag.homeZ;
+            flag.dropTimer = 0;
+            this.grantSudo(f, 25);
+            this.emitEvent({
+              type: 'flag_return',
+              x: flag.homeX,
+              z: flag.homeZ,
+              actorId: f.id,
+              team: flag.team,
+              scorerName: f.name,
+              comicWord: 'پرچم برگشت!',
+            });
+            break;
+          } else if (f.team === enemyTeam) {
+            flag.status = 'carried';
+            flag.carrierId = f.id;
+            flag.dropTimer = 0;
+            this.emitEvent({
+              type: 'flag_pickup',
+              x: f.x,
+              z: f.z,
+              actorId: f.id,
+              team: f.team,
+              scorerName: f.name,
+              comicWord: 'پرچم گرفته شد! 🚩',
+            });
+            break;
+          }
+        }
+        continue;
+      }
+
+      // status === 'home': Enemy touches pedestal to steal flag
+      for (const f of this.fighters) {
+        if (!f.alive || f.team !== enemyTeam) continue;
+        if (distSq(f.x, f.z, flag.homeX, flag.homeZ) <= 2.85 * 2.85) {
+          flag.status = 'carried';
+          flag.carrierId = f.id;
+          flag.x = f.x;
+          flag.z = f.z;
+          flag.dropTimer = 0;
+          this.emitEvent({
+            type: 'flag_pickup',
+            x: flag.homeX,
+            z: flag.homeZ,
+            actorId: f.id,
+            team: f.team,
+            scorerName: f.name,
+            comicWord: 'پرچم دزدیده شد! 🚩',
+          });
+          break;
+        }
+      }
+    }
+  }
+
   private computeBotInput(bot: FighterState, dt: number): FighterInput {
     const out: FighterInput = {
       moveX: 0,
@@ -5678,28 +6139,120 @@ export class GameSimulation {
       return out;
     }
 
-    // 3b. Opportunistic Rocket Ball Striker! If close to the live Rocket Ball, drive/shoot it toward enemy goal
-    if (this.rocketBall && this.rocketBall.respawnTimer <= 0) {
+    // 3a. Capture the Flag Dedicated Bot AI!
+    if (this.ruleMode === 'capture_flag' && this.teamFlags) {
+      const ownFlag = this.teamFlags[bot.team];
+      const enemyTeam: TeamId = bot.team === 'blue' ? 'red' : 'blue';
+      const enemyFlag = this.teamFlags[enemyTeam];
+
+      // Priority 1: If this bot is carrying the enemy flag, SPRINT straight home!
+      if (enemyFlag.status === 'carried' && enemyFlag.carrierId === bot.id) {
+        const hdx = ownFlag.homeX - bot.x;
+        const hdz = ownFlag.homeZ - bot.z;
+        const hd = Math.max(0.1, Math.hypot(hdx, hdz));
+        out.moveX = (hdx / hd) * moveScale;
+        out.moveZ = (hdz / hd) * moveScale;
+        out.aimAngle = Math.atan2(hdx, hdz);
+        if (hd > 10 && bot.dashCooldown <= 0 && bot.stamina >= 25) {
+          out.dash = true;
+        }
+        // Defend self if an enemy blocks right in front
+        for (const e of this.fighters) {
+          if (!e.alive || e.team === bot.team) continue;
+          if (distSq(e.x, e.z, bot.x, bot.z) < 3.5 * 3.5 && actionPause <= 0 && bot.swingCooldown <= 0) {
+            out.aimAngle = Math.atan2(e.x - bot.x, e.z - bot.z);
+            out.swing = true;
+            this.botActionPause.set(bot.id, nextReactionDelay());
+            break;
+          }
+        }
+        return out;
+      }
+
+      // Priority 2: If our own flag is dropped nearby, touch it to return immediately
+      if (ownFlag.status === 'dropped') {
+        const rdx = ownFlag.x - bot.x;
+        const rdz = ownFlag.z - bot.z;
+        const rd = Math.hypot(rdx, rdz);
+        if (rd < 30) {
+          out.moveX = (rdx / Math.max(0.1, rd)) * moveScale;
+          out.moveZ = (rdz / Math.max(0.1, rd)) * moveScale;
+          if (rd > 10 && bot.dashCooldown <= 0 && bot.stamina >= 30) out.dash = true;
+          return out;
+        }
+      }
+
+      // Priority 3: If enemy stole our flag and is closer than enemy base, hunt the carrier!
+      if (ownFlag.status === 'carried' && ownFlag.carrierId) {
+        const carrier = this.fighters.find((f) => f.id === ownFlag.carrierId && f.alive);
+        if (carrier) {
+          const cdx = carrier.x - bot.x;
+          const cdz = carrier.z - bot.z;
+          const cd = Math.hypot(cdx, cdz);
+          if (cd < 26) {
+            out.moveX = (cdx / Math.max(0.1, cd)) * moveScale;
+            out.moveZ = (cdz / Math.max(0.1, cd)) * moveScale;
+            out.aimAngle = Math.atan2(cdx, cdz);
+            if (cd < 4.0 && actionPause <= 0 && bot.swingCooldown <= 0) {
+              out.swing = true;
+              this.botActionPause.set(bot.id, nextReactionDelay());
+            } else if (cd > 7 && cd < 15 && bot.hookCooldown <= 0 && bot.stamina >= 28 && actionPause <= 0) {
+              out.hook = true;
+              this.botActionPause.set(bot.id, nextReactionDelay());
+            } else if (cd > 11 && bot.dashCooldown <= 0 && bot.stamina >= 30) {
+              out.dash = true;
+            }
+            return out;
+          }
+        }
+      }
+
+      // Priority 4: If enemy flag is available ('home' or 'dropped'), sprint to capture it!
+      if (enemyFlag.status !== 'carried') {
+        const fdx = enemyFlag.x - bot.x;
+        const fdz = enemyFlag.z - bot.z;
+        const fd = Math.max(0.1, Math.hypot(fdx, fdz));
+        out.moveX = (fdx / fd) * moveScale;
+        out.moveZ = (fdz / fd) * moveScale;
+        out.aimAngle = Math.atan2(fdx, fdz);
+        if (fd > 12 && bot.dashCooldown <= 0 && bot.stamina >= 32 && this.rand() < dt * 0.9) {
+          out.dash = true;
+        }
+        // Strike enemies obstructing the path
+        for (const e of this.fighters) {
+          if (!e.alive || e.team === bot.team) continue;
+          if (distSq(e.x, e.z, bot.x, bot.z) < 4.2 * 4.2 && actionPause <= 0 && bot.swingCooldown <= 0) {
+            out.aimAngle = Math.atan2(e.x - bot.x, e.z - bot.z);
+            out.swing = true;
+            this.botActionPause.set(bot.id, nextReactionDelay());
+            break;
+          }
+        }
+        return out;
+      }
+    }
+
+    // 3b. Gol Koochik (Rocket League) Striker AI!
+    if (this.ruleMode === 'gol_koochik' && this.rocketBall && this.rocketBall.respawnTimer <= 0) {
       const ball = this.rocketBall;
       const ballDist = Math.hypot(ball.x - bot.x, ball.z - bot.z);
-      if (ballDist < 15.5) {
+      if (ballDist < 48.0) {
         const enemyGoalX = bot.team === 'blue' ? 57 : -57;
         const gdx = enemyGoalX - ball.x;
         const gdz = 0 - ball.z;
         const gd = Math.max(0.1, Math.hypot(gdx, gdz));
-        // Aim to approach from slightly behind the ball relative to enemy goal
-        const approachX = ball.x - (gdx / gd) * 2.0;
-        const approachZ = ball.z - (gdz / gd) * 2.0;
-        const adx = (ballDist < 4.2 ? ball.x : approachX) - bot.x;
-        const adz = (ballDist < 4.2 ? ball.z : approachZ) - bot.z;
+        const approachX = ball.x - (gdx / gd) * 2.1;
+        const approachZ = ball.z - (gdz / gd) * 2.1;
+        const adx = (ballDist < 4.4 ? ball.x : approachX) - bot.x;
+        const adz = (ballDist < 4.4 ? ball.z : approachZ) - bot.z;
         const ad = Math.max(0.1, Math.hypot(adx, adz));
         out.moveX = (adx / ad) * moveScale;
         out.moveZ = (adz / ad) * moveScale;
         out.aimAngle = Math.atan2(gdx, gdz);
-        if ((bot.boost ?? 0) > 22 && ballDist < 11) {
+        if ((bot.boost ?? 0) > 22 && ballDist < 16) {
           out.boost = true;
         }
-        if (ballDist < 4.5 && ball.y > 2.4 && (bot.jumpY ?? 0) <= 0.02 && this.rand() < dt * 2.2) {
+        if (ballDist < 4.8 && ball.y > 2.4 && (bot.jumpY ?? 0) <= 0.02 && this.rand() < dt * 2.4) {
           out.jump = true;
         }
         if (ballDist < 4.6 && actionPause <= 0 && bot.swingCooldown <= 0) {
@@ -5786,9 +6339,14 @@ export class GameSimulation {
       bot.specialWeaponId === 'laser_sniper' ||
       bot.specialWeaponId === 'plasma_rpg' ||
       bot.specialWeaponId === 'railgun_x' ||
-      bot.specialWeaponId === 'tesla_cannon';
+      bot.specialWeaponId === 'tesla_cannon' ||
+      bot.specialWeaponId === 'venom_crossbow' ||
+      bot.specialWeaponId === 'phoenix_cannon';
     const effectiveRange =
-      bot.specialWeaponId === 'laser_sniper' || bot.specialWeaponId === 'railgun_x' || botWeapon === 'rifle'
+      bot.specialWeaponId === 'laser_sniper' ||
+      bot.specialWeaponId === 'railgun_x' ||
+      bot.specialWeaponId === 'venom_crossbow' ||
+      botWeapon === 'rifle'
         ? 15.2
         : bot.specialWeaponId === 'hell_shotgun'
           ? 8.5
@@ -5859,10 +6417,19 @@ export class GameSimulation {
     return {
       tick: this.tick,
       realm: this.realm,
+      ruleMode: this.ruleMode,
       timeRemaining: this.timeRemaining,
       teamSudo: { ...this.teamSudo },
       teamKills: { ...this.teamKills },
       teamGoals: { ...this.teamGoals },
+      teamFlagCaptures: { ...this.teamFlagCaptures },
+      targetFlagCaptures: TARGET_FLAG_CAPTURES,
+      teamFlags: this.teamFlags
+        ? {
+            blue: { ...this.teamFlags.blue },
+            red: { ...this.teamFlags.red },
+          }
+        : null,
       killGoal: this.killGoal,
       weather: { ...this.weather },
       centerControlTeam: this.centerControlTeam,

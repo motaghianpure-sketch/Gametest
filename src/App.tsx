@@ -36,6 +36,7 @@ import {
   HeroStyle,
   HeroUpgradeLevels,
   HookUpgradeId,
+  MatchRuleMode,
   MatchSnapshot,
   PET_MAX_LEVEL,
   PET_PRESETS,
@@ -53,6 +54,7 @@ import {
   getHeroPreset,
   getPetUpgradeCost,
   getUpgradeCost,
+  isHeroPaidLocked,
 } from './shared/types.ts';
 
 const STORAGE_KEY_PREFS = 'chogan_yakhi_prefs_v2';
@@ -64,6 +66,7 @@ function loadPrefs(): {
   realm: RealmId;
   teamSize: number;
   cameraMode: CameraMode;
+  ruleMode: MatchRuleMode;
 } {
   try {
     const raw = localStorage.getItem(STORAGE_KEY_PREFS);
@@ -75,6 +78,7 @@ function loadPrefs(): {
         realm: RealmId;
         teamSize: number;
         cameraMode: CameraMode;
+        ruleMode: MatchRuleMode;
       }>;
       const validStyle =
         parsed.style === 'custom' || HERO_PRESETS.some((h) => h.style === parsed.style)
@@ -82,6 +86,10 @@ function loadPrefs(): {
           : 'beanie';
       const ts = Math.max(2, Math.min(5, Math.floor(parsed.teamSize ?? 3)));
       const cm: CameraMode = parsed.cameraMode === 'third_person' ? 'third_person' : 'topdown';
+      const rm: MatchRuleMode =
+        parsed.ruleMode === 'gol_koochik' || parsed.ruleMode === 'capture_flag'
+          ? parsed.ruleMode
+          : 'classic';
       return {
         name: parsed.name || getHeroPreset(validStyle).titleFa,
         style: validStyle,
@@ -89,6 +97,7 @@ function loadPrefs(): {
         realm: parsed.realm || 'glacier',
         teamSize: ts,
         cameraMode: cm,
+        ruleMode: rm,
       };
     }
   } catch {
@@ -101,6 +110,7 @@ function loadPrefs(): {
     realm: 'glacier',
     teamSize: 3,
     cameraMode: 'topdown',
+    ruleMode: 'classic',
   };
 }
 
@@ -123,17 +133,21 @@ export default function App() {
 
   const initialPrefs = loadPrefs();
   const [account, setAccount] = useState<PlayerAccountData>(() => loadLocalAccount());
+  const safeInitialStyle: HeroStyle = isHeroPaidLocked(initialPrefs.style, account.unlockedHeroes)
+    ? 'beanie'
+    : initialPrefs.style;
   const [user, setUser] = useState<User | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
   const [screen, setScreen] = useState<ScreenMode>('title');
   const [playerName, setPlayerName] = useState(initialPrefs.name);
-  const [heroStyle, setHeroStyle] = useState<HeroStyle>(initialPrefs.style);
+  const [heroStyle, setHeroStyle] = useState<HeroStyle>(safeInitialStyle);
   const [realm, setRealm] = useState<RealmId>(initialPrefs.realm);
   const [difficulty, setDifficulty] = useState<Difficulty>(initialPrefs.difficulty);
   const [teamSize, setTeamSize] = useState<number>(initialPrefs.teamSize);
   const [cameraMode, setCameraMode] = useState<CameraMode>(initialPrefs.cameraMode);
+  const [ruleMode, setRuleMode] = useState<MatchRuleMode>(initialPrefs.ruleMode);
   const [musicMuted, setMusicMuted] = useState(false);
   const [sfxMuted, setSfxMuted] = useState(false);
 
@@ -214,12 +228,13 @@ export default function App() {
           realm,
           teamSize,
           cameraMode,
+          ruleMode,
         })
       );
     } catch {
       // ignore
     }
-  }, [playerName, heroStyle, difficulty, realm, teamSize, cameraMode]);
+  }, [playerName, heroStyle, difficulty, realm, teamSize, cameraMode, ruleMode]);
 
   useEffect(() => {
     const container = canvasMountRef.current;
@@ -361,6 +376,16 @@ export default function App() {
     [roomState]
   );
 
+  const handleRuleModeChange = useCallback(
+    (nextMode: MatchRuleMode) => {
+      setRuleMode(nextMode);
+      if (roomState) {
+        multiplayerClient.changeRuleMode(nextMode);
+      }
+    },
+    [roomState]
+  );
+
   const handleStartOffline = useCallback(() => {
     rewardedMatchRef.current = false;
     setLastRewardSudo(0);
@@ -380,9 +405,10 @@ export default function App() {
       difficulty,
       realm,
       loadout,
-      teamSize
+      teamSize,
+      ruleMode
     );
-  }, [difficulty, realm, teamSize]);
+  }, [difficulty, realm, teamSize, ruleMode]);
 
   const ensureOnlineConnected = useCallback(async (customHost?: string): Promise<boolean> => {
     setOnlineError(null);
@@ -400,6 +426,9 @@ export default function App() {
             }
             if (room.teamSize) {
               setTeamSize(room.teamSize);
+            }
+            if (room.ruleMode) {
+              setRuleMode(room.ruleMode);
             }
           },
           onMatchStarted: (id, snapshot) => {
@@ -486,9 +515,9 @@ export default function App() {
     const ok = await ensureOnlineConnected();
     if (ok) {
       const styleForNet = heroStyleRef.current === 'custom' ? 'beanie' : heroStyleRef.current;
-      multiplayerClient.createRoom(playerNameRef.current, styleForNet, realm, teamSize);
+      multiplayerClient.createRoom(playerNameRef.current, styleForNet, realm, teamSize, ruleMode);
     }
-  }, [ensureOnlineConnected, realm, teamSize]);
+  }, [ensureOnlineConnected, realm, teamSize, ruleMode]);
 
   const handleJoinRoom = useCallback(
     async (code: string) => {
@@ -560,6 +589,11 @@ export default function App() {
 
   const handleStyleChange = useCallback(
     (style: HeroStyle) => {
+      if (isHeroPaidLocked(style, accountRef.current.unlockedHeroes)) {
+        setShopTab('heroes');
+        setShopOpen(true);
+        return;
+      }
       heroStyleRef.current = style;
       setHeroStyle(style);
       const defaultNames = new Set([
@@ -586,6 +620,30 @@ export default function App() {
   );
 
   // --- SHOP, UPGRADES, CUSTOM HERO & ACCOUNT HANDLERS ---
+  const handleBuyHero = useCallback(
+    (style: Exclude<HeroStyle, 'custom'>) => {
+      const preset = HERO_PRESETS.find((h) => h.style === style);
+      const price = preset?.price ?? 0;
+      if (!preset || price <= 0) return;
+      commitAccount((prev) => {
+        if (prev.unlockedHeroes.includes(style) || prev.bankSudo < price) return prev;
+        const next: PlayerAccountData = {
+          ...prev,
+          bankSudo: prev.bankSudo - price,
+          unlockedHeroes: [...prev.unlockedHeroes, style],
+        };
+        heroStyleRef.current = style;
+        setHeroStyle(style);
+        const nextName = preset.titleFa;
+        playerNameRef.current = nextName;
+        setPlayerName(nextName);
+        engineRef.current?.switchLocalHero(style, nextName, buildLoadout(next));
+        soundEngine.playLevelUp();
+        return next;
+      });
+    },
+    [commitAccount]
+  );
   const handleBuySkin = useCallback(
     (skinId: SkinId) => {
       const preset = SHOP_SKINS.find((s) => s.id === skinId);
@@ -893,6 +951,9 @@ export default function App() {
           }
           onAction={(a) => engineRef.current?.triggerAction(a)}
           onBoostHeld={(held) => engineRef.current?.setBoostHeld(held)}
+          onOrbitCamera={(deltaYaw, deltaPitch) =>
+            engineRef.current?.orbitCameraBy(deltaYaw, deltaPitch)
+          }
           onEmote={(e) => engineRef.current?.triggerEmote(e)}
         />
       )}
@@ -904,6 +965,7 @@ export default function App() {
         realm={realm}
         difficulty={difficulty}
         teamSize={teamSize}
+        ruleMode={ruleMode}
         musicMuted={musicMuted}
         sfxMuted={sfxMuted}
         roomState={roomState}
@@ -921,6 +983,7 @@ export default function App() {
         onChangeRealm={handleRealmChange}
         onChangeDifficulty={setDifficulty}
         onChangeTeamSize={handleTeamSizeChange}
+        onChangeRuleMode={handleRuleModeChange}
         onStartOffline={handleStartOffline}
         onOpenOnline={handleOpenOnline}
         onOpenWifi={() => {
@@ -959,6 +1022,7 @@ export default function App() {
         heroStyle={heroStyle}
         realm={realm}
         teamSize={teamSize}
+        ruleMode={ruleMode}
         onClose={() => setWifiOpen(false)}
         onStartWifiMatch={handleStartWifiMatch}
         onReceiveWifiSnapshot={handleReceiveWifiSnapshot}
@@ -971,6 +1035,8 @@ export default function App() {
         account={account}
         currentHeroStyle={heroStyle}
         onClose={() => setShopOpen(false)}
+        onBuyHero={handleBuyHero}
+        onSelectHero={handleStyleChange}
         onBuySkin={handleBuySkin}
         onRollRandomSkin={handleRollRandomSkin}
         onEquipSkin={handleEquipSkin}

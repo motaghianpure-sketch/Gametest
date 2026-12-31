@@ -20,6 +20,7 @@ import {
   DEFAULT_CUSTOM_HERO,
   DEFAULT_GAME_SETTINGS,
   DEFAULT_UPGRADES,
+  HERO_PRESETS,
   HOOK_UPGRADES,
   MYSTIC_POWERS,
   PET_MAX_LEVEL,
@@ -29,6 +30,7 @@ import {
   type ArmorId,
   type CustomHeroConfig,
   type GameSettings,
+  type HeroStyle,
   type HeroUpgradeLevels,
   type HookUpgradeId,
   type MysticPowerId,
@@ -47,6 +49,7 @@ export interface PlayerCareerStats {
 export interface PlayerAccountData {
   username: string;
   bankSudo: number;
+  unlockedHeroes: HeroStyle[];
   unlockedSkins: SkinId[];
   equippedSkin: SkinId | 'none';
   unlockedWeapons: SpecialWeaponId[];
@@ -71,6 +74,7 @@ export function createDefaultAccount(username = 'پهلوان جهنمی'): Play
   return {
     username: sanitizeUsername(username),
     bankSudo: 60, // Balanced starter Sudo bonus (1/10th scale)
+    unlockedHeroes: [],
     unlockedSkins: [],
     equippedSkin: 'none',
     unlockedWeapons: [],
@@ -109,12 +113,17 @@ export function sanitizeAccountData(raw: Partial<PlayerAccountData> | null | und
   const base = createDefaultAccount();
   if (!raw || typeof raw !== 'object') return base;
 
+  const validHeroIds = new Set<string>(HERO_PRESETS.filter((h) => (h.price ?? 0) > 0).map((h) => h.style));
   const validSkinIds = new Set<string>(SHOP_SKINS.map((s) => s.id));
   const validWeaponIds = new Set<string>(SPECIAL_WEAPONS.map((w) => w.id));
   const validHookIds = new Set<string>(HOOK_UPGRADES.map((h) => h.id));
   const validArmorIds = new Set<string>(ARMOR_PRESETS.map((a) => a.id));
   const validPetIds = new Set<string>(PET_PRESETS.map((p) => p.id));
   const validMysticIds = new Set<string>(MYSTIC_POWERS.map((m) => m.id));
+
+  const unlockedHeroes = Array.isArray(raw.unlockedHeroes)
+    ? Array.from(new Set(raw.unlockedHeroes.filter((id): id is HeroStyle => validHeroIds.has(id)))).slice(0, 32)
+    : [];
 
   const unlockedSkins = Array.isArray(raw.unlockedSkins)
     ? Array.from(new Set(raw.unlockedSkins.filter((id): id is SkinId => validSkinIds.has(id)))).slice(0, 16)
@@ -129,7 +138,7 @@ export function sanitizeAccountData(raw: Partial<PlayerAccountData> | null | und
   const unlockedWeapons = Array.isArray(raw.unlockedWeapons)
     ? Array.from(
         new Set(raw.unlockedWeapons.filter((id): id is SpecialWeaponId => validWeaponIds.has(id)))
-      ).slice(0, 16)
+      ).slice(0, 32)
     : [];
   const equippedWeapon: SpecialWeaponId | 'none' =
     typeof raw.equippedWeapon === 'string' &&
@@ -240,6 +249,7 @@ export function sanitizeAccountData(raw: Partial<PlayerAccountData> | null | und
   return {
     username: sanitizeUsername(raw.username || base.username),
     bankSudo: clampInt(raw.bankSudo, 0, 10000000, base.bankSudo),
+    unlockedHeroes,
     unlockedSkins,
     equippedSkin,
     unlockedWeapons,
@@ -280,12 +290,15 @@ export function saveLocalAccount(data: PlayerAccountData): void {
 }
 
 function mergeAccounts(localAcc: PlayerAccountData, cloudAcc: PlayerAccountData): PlayerAccountData {
+  const unlockedHeroes = Array.from(
+    new Set([...(cloudAcc.unlockedHeroes ?? []), ...(localAcc.unlockedHeroes ?? [])])
+  ).slice(0, 32);
   const unlockedSkins = Array.from(
     new Set([...cloudAcc.unlockedSkins, ...localAcc.unlockedSkins])
   ).slice(0, 16);
   const unlockedWeapons = Array.from(
     new Set([...cloudAcc.unlockedWeapons, ...localAcc.unlockedWeapons])
-  ).slice(0, 16);
+  ).slice(0, 32);
   const unlockedHooks = Array.from(
     new Set([...cloudAcc.unlockedHooks, ...localAcc.unlockedHooks])
   ).slice(0, 12);
@@ -303,6 +316,7 @@ function mergeAccounts(localAcc: PlayerAccountData, cloudAcc: PlayerAccountData)
   return sanitizeAccountData({
     username: cloudAcc.username || localAcc.username,
     bankSudo: Math.max(cloudAcc.bankSudo, localAcc.bankSudo),
+    unlockedHeroes,
     unlockedSkins,
     equippedSkin:
       cloudAcc.equippedSkin !== 'none' ? cloudAcc.equippedSkin : localAcc.equippedSkin,
@@ -405,6 +419,7 @@ export async function writeCloudAccountNow(
       await updateDoc(ref, {
         username: clean.username,
         bankSudo: clean.bankSudo,
+        unlockedHeroes: clean.unlockedHeroes,
         unlockedSkins: clean.unlockedSkins,
         equippedSkin: clean.equippedSkin,
         unlockedWeapons: clean.unlockedWeapons,

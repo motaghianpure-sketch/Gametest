@@ -13,7 +13,7 @@ import {
   VoxelTexturePack,
   createHeroVoxelModel,
   createHookHeadModel,
-  createVoxelTexturePack,
+  getSharedPreviewTexturePack,
 } from '../game/voxelModels.ts';
 
 interface HeroPreviewCanvasProps {
@@ -136,11 +136,10 @@ export function HeroPreviewCanvas({
     // Frosted Hexagonal Ice Pedestal
     const pedestalGroup = new THREE.Group();
     const baseGeo = new THREE.CylinderGeometry(1.38, 1.56, 0.34, 8);
-    const baseMat = new THREE.MeshPhysicalMaterial({
+    const baseMat = new THREE.MeshStandardMaterial({
       color: 0x1e3a5f,
       roughness: 0.28,
       metalness: 0.24,
-      clearcoat: 0.55,
     });
     const baseMesh = new THREE.Mesh(baseGeo, baseMat);
     baseMesh.position.y = -0.17;
@@ -148,11 +147,10 @@ export function HeroPreviewCanvas({
     pedestalGroup.add(baseMesh);
 
     const topCapGeo = new THREE.CylinderGeometry(1.24, 1.32, 0.08, 8);
-    const topCapMat = new THREE.MeshPhysicalMaterial({
+    const topCapMat = new THREE.MeshStandardMaterial({
       color: 0xbae6fd,
       roughness: 0.22,
       metalness: 0.08,
-      clearcoat: 0.65,
     });
     const topCap = new THREE.Mesh(topCapGeo, topCapMat);
     topCap.position.y = 0.02;
@@ -176,7 +174,7 @@ export function HeroPreviewCanvas({
     heroGroup.position.y = 0.06;
     scene.add(heroGroup);
 
-    const textures = createVoxelTexturePack(renderer.capabilities.getMaxAnisotropy());
+    const textures = getSharedPreviewTexturePack();
 
     const state = {
       scene,
@@ -307,7 +305,6 @@ export function HeroPreviewCanvas({
       if (state.heroRig) disposeObject3D(state.heroRig.root);
       if (state.hookMesh) disposeObject3D(state.hookMesh);
       disposeObject3D(pedestalGroup);
-      state.textures.dispose();
       envTarget.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
@@ -340,7 +337,8 @@ export function HeroPreviewCanvas({
       'none',
       equippedWeapon,
       customHero,
-      equippedArmor
+      equippedArmor,
+      true
     );
     rig.root.scale.setScalar(1.22);
     rig.labelSprite.visible = false;

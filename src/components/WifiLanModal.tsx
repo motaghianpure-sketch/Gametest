@@ -14,12 +14,14 @@ import {
 import { wifiLanClient } from '../game/wifiLanClient.ts';
 import type {
   HeroStyle,
+  MatchRuleMode,
   MatchSnapshot,
   RealmId,
   RoomState,
   TeamId,
 } from '../shared/types.ts';
 import {
+  MATCH_RULE_PRESETS,
   MAX_PLAYERS_PER_TEAM,
   REALM_PRESETS,
   TEAM_META,
@@ -31,6 +33,7 @@ interface WifiLanModalProps {
   playerName: string;
   heroStyle: HeroStyle;
   realm: RealmId;
+  ruleMode: MatchRuleMode;
   teamSize: number;
   onClose: () => void;
   onStartWifiMatch: (localPlayerId: string, snapshot: MatchSnapshot) => void;
@@ -49,6 +52,7 @@ export function WifiLanModal({
   playerName,
   heroStyle,
   realm,
+  ruleMode,
   teamSize,
   onClose,
   onStartWifiMatch,
@@ -155,7 +159,8 @@ export function WifiLanModal({
       heroStyle,
       realm,
       teamSize,
-      makeCallbacks()
+      makeCallbacks(),
+      ruleMode
     );
   };
 
@@ -389,6 +394,27 @@ export function WifiLanModal({
                           </button>
                         ))}
                       </div>
+                    </div>
+                  </div>
+
+                  {/* Match Style Selector */}
+                  <div>
+                    <div className="text-xs font-bold text-sky-200/85 mb-1.5">سبک بازی</div>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {MATCH_RULE_PRESETS.map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => wifiLanClient.setRuleMode(m.id)}
+                          className={`rounded-lg px-2 py-1.5 text-[11px] font-black border transition cursor-pointer ${
+                            (wifiRoom.ruleMode ?? 'classic') === m.id
+                              ? 'bg-amber-400 text-slate-950 border-amber-200'
+                              : 'bg-slate-950/55 border-white/10 text-sky-200/80'
+                          }`}
+                        >
+                          {m.emoji} {m.titleFa}
+                        </button>
+                      ))}
                     </div>
                   </div>
 

@@ -159,6 +159,7 @@ service cloud.firestore {
           'ownerId',
           'username',
           'bankSudo',
+          'unlockedHeroes',
           'unlockedSkins',
           'equippedSkin',
           'unlockedArmors',
@@ -181,11 +182,12 @@ service cloud.firestore {
         && data.ownerId is string && isValidId(data.ownerId)
         && data.username is string && data.username.size() >= 1 && data.username.size() <= 24
         && data.bankSudo is int && data.bankSudo >= 0 && data.bankSudo <= 10000000
+        && (!('unlockedHeroes' in data) || (data.unlockedHeroes is list && data.unlockedHeroes.size() <= 32 && (data.unlockedHeroes.size() == 0 || data.unlockedHeroes[0] is string)))
         && data.unlockedSkins is list && data.unlockedSkins.size() <= 16
         && data.equippedSkin is string && data.equippedSkin.size() >= 1 && data.equippedSkin.size() <= 32
         && (!('unlockedArmors' in data) || (data.unlockedArmors is list && data.unlockedArmors.size() <= 14))
         && (!('equippedArmor' in data) || (data.equippedArmor is string && data.equippedArmor.size() >= 1 && data.equippedArmor.size() <= 32))
-        && data.unlockedWeapons is list && data.unlockedWeapons.size() <= 16
+        && data.unlockedWeapons is list && data.unlockedWeapons.size() <= 32 && (data.unlockedWeapons.size() == 0 || data.unlockedWeapons[0] is string)
         && data.equippedWeapon is string && data.equippedWeapon.size() >= 1 && data.equippedWeapon.size() <= 32
         && (!('unlockedHooks' in data) || (data.unlockedHooks is list && data.unlockedHooks.size() <= 12))
         && (!('equippedHook' in data) || (data.equippedHook is string && data.equippedHook.size() >= 1 && data.equippedHook.size() <= 24))
@@ -220,6 +222,7 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'username',
           'bankSudo',
+          'unlockedHeroes',
           'unlockedSkins',
           'equippedSkin',
           'unlockedArmors',

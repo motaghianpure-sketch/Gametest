@@ -3046,6 +3046,70 @@ class SoundEngine {
     this.hapticImpact(95, 255);
   }
 
+  /** Capture the Flag: crisp triumphant pickup chime */
+  public playFlagPickup(): void {
+    if (!this.ctx || !this.sfxGain || this.sfxMuted) return;
+    if (this.ctx.state !== 'running') return;
+    const t = this.ctx.currentTime;
+    [523.25, 659.25, 783.99].forEach((freq, idx) => {
+      if (!this.ctx || !this.sfxGain) return;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'triangle';
+      const st = t + idx * 0.055;
+      osc.frequency.setValueAtTime(freq, st);
+      g.gain.setValueAtTime(0.001, st);
+      g.gain.linearRampToValueAtTime(0.24, st + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, st + 0.22);
+      osc.connect(g).connect(this.sfxGain);
+      osc.start(st);
+      osc.stop(st + 0.24);
+    });
+    this.hapticImpact(32, 160);
+  }
+
+  /** Capture the Flag: victorious capture fanfare chord */
+  public playFlagCapture(): void {
+    if (!this.ctx || !this.sfxGain || this.sfxMuted) return;
+    if (this.ctx.state !== 'running') return;
+    const t = this.ctx.currentTime;
+    [392.0, 523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+      if (!this.ctx || !this.sfxGain) return;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      const lp = this.ctx.createBiquadFilter();
+      osc.type = 'sawtooth';
+      const st = t + idx * 0.045;
+      osc.frequency.setValueAtTime(freq, st);
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(2200, st);
+      g.gain.setValueAtTime(0.001, st);
+      g.gain.linearRampToValueAtTime(0.14, st + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.001, st + 0.72);
+      osc.connect(lp).connect(g).connect(this.sfxGain);
+      osc.start(st);
+      osc.stop(st + 0.75);
+    });
+    this.hapticImpact(70, 230);
+  }
+
+  /** Capture the Flag: dropped/returned metallic thud */
+  public playFlagDrop(): void {
+    if (!this.ctx || !this.sfxGain || this.sfxMuted) return;
+    if (this.ctx.state !== 'running') return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(340, t);
+    osc.frequency.exponentialRampToValueAtTime(140, t + 0.18);
+    g.gain.setValueAtTime(0.22, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+    osc.connect(g).connect(this.sfxGain);
+    osc.start(t);
+    osc.stop(t + 0.22);
+  }
+
   /** Pause/resume AudioContext when app is backgrounded to save phone battery */
   public setBackgroundPaused(paused: boolean): void {
     if (!this.ctx) return;

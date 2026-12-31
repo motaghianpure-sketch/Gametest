@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import {
   ArmorId,
+  HeroStyle,
   HookUpgradeId,
   PetId,
   SkinId,
@@ -15,10 +16,11 @@ import {
   createHeroVoxelModel,
   createHookHeadModel,
   createSpecialWeaponModel,
-  createVoxelTexturePack,
+  getSharedPreviewTexturePack,
 } from '../game/voxelModels.ts';
 
 export type ShowcaseItem =
+  | { kind: 'hero'; id: HeroStyle; accentHex: string }
   | { kind: 'weapon'; id: SpecialWeaponId; accentHex: string }
   | { kind: 'hook'; id: HookUpgradeId; accentHex: string }
   | { kind: 'armor'; id: ArmorId; accentHex: string }
@@ -145,7 +147,7 @@ export const ShopShowcaseCanvas: React.FC<ShopShowcaseCanvasProps> = ({
     scene.add(stage);
     stageRef.current = stage;
 
-    const textures = createVoxelTexturePack(2);
+    const textures = getSharedPreviewTexturePack();
     texturesRef.current = textures;
 
     const onResize = () => {
@@ -245,7 +247,6 @@ export const ShopShowcaseCanvas: React.FC<ShopShowcaseCanvasProps> = ({
       pedMat.dispose();
       ringGeo.dispose();
       ringMat.dispose();
-      textures.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === host) {
         host.removeChild(renderer.domElement);
@@ -304,8 +305,16 @@ export const ShopShowcaseCanvas: React.FC<ShopShowcaseCanvasProps> = ({
       stage.add(model);
       camera.position.set(0, 1.45, 4.1);
       camera.lookAt(0, 0.9, 0);
+    } else if (item.kind === 'hero') {
+      const rig = createHeroVoxelModel('blue', item.id, textures, 'none', 'none', undefined, 'none', true);
+      rig.labelSprite.visible = false;
+      rig.teamRing.visible = false;
+      rig.root.scale.setScalar(0.86);
+      stage.add(rig.root);
+      camera.position.set(0, 1.9, 5.15);
+      camera.lookAt(0, 1.05, 0);
     } else if (item.kind === 'skin') {
-      const rig = createHeroVoxelModel('blue', 'viking', textures, item.id);
+      const rig = createHeroVoxelModel('blue', 'viking', textures, item.id, 'none', undefined, 'none', true);
       rig.labelSprite.visible = false;
       rig.teamRing.visible = false;
       rig.root.scale.setScalar(0.84);

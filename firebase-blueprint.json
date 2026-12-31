@@ -26,10 +26,15 @@
           "type": "string",
           "description": "Currently equipped skin ID or 'none'."
         },
+        "unlockedHeroes": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "List of unlocked paid Epic and Legendary hero style IDs (max 32)."
+        },
         "unlockedWeapons": {
           "type": "array",
           "items": { "type": "string" },
-          "description": "List of unlocked special weapon IDs (max 16)."
+          "description": "List of unlocked special weapon IDs (max 32)."
         },
         "equippedWeapon": {
           "type": "string",

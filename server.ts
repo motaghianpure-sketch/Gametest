@@ -11,6 +11,7 @@ import type {
   ClientMessage,
   HeroStyle,
   LobbyPlayer,
+  MatchRuleMode,
   RealmId,
   RoomState,
   ServerMessage,
@@ -30,6 +31,7 @@ interface MultiplayerRoom {
   code: string;
   status: 'lobby' | 'playing';
   realm: RealmId;
+  ruleMode: MatchRuleMode;
   teamSize: number; // 1..5 players per team
   hostId: string;
   players: Map<string, LobbyPlayer>;
@@ -75,6 +77,7 @@ function getRoomState(room: MultiplayerRoom): RoomState {
     code: room.code,
     status: room.status,
     realm: room.realm,
+    ruleMode: room.ruleMode,
     teamSize: room.teamSize,
     hostId: room.hostId,
     players: Array.from(room.players.values()),
@@ -139,7 +142,7 @@ function startRoomMatch(room: MultiplayerRoom): void {
   }
   room.status = 'playing';
   const sim = new GameSimulation('normal');
-  sim.initMatch(Array.from(room.players.values()), room.realm, room.teamSize);
+  sim.initMatch(Array.from(room.players.values()), room.realm, room.teamSize, room.ruleMode);
   room.simulation = sim;
   room.lastStepTime = Date.now();
 
@@ -348,6 +351,7 @@ async function bootstrap(): Promise<void> {
           code,
           status: 'lobby',
           realm: msg.realm || 'glacier',
+          ruleMode: msg.ruleMode || 'classic',
           teamSize: requestedSize,
           hostId: client.id,
           players: new Map([
@@ -447,6 +451,21 @@ async function bootstrap(): Promise<void> {
         if (!room || room.status !== 'lobby' || room.hostId !== client.id) return;
         room.realm = msg.realm;
         broadcastRoomState(room);
+        return;
+      }
+
+      if (msg.type === 'change_rule_mode') {
+        if (!client.roomCode) return;
+        const room = rooms.get(client.roomCode);
+        if (!room || room.status !== 'lobby' || room.hostId !== client.id) return;
+        if (
+          msg.ruleMode === 'classic' ||
+          msg.ruleMode === 'gol_koochik' ||
+          msg.ruleMode === 'capture_flag'
+        ) {
+          room.ruleMode = msg.ruleMode;
+          broadcastRoomState(room);
+        }
         return;
       }
 

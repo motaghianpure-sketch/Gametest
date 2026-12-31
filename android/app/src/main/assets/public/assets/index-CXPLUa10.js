@@ -11689,6 +11689,16 @@ var Eye = createLucideIcon("eye", [["path", {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var Flag = createLucideIcon("flag", [["path", {
+	d: "M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528",
+	key: "1jaruq"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var Flame = createLucideIcon("flame", [["path", {
 	d: "M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4",
 	key: "1slcih"
@@ -11811,6 +11821,24 @@ var Link2 = createLucideIcon("link-2", [
 var LoaderCircle = createLucideIcon("loader-circle", [["path", {
 	d: "M21 12a9 9 0 1 1-6.219-8.56",
 	key: "13zald"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Lock = createLucideIcon("lock", [["rect", {
+	width: "18",
+	height: "11",
+	x: "3",
+	y: "11",
+	rx: "2",
+	ry: "2",
+	key: "1w4ew1"
+}], ["path", {
+	d: "M7 11V7a5 5 0 0 1 10 0v4",
+	key: "fwvmzm"
 }]]);
 /**
 * @license lucide-react v0.546.0 - ISC
@@ -12628,6 +12656,32 @@ var Zap = createLucideIcon("zap", [["path", {
 }]]);
 // src/shared/types.ts
 var import_client = require_client();
+var MATCH_RULE_PRESETS = [
+	{
+		id: "classic",
+		titleFa: "نبرد آزاد",
+		shortTitleFa: "نبرد آزاد",
+		subtitleFa: "جمع‌آوری سودو، نبرد تیمی و ناک‌اوت حریفان",
+		badgeColor: "#38bdf8",
+		emoji: "⚔️"
+	},
+	{
+		id: "gol_koochik",
+		titleFa: "گل کوچیک",
+		shortTitleFa: "گل کوچیک",
+		subtitleFa: "سبک راکت‌لیگ: توپ غول‌پیکر، دروازه‌های نئونی، توربو و پرش هوایی!",
+		badgeColor: "#f59e0b",
+		emoji: "⚽"
+	},
+	{
+		id: "capture_flag",
+		titleFa: "فتح پرچم",
+		shortTitleFa: "فتح پرچم",
+		subtitleFa: "۶ دقیقه سرعتی · اولین تیم با ۲۰ فتح مقر حریف برنده است!",
+		badgeColor: "#ec4899",
+		emoji: "🚩"
+	}
+];
 var DEFAULT_CUSTOM_HERO = {
 	name: "قهرمان من",
 	skinHex: "#f1c29b",
@@ -12962,12 +13016,91 @@ var SPECIAL_WEAPONS = [
 		titleFa: "اره‌برقی سایبری",
 		shortNameFa: "اره‌برقی",
 		category: "heavy",
+		rarityFa: "حماسی",
 		perkFa: "ضربات سریع پیاپی با خونریزی مداوم و ۱۰٪ بازگشت جان به خودت",
 		price: 18800,
 		damageMultiplier: .84,
 		rangeBonus: .42,
 		cooldownMultiplier: .82,
 		badgeColor: "#ef4444"
+	},
+	{
+		id: "storm_axe",
+		titleFa: "تبر طوفان",
+		shortNameFa: "تبر طوفان",
+		category: "heavy",
+		rarityFa: "حماسی",
+		perkFa: "★ حماسی · تبر سنگین بادی با شوک صاعقه‌ای و کندکردن حریفان نزدیک",
+		price: 17500,
+		damageMultiplier: .98,
+		rangeBonus: .58,
+		cooldownMultiplier: .98,
+		badgeColor: "#0ea5e9"
+	},
+	{
+		id: "venom_crossbow",
+		titleFa: "کمان زنبورکی سمی",
+		shortNameFa: "کمان سمی",
+		category: "gun",
+		rarityFa: "حماسی",
+		perkFa: "★ حماسی · تیر زهرآگین سریع با آسیب مداوم خونریزی و زهر روی هدف",
+		price: 18600,
+		damageMultiplier: .92,
+		rangeBonus: 0,
+		cooldownMultiplier: .9,
+		badgeColor: "#84cc16"
+	},
+	{
+		id: "chrono_blade",
+		titleFa: "تیغه زمان",
+		shortNameFa: "تیغه زمان",
+		category: "sword",
+		rarityFa: "حماسی",
+		perkFa: "★ حماسی · برش‌های برق‌آسا با موج زمان که سرعت حریف را قفل و کند می‌کند",
+		price: 19800,
+		damageMultiplier: .88,
+		rangeBonus: .52,
+		cooldownMultiplier: .84,
+		badgeColor: "#22d3ee"
+	},
+	{
+		id: "phoenix_cannon",
+		titleFa: "توپ ققنوس افسانه‌ای",
+		shortNameFa: "توپ ققنوس",
+		category: "gun",
+		rarityFa: "افسانه‌ای",
+		perkFa: "★ افسانه‌ای · شلیک گوی خورشیدی ققنوس با انفجار آتشین و سوختگی گسترده",
+		price: 24e3,
+		damageMultiplier: 1.06,
+		rangeBonus: 0,
+		cooldownMultiplier: 1.04,
+		badgeColor: "#f97316"
+	},
+	{
+		id: "dragon_glaive",
+		titleFa: "نیزه اژدهاکش",
+		shortNameFa: "اژدهاکش",
+		category: "heavy",
+		rarityFa: "افسانه‌ای",
+		perkFa: "★ افسانه‌ای · برد بلند اژدهایی با موج آتش و ۱۲٪ بازگشت جان در هر ضربه",
+		price: 26200,
+		damageMultiplier: 1,
+		rangeBonus: .72,
+		cooldownMultiplier: .96,
+		badgeColor: "#f43f5e"
+	},
+	{
+		id: "astral_katana",
+		titleFa: "کاتانای اخترشکن",
+		shortNameFa: "اخترشکن",
+		category: "sword",
+		rarityFa: "افسانه‌ای",
+		perkFa: "★ افسانه‌ای · برش ستاره‌ای پرسرعت با موج کهکشانی و ضربه بحرانی هر ۳ ضربه",
+		price: 28500,
+		damageMultiplier: .92,
+		rangeBonus: .58,
+		cooldownMultiplier: .84,
+		badgeColor: "#fbbf24"
 	}
 ];
 function getSpecialWeaponPreset(id) {
@@ -14134,6 +14267,102 @@ var HERO_PRESETS = [
 		rarity: "legendary"
 	},
 	{
+		style: "farhad_kuh",
+		titleFa: "فرهاد کوه‌کن",
+		subtitleFa: "★ حماسی · تیشه کوه‌شکن · زمین‌لرزه بیستون · اسرار: سیلی آتشین",
+		weapon: "mace",
+		weaponNameFa: "تیشه کوه‌شکن",
+		specialNameFa: "لرزش بیستون",
+		specialPhraseFa: "کوه رو می‌شکافم!",
+		mysticPower: "fiery_slap",
+		speedMultiplier: 1.05,
+		portraitUrl: "/src/assets/images/portrait_farhad_kuh_1798740069307.jpg",
+		accentHex: "#38bdf8",
+		malletWoodHex: "#b45309",
+		rarity: "epic",
+		price: 15500
+	},
+	{
+		style: "kaveh_ahan",
+		titleFa: "کاوه آهنگر",
+		subtitleFa: "★ حماسی · پتک درفش کاویانی · موج کوره آتش · اسرار: خشم اهریمنی",
+		weapon: "cleaver",
+		weaponNameFa: "پتک کاوه",
+		specialNameFa: "موج درفش",
+		specialPhraseFa: "درفش کاویانی بالاست!",
+		mysticPower: "blood_berserk",
+		speedMultiplier: 1.06,
+		portraitUrl: "/src/assets/images/portrait_kaveh_ahan_1798740071171.jpg",
+		accentHex: "#f97316",
+		malletWoodHex: "#991b1b",
+		rarity: "epic",
+		price: 16800
+	},
+	{
+		style: "gordafarid",
+		titleFa: "گردآفرید",
+		subtitleFa: "★ حماسی · شمشیر دوقلو پارسی · گردباد تیغه‌ها · اسرار: سرعت صاعقه",
+		weapon: "sword",
+		weaponNameFa: "شمشیر پارسی",
+		specialNameFa: "گردباد تیغه‌ها",
+		specialPhraseFa: "آماده نبرد باش!",
+		mysticPower: "hyper_speed",
+		speedMultiplier: 1.2,
+		portraitUrl: "/src/assets/images/portrait_gordafarid_1798740070846.jpg",
+		accentHex: "#a855f7",
+		malletWoodHex: "#047857",
+		rarity: "epic",
+		price: 17900
+	},
+	{
+		style: "esfandiar",
+		titleFa: "اسفندیار رویین‌تن",
+		subtitleFa: "★ لجندری · شمشیر خورشیدی رویین · پرتو رویین‌تنی · اسرار: شفای تیمی",
+		weapon: "sword",
+		weaponNameFa: "شمشیر رویین",
+		specialNameFa: "پرتو رویین‌تن",
+		specialPhraseFa: "هیچ تیغی بر من کارگر نیست!",
+		mysticPower: "team_heal",
+		speedMultiplier: 1.1,
+		portraitUrl: "/src/assets/images/portrait_esfandiar_1798740072410.jpg",
+		accentHex: "#fbbf24",
+		malletWoodHex: "#d97706",
+		rarity: "legendary",
+		price: 24e3
+	},
+	{
+		style: "sohrab",
+		titleFa: "سهراب پهلوان",
+		subtitleFa: "★ لجندری · نیزه آذرخش تهمتن · طوفان پهلوانی · اسرار: بال پرواز",
+		weapon: "chogan",
+		weaponNameFa: "نیزه آذرخش",
+		specialNameFa: "طوفان سهراب",
+		specialPhraseFa: "پرواز تهمتن!",
+		mysticPower: "angel_wings",
+		speedMultiplier: 1.18,
+		portraitUrl: "/src/assets/images/portrait_sohrab_1798740072818.jpg",
+		accentHex: "#38bdf8",
+		malletWoodHex: "#1d4ed8",
+		rarity: "legendary",
+		price: 26500
+	},
+	{
+		style: "div_sefid",
+		titleFa: "دیو سپید مازندران",
+		subtitleFa: "★ لجندری · گرز یخی اهریمنی · کولاک تاریکی · اسرار: کندکردن رقیب",
+		weapon: "mace",
+		weaponNameFa: "گرز یخی دیو",
+		specialNameFa: "کولاک مازندران",
+		specialPhraseFa: "یخ می‌زنی در تاریکی!",
+		mysticPower: "cripple_enemies",
+		speedMultiplier: 1.04,
+		portraitUrl: "/src/assets/images/portrait_div_sefid_1798740072524.jpg",
+		accentHex: "#67e8f9",
+		malletWoodHex: "#1e1b4b",
+		rarity: "legendary",
+		price: 29e3
+	},
+	{
 		style: "custom",
 		titleFa: "قهرمان شخصی",
 		subtitleFa: "ساخته‌شده با ظاهر، اسلحه، قلاب و قدرت اسرارآمیز دلخواه!",
@@ -14148,6 +14377,11 @@ var HERO_PRESETS = [
 		malletWoodHex: "#fbbf24"
 	}
 ];
+function isHeroPaidLocked(style, unlockedHeroes = []) {
+	const preset = HERO_PRESETS.find((h) => h.style === style);
+	if (!preset || !preset.price || preset.price <= 0) return false;
+	return !unlockedHeroes.includes(style);
+}
 function getHeroPreset(style, customHero) {
 	if (style === "custom") {
 		const cfg = customHero ?? DEFAULT_CUSTOM_HERO;
@@ -14425,10 +14659,17 @@ function getSpecialShortLabel(style, customSpecial) {
 	if (eff === "simorgh") return "سیمرغ";
 	if (eff === "zahhak") return "مارها";
 	if (eff === "arash") return "تیرنور";
+	if (eff === "farhad_kuh") return "پتک";
+	if (eff === "kaveh_ahan") return "سندان";
+	if (eff === "gordafarid") return "نیزه";
+	if (eff === "esfandiar") return "رویین";
+	if (eff === "sohrab") return "رعد";
+	if (eff === "div_sefid") return "تاریکی";
 	return "کبوتر";
 }
-function GameHud({ hud, speechClouds, cloudElsRef, settings, cameraMode, musicMuted, sfxMuted, onToggleCameraMode, onToggleMusic, onToggleSfx, onPause, onTouchMove, onAimStick, onAction, onBoostHeld, onEmote }) {
+function GameHud({ hud, speechClouds, cloudElsRef, settings, cameraMode, musicMuted, sfxMuted, onToggleCameraMode, onToggleMusic, onToggleSfx, onPause, onTouchMove, onAimStick, onAction, onBoostHeld, onOrbitCamera, onEmote }) {
 	const { snapshot, localPlayerId, heartPulse, indicators, speakerFeed = [] } = hud;
+	const ruleMode = snapshot.ruleMode ?? "classic";
 	const me = snapshot.fighters.find((f) => f.id === localPlayerId);
 	const myPreset = me ? getHeroPreset(me.style, me.customHero) : null;
 	const mySpecialWeapon = me ? getSpecialWeaponPreset(me.specialWeaponId) : null;
@@ -14578,9 +14819,41 @@ function GameHud({ hud, speechClouds, cloudElsRef, settings, cameraMode, musicMu
 		onAimStick(0, 0, false, false);
 		scheduleAimHide();
 	};
+	const camDragRef = import_react.useRef(null);
+	const handleCamDragStart = (e) => {
+		if (camDragRef.current) return;
+		if (moveOrigin.current?.pointerId === e.pointerId || aimOrigin.current?.pointerId === e.pointerId) return;
+		e.currentTarget.setPointerCapture(e.pointerId);
+		camDragRef.current = {
+			pointerId: e.pointerId,
+			lastX: e.clientX,
+			lastY: e.clientY
+		};
+	};
+	const handleCamDragMove = (e) => {
+		if (!camDragRef.current || camDragRef.current.pointerId !== e.pointerId) return;
+		const dx = e.clientX - camDragRef.current.lastX;
+		const dy = e.clientY - camDragRef.current.lastY;
+		camDragRef.current.lastX = e.clientX;
+		camDragRef.current.lastY = e.clientY;
+		onOrbitCamera?.(dx * .0072, dy * .0044);
+	};
+	const handleCamDragEnd = (e) => {
+		if (!camDragRef.current || camDragRef.current.pointerId !== e.pointerId) return;
+		camDragRef.current = null;
+	};
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 		className: "pointer-events-none fixed inset-0 z-20 overflow-hidden select-none",
 		children: [
+			cameraMode === "third_person" && !snapshot.winner && !mountedTurret && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+				onPointerDown: handleCamDragStart,
+				onPointerMove: handleCamDragMove,
+				onPointerUp: handleCamDragEnd,
+				onPointerCancel: handleCamDragEnd,
+				style: { touchAction: "none" },
+				className: "pointer-events-auto fixed inset-0 z-0",
+				"aria-label": "کشیدن برای چرخش دوربین سه‌بعدی"
+			}),
 			/* @__PURE__ */ import_jsx_runtime.jsx("div", {
 				className: "pointer-events-none fixed inset-0",
 				style: { background: snapshot.realm === "volcano" ? "radial-gradient(ellipse at center, rgba(0,0,0,0) 64%, rgba(249,115,22,0.14) 92%, rgba(251,146,60,0.24) 100%)" : snapshot.realm === "crystal_forest" ? "radial-gradient(ellipse at center, rgba(0,0,0,0) 64%, rgba(74,222,128,0.12) 92%, rgba(167,243,208,0.22) 100%)" : snapshot.realm === "candy_land" ? "radial-gradient(ellipse at center, rgba(0,0,0,0) 64%, rgba(244,114,182,0.14) 92%, rgba(251,207,232,0.24) 100%)" : snapshot.realm === "graveyard" ? "radial-gradient(ellipse at center, rgba(0,0,0,0) 60%, rgba(168,85,247,0.16) 91%, rgba(88,28,135,0.28) 100%)" : snapshot.realm === "desert" ? "radial-gradient(ellipse at center, rgba(0,0,0,0) 64%, rgba(234,179,8,0.14) 92%, rgba(253,224,71,0.24) 100%)" : snapshot.realm === "storm_temple" ? "radial-gradient(ellipse at center, rgba(0,0,0,0) 60%, rgba(56,189,248,0.16) 90%, rgba(14,116,144,0.3) 100%)" : snapshot.realm === "world_war" ? "radial-gradient(ellipse at center, rgba(0,0,0,0) 58%, rgba(239,68,68,0.15) 90%, rgba(120,53,15,0.32) 100%)" : "radial-gradient(ellipse at center, rgba(0,0,0,0) 62%, rgba(125,211,252,0.16) 91%, rgba(186,230,253,0.3) 100%)" }
@@ -14692,7 +14965,7 @@ function GameHud({ hud, speechClouds, cloudElsRef, settings, cameraMode, musicMu
 				]
 			}, c.id)),
 			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "hud-top-bar flex items-start justify-between gap-2 p-2.5 sm:p-3.5",
+				className: "hud-top-bar relative z-10 flex items-start justify-between gap-2 p-2.5 sm:p-3.5",
 				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 					className: "flex flex-col gap-1.5 items-start",
 					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -14844,27 +15117,37 @@ function GameHud({ hud, speechClouds, cloudElsRef, settings, cameraMode, musicMu
 								children: [
 									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 										className: "flex items-center gap-1.5",
-										children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { className: "h-2.5 w-2.5 rounded-full bg-teal-400" }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { className: "h-2.5 w-2.5 rounded-full bg-teal-400" }), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 											className: "flex flex-col items-start leading-none",
-											children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											children: ruleMode === "capture_flag" ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+												className: "text-xs sm:text-sm font-black text-teal-300",
+												children: [
+													"🚩 ",
+													formatPersianNumber(snapshot.teamFlagCaptures?.blue ?? 0),
+													"/",
+													formatPersianNumber(20)
+												]
+											}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+												className: "text-[9px] font-bold text-sky-200/75",
+												children: [formatPersianNumber(snapshot.teamKills?.blue ?? 0), " کیل"]
+											})] }) : ruleMode === "gol_koochik" ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+												className: "text-xs sm:text-sm font-black text-amber-300",
+												children: ["⚽ ", formatPersianNumber(snapshot.teamGoals?.blue ?? 0)]
+											}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+												className: "text-[9px] font-bold text-teal-300/80",
+												children: [formatPersianNumber(snapshot.teamSudo.blue), " سودو"]
+											})] }) : /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
 												className: "text-xs sm:text-sm font-black text-white",
 												children: formatPersianNumber(snapshot.teamSudo.blue)
 											}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-												className: "flex items-center gap-1 text-[9px] font-bold text-teal-300",
-												children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-													className: "flex items-center gap-0.5",
-													children: [
-														/* @__PURE__ */ import_jsx_runtime.jsx(Skull, { className: "h-2.5 w-2.5" }),
-														formatPersianNumber(snapshot.teamKills?.blue ?? 0),
-														"/",
-														formatPersianNumber(snapshot.killGoal ?? 20)
-													]
-												}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-													className: "text-amber-300",
-													title: "گل‌های راکتی تیم آبی",
-													children: ["⚽", formatPersianNumber(snapshot.teamGoals?.blue ?? 0)]
-												})]
-											})]
+												className: "flex items-center gap-0.5 text-[9px] font-bold text-teal-300",
+												children: [
+													/* @__PURE__ */ import_jsx_runtime.jsx(Skull, { className: "h-2.5 w-2.5" }),
+													formatPersianNumber(snapshot.teamKills?.blue ?? 0),
+													"/",
+													formatPersianNumber(snapshot.killGoal ?? 20)
+												]
+											})] })
 										})]
 									}),
 									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -14872,42 +15155,81 @@ function GameHud({ hud, speechClouds, cloudElsRef, settings, cameraMode, musicMu
 										children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
 											className: "text-xs sm:text-sm font-black text-amber-300",
 											children: formatTimer(snapshot.timeRemaining)
-										}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+										}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
 											className: "hidden sm:inline text-[9px] font-bold text-sky-200/65",
-											children: [
-												"هدف ",
-												formatPersianNumber(WIN_SUDO_GOAL),
-												" سودو"
-											]
+											children: ruleMode === "capture_flag" ? `فتح پرچم · هدف ${formatPersianNumber(20)}` : ruleMode === "gol_koochik" ? "گل کوچیک · هدف ۱۵ گل" : `هدف ${formatPersianNumber(WIN_SUDO_GOAL)} سودو`
 										})]
 									}),
 									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 										className: "flex items-center gap-1.5",
-										children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
 											className: "flex flex-col items-end leading-none",
-											children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											children: ruleMode === "capture_flag" ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+												className: "text-xs sm:text-sm font-black text-rose-300",
+												children: [
+													formatPersianNumber(snapshot.teamFlagCaptures?.red ?? 0),
+													"/",
+													formatPersianNumber(20),
+													" 🚩"
+												]
+											}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+												className: "text-[9px] font-bold text-sky-200/75",
+												children: [formatPersianNumber(snapshot.teamKills?.red ?? 0), " کیل"]
+											})] }) : ruleMode === "gol_koochik" ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+												className: "text-xs sm:text-sm font-black text-amber-300",
+												children: [formatPersianNumber(snapshot.teamGoals?.red ?? 0), " ⚽"]
+											}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+												className: "text-[9px] font-bold text-rose-300/80",
+												children: [formatPersianNumber(snapshot.teamSudo.red), " سودو"]
+											})] }) : /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
 												className: "text-xs sm:text-sm font-black text-white",
 												children: formatPersianNumber(snapshot.teamSudo.red)
 											}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-												className: "flex items-center gap-1 text-[9px] font-bold text-rose-300",
-												children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-													className: "text-amber-300",
-													title: "گل‌های راکتی تیم قرمز",
-													children: [formatPersianNumber(snapshot.teamGoals?.red ?? 0), "⚽"]
-												}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-													className: "flex items-center gap-0.5",
-													children: [
-														formatPersianNumber(snapshot.teamKills?.red ?? 0),
-														"/",
-														formatPersianNumber(snapshot.killGoal ?? 20),
-														/* @__PURE__ */ import_jsx_runtime.jsx(Skull, { className: "h-2.5 w-2.5" })
-													]
-												})]
-											})]
+												className: "flex items-center gap-0.5 text-[9px] font-bold text-rose-300",
+												children: [
+													formatPersianNumber(snapshot.teamKills?.red ?? 0),
+													"/",
+													formatPersianNumber(snapshot.killGoal ?? 20),
+													/* @__PURE__ */ import_jsx_runtime.jsx(Skull, { className: "h-2.5 w-2.5" })
+												]
+											})] })
 										}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { className: "h-2.5 w-2.5 rounded-full bg-rose-400" })]
 									})
 								]
 							}),
+							ruleMode === "capture_flag" && snapshot.teamFlags && (() => {
+								const bf = snapshot.teamFlags.blue;
+								const rf = snapshot.teamFlags.red;
+								const alerts = [];
+								if (bf.carrierId) {
+									const isMeCarrier = bf.carrierId === localPlayerId;
+									alerts.push({
+										text: isMeCarrier ? "🚩 پرچم آبی دست توئه! برگرد مقر!" : "⚠️ پرچم آبی در دست دشمن!",
+										cls: "bg-teal-950/90 border-teal-400/70 text-teal-100"
+									});
+								} else if (bf.status === "dropped") alerts.push({
+									text: "🚩 پرچم آبی روی زمین افتاده!",
+									cls: "bg-amber-950/90 border-amber-400/65 text-amber-200"
+								});
+								if (rf.carrierId) {
+									const isMeCarrier = rf.carrierId === localPlayerId;
+									alerts.push({
+										text: isMeCarrier ? "🚩 پرچم قرمز دست توئه! سریع برگرد مقر!" : "🔥 پرچم قرمز در دست تیم آبی!",
+										cls: "bg-rose-950/90 border-rose-400/70 text-rose-100"
+									});
+								} else if (rf.status === "dropped") alerts.push({
+									text: "🚩 پرچم قرمز روی زمین افتاده!",
+									cls: "bg-amber-950/90 border-amber-400/65 text-amber-200"
+								});
+								if (alerts.length === 0) return null;
+								return /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									className: "flex flex-col items-end gap-1",
+									children: alerts.map((al, idx) => /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: `flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-black shadow-sm ${al.cls}`,
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx(Flag, { className: "h-3 w-3 shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: al.text })]
+									}, idx))
+								});
+							})(),
 							snapshot.weather && snapshot.weather.kind !== "clear" && (() => {
 								const w = snapshot.weather;
 								const inNeutralSafe = me ? (snapshot.safeZones ?? []).some((sz) => {
@@ -15103,38 +15425,73 @@ function GameHud({ hud, speechClouds, cloudElsRef, settings, cameraMode, musicMu
 												fill: "#fef08a"
 											})]
 										}),
-										/* @__PURE__ */ import_jsx_runtime.jsx("rect", {
-											x: -57 / 72 * 43 - 1.5,
-											y: -4.2,
-											width: "3",
-											height: "8.4",
-											rx: "1",
-											fill: "#22d3ee"
-										}),
-										/* @__PURE__ */ import_jsx_runtime.jsx("rect", {
-											x: 57 / 72 * 43 - 1.5,
-											y: -4.2,
-											width: "3",
-											height: "8.4",
-											rx: "1",
-											fill: "#f43f5e"
-										}),
-										(snapshot.boostPads ?? []).filter((b) => b.active).map((b) => /* @__PURE__ */ import_jsx_runtime.jsx("circle", {
-											cx: b.x / 72 * 43,
-											cy: b.z / 72 * 43,
-											r: "1.9",
-											fill: "#f97316",
-											stroke: "#fef08a",
-											strokeWidth: "0.6"
-										}, b.id)),
-										snapshot.rocketBall && snapshot.rocketBall.respawnTimer <= 0 && /* @__PURE__ */ import_jsx_runtime.jsx("circle", {
-											cx: snapshot.rocketBall.x / 72 * 43,
-											cy: snapshot.rocketBall.z / 72 * 43,
-											r: "3.2",
-											fill: "#ffffff",
-											stroke: snapshot.rocketBall.lastTouchTeam === "blue" ? "#22d3ee" : snapshot.rocketBall.lastTouchTeam === "red" ? "#f43f5e" : "#facc15",
-											strokeWidth: "1.4"
-										}),
+										ruleMode === "gol_koochik" && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
+											/* @__PURE__ */ import_jsx_runtime.jsx("rect", {
+												x: -57 / 72 * 43 - 1.5,
+												y: -4.2,
+												width: "3",
+												height: "8.4",
+												rx: "1",
+												fill: "#22d3ee"
+											}),
+											/* @__PURE__ */ import_jsx_runtime.jsx("rect", {
+												x: 57 / 72 * 43 - 1.5,
+												y: -4.2,
+												width: "3",
+												height: "8.4",
+												rx: "1",
+												fill: "#f43f5e"
+											}),
+											(snapshot.boostPads ?? []).filter((b) => b.active).map((b) => /* @__PURE__ */ import_jsx_runtime.jsx("circle", {
+												cx: b.x / 72 * 43,
+												cy: b.z / 72 * 43,
+												r: "1.9",
+												fill: "#f97316",
+												stroke: "#fef08a",
+												strokeWidth: "0.6"
+											}, b.id)),
+											snapshot.rocketBall && snapshot.rocketBall.respawnTimer <= 0 && /* @__PURE__ */ import_jsx_runtime.jsx("circle", {
+												cx: snapshot.rocketBall.x / 72 * 43,
+												cy: snapshot.rocketBall.z / 72 * 43,
+												r: "3.2",
+												fill: "#ffffff",
+												stroke: snapshot.rocketBall.lastTouchTeam === "blue" ? "#22d3ee" : snapshot.rocketBall.lastTouchTeam === "red" ? "#f43f5e" : "#facc15",
+												strokeWidth: "1.4"
+											})
+										] }),
+										ruleMode === "capture_flag" && snapshot.teamFlags && /* @__PURE__ */ import_jsx_runtime.jsx(import_jsx_runtime.Fragment, { children: ["blue", "red"].map((t) => {
+											const fl = snapshot.teamFlags[t];
+											const fx = fl.x / 72 * 43;
+											const fz = fl.z / 72 * 43;
+											const activeAlert = Boolean(fl.carrierId || fl.status === "dropped");
+											return /* @__PURE__ */ import_jsx_runtime.jsxs("g", {
+												transform: `translate(${fx} ${fz})`,
+												children: [
+													activeAlert && /* @__PURE__ */ import_jsx_runtime.jsx("circle", {
+														cx: "0",
+														cy: "0",
+														r: "5.4",
+														fill: "none",
+														stroke: "#facc15",
+														strokeWidth: "1.2"
+													}),
+													/* @__PURE__ */ import_jsx_runtime.jsx("polygon", {
+														points: "-1.6,-3.8 3.6,-1.6 -1.6,0.8",
+														fill: t === "blue" ? "#22d3ee" : "#fb7185",
+														stroke: "#ffffff",
+														strokeWidth: "0.7"
+													}),
+													/* @__PURE__ */ import_jsx_runtime.jsx("line", {
+														x1: "-1.6",
+														y1: "-4",
+														x2: "-1.6",
+														y2: "3.5",
+														stroke: "#ffffff",
+														strokeWidth: "1"
+													})
+												]
+											}, `flag_${t}`);
+										}) }),
 										snapshot.fighters.filter((f) => f.alive).map((f) => {
 											const isMe = f.id === localPlayerId;
 											const mx = f.x / 72 * 43;
@@ -15208,7 +15565,7 @@ function GameHud({ hud, speechClouds, cloudElsRef, settings, cameraMode, musicMu
 				})
 			}),
 			me && !snapshot.winner && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "hud-bottom-dock pointer-events-auto fixed bottom-5 left-4 sm:left-[12%] md:left-[16%] flex flex-col items-center gap-2",
+				className: "hud-bottom-dock pointer-events-auto fixed bottom-5 left-4 sm:left-[12%] md:left-[16%] z-10 flex flex-col items-center gap-2",
 				children: [
 					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 						className: "flex items-center gap-1.5",
@@ -15285,89 +15642,95 @@ function GameHud({ hud, speechClouds, cloudElsRef, settings, cameraMode, musicMu
 				]
 			}),
 			me && !snapshot.winner && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "hud-bottom-dock pointer-events-auto fixed bottom-5 left-1/2 -translate-x-1/2 flex items-center gap-1.5 sm:gap-2.5",
-				children: [
-					/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-						type: "button",
-						onPointerDown: (e) => {
-							e.stopPropagation();
-							onAction("jump");
-						},
-						title: "پرش هوایی راکت‌لیگ (کلید J)",
-						"aria-label": "پرش",
-						className: `hud-skill-btn flex h-11 w-11 sm:h-14 sm:w-14 flex-col items-center justify-center rounded-full border-2 transition active:scale-90 cursor-pointer ${(me.jumpY ?? 0) > .05 ? "bg-sky-400 border-white text-slate-950" : "bg-sky-950/90 border-sky-300/70 text-sky-200 hover:bg-sky-800/90 shadow-[0_4px_14px_rgba(56,189,248,0.35)]"}`,
-						children: [/* @__PURE__ */ import_jsx_runtime.jsx(ArrowUp, { className: "h-4 w-4 sm:h-5 sm:w-5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-							className: "text-[9px] sm:text-[10px] font-black leading-none mt-0.5",
-							children: "پرش"
-						})]
-					}),
-					/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-						type: "button",
-						onPointerDown: (e) => {
-							e.stopPropagation();
-							onAction("smash");
-						},
-						title: `${myPreset?.specialNameFa ?? "ضربه جادویی"} (E یا کلیک راست)`,
-						"aria-label": myPreset?.specialNameFa ?? "ضربه جادویی",
-						className: `hud-skill-btn flex h-11 w-11 sm:h-15 sm:w-15 flex-col items-center justify-center rounded-full border-2 transition active:scale-90 cursor-pointer tabular-nums-fa ${me.smashCooldown > 0 ? "bg-slate-950/75 border-white/15 text-slate-400" : "bg-gradient-to-br from-amber-500 to-orange-600 border-amber-200/85 text-white hover:from-amber-400 shadow-[0_4px_18px_rgba(245,158,11,0.45)]"}`,
-						children: me.smashCooldown > 0 ? /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-							className: "text-sm font-black",
-							children: formatPersianNumber(Math.ceil(me.smashCooldown))
-						}) : /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx(Flame, { className: "h-4 w-4 sm:h-5 sm:w-5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-							className: "text-[9px] sm:text-[10px] font-black leading-none mt-0.5",
-							children: getSpecialShortLabel(me.style, me.customHero?.specialStyle)
-						})] })
-					}),
-					myMysticPreset && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-						type: "button",
-						onPointerDown: (e) => {
-							e.stopPropagation();
-							onAction("mystic");
-						},
-						title: `${myMysticPreset.titleFa}: ${myMysticPreset.descFa} (کلید R)`,
-						"aria-label": myMysticPreset.titleFa,
-						style: (me.mysticCooldown ?? 0) <= 0 ? {
-							borderColor: myMysticPreset.badgeColor,
-							boxShadow: `0 4px 20px ${myMysticPreset.badgeColor}77`
-						} : void 0,
-						className: `hud-skill-btn flex h-11 w-11 sm:h-15 sm:w-15 flex-col items-center justify-center rounded-full border-2 transition active:scale-90 cursor-pointer tabular-nums-fa ${(me.mysticActiveTimer ?? 0) > 0 ? "bg-gradient-to-br from-fuchsia-500 to-amber-400 border-white text-slate-950" : (me.mysticCooldown ?? 0) > 0 ? "bg-slate-950/75 border-white/15 text-slate-400" : "bg-gradient-to-br from-indigo-600 via-purple-600 to-fuchsia-600 text-white hover:brightness-110"}`,
-						children: (me.mysticActiveTimer ?? 0) > 0 ? /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-							className: "text-xs font-black",
-							children: [formatPersianNumber(Math.ceil(me.mysticActiveTimer)), "ث"]
-						}) : (me.mysticCooldown ?? 0) > 0 ? /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-							className: "text-sm font-black",
-							children: formatPersianNumber(Math.ceil(me.mysticCooldown))
-						}) : /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx(Sparkles, { className: "h-4 w-4 sm:h-5 sm:w-5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-							className: "text-[8.5px] sm:text-[9.5px] font-black leading-none mt-0.5 max-w-[46px] truncate",
-							children: myMysticPreset.shortNameFa
-						})] })
-					}),
-					/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-						type: "button",
-						onPointerDown: (e) => {
-							e.stopPropagation();
-							e.currentTarget.setPointerCapture(e.pointerId);
-							onBoostHeld(true);
-						},
-						onPointerUp: (e) => {
-							e.stopPropagation();
-							onBoostHeld(false);
-						},
-						onPointerCancel: () => onBoostHeld(false),
-						onLostPointerCapture: () => onBoostHeld(false),
-						style: { touchAction: "none" },
-						title: "توربو موشکی راکت‌لیگ · نگه دار برای سرعت سوپرسونیک و تخریب دشمن! (کلید B یا C)",
-						"aria-label": "توربو موشکی",
-						className: `hud-skill-btn relative flex h-11 w-11 sm:h-14 sm:w-14 flex-col items-center justify-center rounded-full border-2 transition active:scale-95 cursor-pointer tabular-nums-fa select-none ${me.boosting ? "bg-gradient-to-br from-orange-400 via-amber-400 to-yellow-300 border-white text-slate-950 shadow-[0_0_22px_rgba(249,115,22,0.85)]" : (me.boost ?? 0) > 5 ? "bg-gradient-to-br from-orange-600 to-rose-600 border-amber-300/80 text-white shadow-[0_4px_16px_rgba(249,115,22,0.45)]" : "bg-slate-950/75 border-white/15 text-slate-400"}`,
-						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Rocket, { className: "h-3.5 w-3.5 sm:h-4 sm:w-4" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-							className: "text-[9px] sm:text-[10px] font-black leading-none mt-0.5",
-							children: formatPersianNumber(Math.round(me.boost ?? 0))
-						})]
-					})
-				]
+				className: "hud-bottom-dock pointer-events-auto fixed bottom-5 left-1/2 -translate-x-1/2 z-10 flex flex-col items-center gap-1.5",
+				children: [cameraMode === "third_person" && !mountedTurret && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+					className: "pointer-events-none rounded-full bg-slate-950/65 border border-sky-300/30 px-2.5 py-0.5 text-[9px] font-bold text-sky-200/85 whitespace-nowrap",
+					children: "کشیدن انگشت روی صفحه = چرخش دوربین ۳بعدی"
+				}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "flex items-center gap-1.5 sm:gap-2.5",
+					children: [
+						ruleMode === "gol_koochik" && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+							type: "button",
+							onPointerDown: (e) => {
+								e.stopPropagation();
+								onAction("jump");
+							},
+							title: "پرش هوایی گل کوچیک (کلید J)",
+							"aria-label": "پرش",
+							className: `hud-skill-btn flex h-11 w-11 sm:h-14 sm:w-14 flex-col items-center justify-center rounded-full border-2 transition active:scale-90 cursor-pointer ${(me.jumpY ?? 0) > .05 ? "bg-sky-400 border-white text-slate-950" : "bg-sky-950/90 border-sky-300/70 text-sky-200 hover:bg-sky-800/90 shadow-[0_4px_14px_rgba(56,189,248,0.35)]"}`,
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx(ArrowUp, { className: "h-4 w-4 sm:h-5 sm:w-5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+								className: "text-[9px] sm:text-[10px] font-black leading-none mt-0.5",
+								children: "پرش"
+							})]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "button",
+							onPointerDown: (e) => {
+								e.stopPropagation();
+								onAction("smash");
+							},
+							title: `${myPreset?.specialNameFa ?? "ضربه جادویی"} (E یا کلیک راست)`,
+							"aria-label": myPreset?.specialNameFa ?? "ضربه جادویی",
+							className: `hud-skill-btn flex h-11 w-11 sm:h-15 sm:w-15 flex-col items-center justify-center rounded-full border-2 transition active:scale-90 cursor-pointer tabular-nums-fa ${me.smashCooldown > 0 ? "bg-slate-950/75 border-white/15 text-slate-400" : "bg-gradient-to-br from-amber-500 to-orange-600 border-amber-200/85 text-white hover:from-amber-400 shadow-[0_4px_18px_rgba(245,158,11,0.45)]"}`,
+							children: me.smashCooldown > 0 ? /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+								className: "text-sm font-black",
+								children: formatPersianNumber(Math.ceil(me.smashCooldown))
+							}) : /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx(Flame, { className: "h-4 w-4 sm:h-5 sm:w-5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+								className: "text-[9px] sm:text-[10px] font-black leading-none mt-0.5",
+								children: getSpecialShortLabel(me.style, me.customHero?.specialStyle)
+							})] })
+						}),
+						myMysticPreset && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "button",
+							onPointerDown: (e) => {
+								e.stopPropagation();
+								onAction("mystic");
+							},
+							title: `${myMysticPreset.titleFa}: ${myMysticPreset.descFa} (کلید R)`,
+							"aria-label": myMysticPreset.titleFa,
+							style: (me.mysticCooldown ?? 0) <= 0 ? {
+								borderColor: myMysticPreset.badgeColor,
+								boxShadow: `0 4px 20px ${myMysticPreset.badgeColor}77`
+							} : void 0,
+							className: `hud-skill-btn flex h-11 w-11 sm:h-15 sm:w-15 flex-col items-center justify-center rounded-full border-2 transition active:scale-90 cursor-pointer tabular-nums-fa ${(me.mysticActiveTimer ?? 0) > 0 ? "bg-gradient-to-br from-fuchsia-500 to-amber-400 border-white text-slate-950" : (me.mysticCooldown ?? 0) > 0 ? "bg-slate-950/75 border-white/15 text-slate-400" : "bg-gradient-to-br from-indigo-600 via-purple-600 to-fuchsia-600 text-white hover:brightness-110"}`,
+							children: (me.mysticActiveTimer ?? 0) > 0 ? /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+								className: "text-xs font-black",
+								children: [formatPersianNumber(Math.ceil(me.mysticActiveTimer)), "ث"]
+							}) : (me.mysticCooldown ?? 0) > 0 ? /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+								className: "text-sm font-black",
+								children: formatPersianNumber(Math.ceil(me.mysticCooldown))
+							}) : /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx(Sparkles, { className: "h-4 w-4 sm:h-5 sm:w-5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+								className: "text-[8.5px] sm:text-[9.5px] font-black leading-none mt-0.5 max-w-[46px] truncate",
+								children: myMysticPreset.shortNameFa
+							})] })
+						}),
+						ruleMode === "gol_koochik" && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+							type: "button",
+							onPointerDown: (e) => {
+								e.stopPropagation();
+								e.currentTarget.setPointerCapture(e.pointerId);
+								onBoostHeld(true);
+							},
+							onPointerUp: (e) => {
+								e.stopPropagation();
+								onBoostHeld(false);
+							},
+							onPointerCancel: () => onBoostHeld(false),
+							onLostPointerCapture: () => onBoostHeld(false),
+							style: { touchAction: "none" },
+							title: "توربو موشکی گل کوچیک · نگه دار برای سرعت سوپرسونیک و تخریب دشمن! (کلید B یا C)",
+							"aria-label": "توربو موشکی",
+							className: `hud-skill-btn relative flex h-11 w-11 sm:h-14 sm:w-14 flex-col items-center justify-center rounded-full border-2 transition active:scale-95 cursor-pointer tabular-nums-fa select-none ${me.boosting ? "bg-gradient-to-br from-orange-400 via-amber-400 to-yellow-300 border-white text-slate-950 shadow-[0_0_22px_rgba(249,115,22,0.85)]" : (me.boost ?? 0) > 5 ? "bg-gradient-to-br from-orange-600 to-rose-600 border-amber-300/80 text-white shadow-[0_4px_16px_rgba(249,115,22,0.45)]" : "bg-slate-950/75 border-white/15 text-slate-400"}`,
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx(Rocket, { className: "h-3.5 w-3.5 sm:h-4 sm:w-4" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+								className: "text-[9px] sm:text-[10px] font-black leading-none mt-0.5",
+								children: formatPersianNumber(Math.round(me.boost ?? 0))
+							})]
+						})
+					]
+				})]
 			}),
 			me && !snapshot.winner && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "hud-bottom-dock pointer-events-auto fixed bottom-5 right-4 sm:right-[12%] md:right-[16%] flex flex-col items-center gap-2",
+				className: "hud-bottom-dock pointer-events-auto fixed bottom-5 right-4 sm:right-[12%] md:right-[16%] z-10 flex flex-col items-center gap-2",
 				children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 					type: "button",
 					onPointerDown: (e) => {
@@ -15448,7 +15811,7 @@ function TitleEmblem() {
 	});
 }
 // src/components/MenuOverlays.tsx
-function MenuOverlays({ screen, playerName, heroStyle, realm, difficulty, teamSize, musicMuted, sfxMuted, roomState, onlinePlayerId, onlineError, onlineBusy, finalSnapshot, liveSnapshot, localPlayerId, account, user, lastRewardSudo, onChangeName, onChangeStyle, onChangeRealm, onChangeDifficulty, onChangeTeamSize, onStartOffline, onOpenOnline, onOpenWifi, onCreateRoom, onJoinRoom, onSwitchTeam, onStartOnlineMatch, onLeaveOnline, onResume, onRestart, onBackToTitle, onToggleMusic, onToggleSfx, onOpenShop, onOpenSettings, onOpenAccount, onOpenTutorial, onEquipSkin, onEquipArmor, onEquipWeapon, onEquipPet, onUpdateSettings, cameraMode, onChangeCameraMode }) {
+function MenuOverlays({ screen, playerName, heroStyle, realm, difficulty, teamSize, ruleMode, musicMuted, sfxMuted, roomState, onlinePlayerId, onlineError, onlineBusy, finalSnapshot, liveSnapshot, localPlayerId, account, user, lastRewardSudo, onChangeName, onChangeStyle, onChangeRealm, onChangeDifficulty, onChangeTeamSize, onChangeRuleMode, onStartOffline, onOpenOnline, onOpenWifi, onCreateRoom, onJoinRoom, onSwitchTeam, onStartOnlineMatch, onLeaveOnline, onResume, onRestart, onBackToTitle, onToggleMusic, onToggleSfx, onOpenShop, onOpenSettings, onOpenAccount, onOpenTutorial, onEquipSkin, onEquipArmor, onEquipWeapon, onEquipPet, onUpdateSettings, cameraMode, onChangeCameraMode }) {
 	const [joinCode, setJoinCode] = import_react.useState("");
 	const [copied, setCopied] = import_react.useState(false);
 	const [pauseTab, setPauseTab] = import_react.useState("stats");
@@ -15615,6 +15978,33 @@ function MenuOverlays({ screen, playerName, heroStyle, realm, difficulty, teamSi
 								}),
 								/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 									className: "flex items-center gap-1.5 text-xs font-semibold text-sky-200/85 mb-1.5",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx(Gamepad2, { className: "w-3.5 h-3.5 text-amber-300" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "سبک بازی" })]
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									className: "grid grid-cols-3 gap-2",
+									children: MATCH_RULE_PRESETS.map((m) => {
+										const selected = ruleMode === m.id;
+										return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+											type: "button",
+											onClick: () => onChangeRuleMode(m.id),
+											className: `rounded-xl px-2.5 py-2 text-right transition cursor-pointer border-2 ${selected ? "bg-white/15 border-amber-300 text-white" : "bg-slate-950/50 border-white/10 text-sky-100/80 hover:border-sky-300/45"}`,
+											children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+												className: "flex items-center gap-1.5",
+												children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+													className: "h-2.5 w-2.5 rounded-full shrink-0",
+													style: { backgroundColor: m.badgeColor }
+												}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+													className: "text-xs sm:text-sm font-black truncate",
+													children: m.titleFa
+												})]
+											}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+												className: "text-[10px] text-sky-200/75 truncate mt-0.5",
+												children: m.subtitleFa
+											})]
+										}, m.id);
+									})
+								})] }),
+								/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "flex items-center gap-1.5 text-xs font-semibold text-sky-200/85 mb-1.5",
 									children: [/* @__PURE__ */ import_jsx_runtime.jsx(Map$1, { className: "w-3.5 h-3.5 text-sky-300" }), /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [
 										"انتخاب سرزمین نبرد (",
 										formatPersianNumber(REALM_PRESETS.length),
@@ -15650,27 +16040,33 @@ function MenuOverlays({ screen, playerName, heroStyle, realm, difficulty, teamSi
 										"انتخاب کاراکتر (",
 										formatPersianNumber(HERO_PRESETS.length),
 										" قهرمان)"
-									] }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-										className: "text-[11px] text-amber-300/95 truncate",
-										children: getHeroPreset(heroStyle, account.customHero).subtitleFa
+									] }), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+										type: "button",
+										onClick: () => onOpenShop("heroes"),
+										className: "text-[11px] font-black text-amber-300 hover:text-amber-200 cursor-pointer shrink-0",
+										children: "قهرمانان اپیک و لجندری ←"
 									})]
 								}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 									className: "max-h-[268px] sm:max-h-[296px] overflow-y-auto pr-0.5 grid grid-cols-2 sm:grid-cols-4 gap-2",
 									children: [HERO_PRESETS.filter((h) => h.style !== "custom").map((preset) => {
 										const selected = heroStyle === preset.style;
 										const isLegendary = preset.rarity === "legendary";
+										const isEpic = preset.rarity === "epic";
+										const locked = isHeroPaidLocked(preset.style, account.unlockedHeroes);
 										return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 											type: "button",
-											onClick: () => onChangeStyle(preset.style),
-											className: `group flex flex-col items-stretch overflow-hidden rounded-xl text-right transition cursor-pointer border-2 ${selected ? isLegendary ? "bg-amber-500/25 border-yellow-300 text-white shadow-[0_0_24px_rgba(251,191,36,0.62)] scale-[1.02]" : "bg-sky-500/25 border-amber-300 text-white shadow-[0_0_20px_rgba(251,191,36,0.38)] scale-[1.02]" : isLegendary ? "bg-gradient-to-b from-amber-950/60 via-slate-950/75 to-slate-950/85 border-amber-400/75 text-amber-50 hover:border-yellow-300 shadow-[0_0_12px_rgba(245,158,11,0.22)]" : "bg-slate-950/55 border-white/10 text-sky-100/85 hover:border-sky-300/50"}`,
+											onClick: () => locked ? onOpenShop("heroes") : onChangeStyle(preset.style),
+											className: `group flex flex-col items-stretch overflow-hidden rounded-xl text-right transition cursor-pointer border-2 ${selected ? isLegendary ? "bg-amber-500/25 border-yellow-300 text-white" : isEpic ? "bg-fuchsia-500/25 border-fuchsia-300 text-white" : "bg-sky-500/25 border-amber-300 text-white" : isLegendary ? "bg-gradient-to-b from-amber-950/60 via-slate-950/75 to-slate-950/85 border-amber-400/75 text-amber-50 hover:border-yellow-300" : isEpic ? "bg-gradient-to-b from-fuchsia-950/55 via-slate-950/75 to-slate-950/85 border-fuchsia-400/70 text-fuchsia-50 hover:border-fuchsia-300" : "bg-slate-950/55 border-white/10 text-sky-100/85 hover:border-sky-300/50"}`,
 											children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-												className: "relative aspect-[5/4] w-full overflow-hidden bg-gradient-to-br from-slate-800 via-sky-950 to-slate-950",
+												className: "relative aspect-[5/4] w-full overflow-hidden bg-slate-900",
 												children: [
 													/* @__PURE__ */ import_jsx_runtime.jsx("img", {
 														src: preset.portraitUrl,
 														alt: preset.titleFa,
+														loading: "lazy",
+														decoding: "async",
 														referrerPolicy: "no-referrer",
-														className: "h-full w-full object-cover object-top transition-transform duration-200 group-hover:scale-105"
+														className: `h-full w-full object-cover object-top ${locked ? "opacity-70" : ""}`
 													}),
 													/* @__PURE__ */ import_jsx_runtime.jsx("div", { className: "absolute inset-x-0 bottom-0 h-9 bg-gradient-to-t from-slate-950/90 to-transparent" }),
 													/* @__PURE__ */ import_jsx_runtime.jsx("span", {
@@ -15679,40 +16075,47 @@ function MenuOverlays({ screen, playerName, heroStyle, realm, difficulty, teamSi
 														children: preset.weaponNameFa
 													}),
 													isLegendary && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-														className: "absolute bottom-1 right-1.5 rounded bg-gradient-to-l from-amber-400 to-yellow-300 px-1.5 py-0.5 text-[9px] font-black text-slate-950 shadow",
+														className: "absolute bottom-1 right-1.5 rounded bg-gradient-to-l from-amber-400 to-yellow-300 px-1.5 py-0.5 text-[9px] font-black text-slate-950",
 														children: "★ لجندری"
 													}),
-													selected && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-														className: "absolute top-1.5 left-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-amber-400 text-slate-950 shadow",
+													isEpic && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+														className: "absolute bottom-1 right-1.5 rounded bg-gradient-to-l from-fuchsia-500 to-purple-500 px-1.5 py-0.5 text-[9px] font-black text-white",
+														children: "✦ اپیک"
+													}),
+													locked ? /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+														className: "absolute top-1.5 left-1.5 flex items-center gap-0.5 rounded-md bg-slate-950/90 border border-amber-300/65 px-1.5 py-0.5 text-[9px] font-black text-amber-300 tabular-nums-fa",
+														children: [/* @__PURE__ */ import_jsx_runtime.jsx(Lock, { className: "h-2.5 w-2.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: formatPersianNumber(preset.price ?? 0) })]
+													}) : selected && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+														className: "absolute top-1.5 left-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-amber-400 text-slate-950",
 														children: /* @__PURE__ */ import_jsx_runtime.jsx(Check, { className: "h-3.5 w-3.5 stroke-[3]" })
 													})
 												]
 											}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 												className: "px-2 py-1.5 flex flex-col gap-0.5",
 												children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-													className: `text-xs font-black truncate ${isLegendary ? "text-amber-300" : "text-white"}`,
+													className: `text-xs font-black truncate ${isLegendary ? "text-amber-300" : isEpic ? "text-fuchsia-200" : "text-white"}`,
 													children: preset.titleFa
-												}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+												}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 													className: "text-[10px] font-bold text-amber-200/90 truncate",
-													children: ["جادو: ", preset.specialNameFa]
+													children: locked ? `پولی · ${formatPersianNumber(preset.price ?? 0)} سودو` : `جادو: ${preset.specialNameFa}`
 												})]
 											})]
 										}, preset.style);
 									}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 										type: "button",
 										onClick: () => onChangeStyle("custom"),
-										className: `group flex flex-col items-stretch overflow-hidden rounded-xl text-right transition cursor-pointer border-2 ${heroStyle === "custom" ? "bg-purple-500/25 border-amber-300 text-white shadow-[0_0_20px_rgba(251,191,36,0.38)] scale-[1.02]" : "bg-slate-950/55 border-purple-300/30 text-sky-100/85 hover:border-purple-300/70"}`,
+										className: `group flex flex-col items-stretch overflow-hidden rounded-xl text-right transition cursor-pointer border-2 ${heroStyle === "custom" ? "bg-purple-500/25 border-amber-300 text-white" : "bg-slate-950/55 border-purple-300/30 text-sky-100/85 hover:border-purple-300/70"}`,
 										children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 											className: "relative aspect-[5/4] w-full overflow-hidden flex items-center justify-center",
 											style: { background: `linear-gradient(135deg, ${account.customHero.primaryHex}, ${account.customHero.capeHex})` },
 											children: [
-												/* @__PURE__ */ import_jsx_runtime.jsx(UserCog, { className: "h-10 w-10 text-white/90 drop-shadow" }),
+												/* @__PURE__ */ import_jsx_runtime.jsx(UserCog, { className: "h-10 w-10 text-white/90" }),
 												/* @__PURE__ */ import_jsx_runtime.jsx("span", {
 													className: "absolute top-1.5 right-1.5 rounded-md bg-slate-950/85 border border-white/15 px-1.5 py-0.5 text-[10px] font-black text-amber-300",
 													children: "شخصی‌سازی"
 												}),
 												heroStyle === "custom" && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-													className: "absolute top-1.5 left-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-amber-400 text-slate-950 shadow",
+													className: "absolute top-1.5 left-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-amber-400 text-slate-950",
 													children: /* @__PURE__ */ import_jsx_runtime.jsx(Check, { className: "h-3.5 w-3.5 stroke-[3]" })
 												})
 											]
@@ -15882,23 +16285,30 @@ function MenuOverlays({ screen, playerName, heroStyle, realm, difficulty, teamSi
 								})
 							]
 						}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-							className: "grid grid-cols-4 sm:grid-cols-6 gap-1.5",
+							className: "max-h-[144px] overflow-y-auto grid grid-cols-4 sm:grid-cols-6 gap-1.5",
 							children: HERO_PRESETS.filter((h) => h.style !== "custom").map((preset) => {
 								const selected = heroStyle === preset.style;
+								const locked = isHeroPaidLocked(preset.style, account.unlockedHeroes);
 								return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 									type: "button",
-									onClick: () => onChangeStyle(preset.style),
-									title: `${preset.titleFa} (${preset.weaponNameFa})`,
-									className: `flex flex-col items-center overflow-hidden rounded-lg border-2 p-0.5 transition cursor-pointer ${selected ? "bg-sky-500/25 border-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.35)]" : "bg-slate-950/55 border-white/10 hover:border-sky-300/50"}`,
-									children: [/* @__PURE__ */ import_jsx_runtime.jsx("img", {
-										src: preset.portraitUrl,
-										alt: preset.titleFa,
-										referrerPolicy: "no-referrer",
-										className: "h-10 w-full rounded object-cover object-top"
-									}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-										className: "text-[9px] font-black text-white truncate w-full text-center mt-0.5",
-										children: preset.titleFa.split(" ")[0]
-									})]
+									onClick: () => locked ? onOpenShop("heroes") : onChangeStyle(preset.style),
+									title: locked ? `${preset.titleFa} (قفل · ${formatPersianNumber(preset.price ?? 0)} سودو)` : `${preset.titleFa} (${preset.weaponNameFa})`,
+									className: `relative flex flex-col items-center overflow-hidden rounded-lg border-2 p-0.5 transition cursor-pointer ${selected ? "bg-sky-500/25 border-amber-300" : "bg-slate-950/55 border-white/10 hover:border-sky-300/50"}`,
+									children: [
+										/* @__PURE__ */ import_jsx_runtime.jsx("img", {
+											src: preset.portraitUrl,
+											alt: preset.titleFa,
+											loading: "lazy",
+											decoding: "async",
+											referrerPolicy: "no-referrer",
+											className: `h-10 w-full rounded object-cover object-top ${locked ? "opacity-55" : ""}`
+										}),
+										locked && /* @__PURE__ */ import_jsx_runtime.jsx(Lock, { className: "absolute top-1 left-1 h-3 w-3 text-amber-300" }),
+										/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											className: "text-[9px] font-black text-white truncate w-full text-center mt-0.5",
+											children: preset.titleFa.split(" ")[0]
+										})
+									]
 								}, preset.style);
 							})
 						})] }),
@@ -15962,6 +16372,23 @@ function MenuOverlays({ screen, playerName, heroStyle, realm, difficulty, teamSi
 										children: [copied ? /* @__PURE__ */ import_jsx_runtime.jsx(Check, { className: "w-4 h-4" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Copy, { className: "w-4 h-4" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: copied ? "کپی شد!" : "کپی کد" })]
 									})]
 								}),
+								/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "text-xs font-semibold text-sky-200/80 mb-1.5",
+									children: ["سبک مسابقه ", roomState.hostId === onlinePlayerId ? "(قابل تغییر توسط میزبان)" : ""]
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									className: "grid grid-cols-3 gap-1.5",
+									children: MATCH_RULE_PRESETS.map((m) => {
+										const selected = (roomState.ruleMode ?? "classic") === m.id;
+										const canPick = roomState.hostId === onlinePlayerId;
+										return /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+											type: "button",
+											disabled: !canPick,
+											onClick: () => canPick && onChangeRuleMode(m.id),
+											className: `rounded-lg px-2 py-1.5 text-xs font-black border transition ${selected ? "bg-amber-400 border-amber-200 text-slate-950" : "bg-slate-950/45 border-white/10 text-sky-200/75"} ${canPick ? "cursor-pointer hover:border-amber-300/60" : "cursor-default"}`,
+											children: m.titleFa
+										}, m.id);
+									})
+								})] }),
 								/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 									className: "text-xs font-semibold text-sky-200/80 mb-1.5",
 									children: ["سرزمین مسابقه ", roomState.hostId === onlinePlayerId ? "(قابل تغییر توسط میزبان)" : ""]
@@ -16140,34 +16567,52 @@ function MenuOverlays({ screen, playerName, heroStyle, realm, difficulty, teamSi
 											children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
 												className: "text-xs font-black text-teal-200",
 												children: TEAM_META.blue.nameFa
-											}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+											}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 												className: "flex items-center gap-1 text-[10px] font-bold text-teal-300/90 mt-0.5",
-												children: [/* @__PURE__ */ import_jsx_runtime.jsx(Skull, { className: "h-3 w-3" }), /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [
+												children: liveSnapshot.ruleMode === "capture_flag" ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx(Flag, { className: "h-3 w-3" }), /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [
+													formatPersianNumber(liveSnapshot.teamFlagCaptures?.blue ?? 0),
+													" / ",
+													formatPersianNumber(20),
+													" فتح پرچم"
+												] })] }) : liveSnapshot.ruleMode === "gol_koochik" ? /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [
+													"⚽ ",
+													formatPersianNumber(liveSnapshot.teamGoals?.blue ?? 0),
+													" گل"
+												] }) : /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx(Skull, { className: "h-3 w-3" }), /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [
 													formatPersianNumber(liveSnapshot.teamKills?.blue ?? 0),
 													" / ",
 													formatPersianNumber(liveSnapshot.killGoal ?? 20),
 													" کیل"
-												] })]
+												] })] })
 											})] }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
 												className: "text-xl font-black text-white",
-												children: formatPersianNumber(liveSnapshot.teamSudo.blue)
+												children: liveSnapshot.ruleMode === "capture_flag" ? formatPersianNumber(liveSnapshot.teamFlagCaptures?.blue ?? 0) : liveSnapshot.ruleMode === "gol_koochik" ? formatPersianNumber(liveSnapshot.teamGoals?.blue ?? 0) : formatPersianNumber(liveSnapshot.teamSudo.blue)
 											})]
 										}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 											className: "rounded-xl bg-rose-950/55 border border-rose-400/35 p-3 flex items-center justify-between",
 											children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
 												className: "text-xs font-black text-rose-200",
 												children: TEAM_META.red.nameFa
-											}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+											}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 												className: "flex items-center gap-1 text-[10px] font-bold text-rose-300/90 mt-0.5",
-												children: [/* @__PURE__ */ import_jsx_runtime.jsx(Skull, { className: "h-3 w-3" }), /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [
+												children: liveSnapshot.ruleMode === "capture_flag" ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx(Flag, { className: "h-3 w-3" }), /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [
+													formatPersianNumber(liveSnapshot.teamFlagCaptures?.red ?? 0),
+													" / ",
+													formatPersianNumber(20),
+													" فتح پرچم"
+												] })] }) : liveSnapshot.ruleMode === "gol_koochik" ? /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [
+													"⚽ ",
+													formatPersianNumber(liveSnapshot.teamGoals?.red ?? 0),
+													" گل"
+												] }) : /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx(Skull, { className: "h-3 w-3" }), /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [
 													formatPersianNumber(liveSnapshot.teamKills?.red ?? 0),
 													" / ",
 													formatPersianNumber(liveSnapshot.killGoal ?? 20),
 													" کیل"
-												] })]
+												] })] })
 											})] }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
 												className: "text-xl font-black text-white",
-												children: formatPersianNumber(liveSnapshot.teamSudo.red)
+												children: liveSnapshot.ruleMode === "capture_flag" ? formatPersianNumber(liveSnapshot.teamFlagCaptures?.red ?? 0) : liveSnapshot.ruleMode === "gol_koochik" ? formatPersianNumber(liveSnapshot.teamGoals?.red ?? 0) : formatPersianNumber(liveSnapshot.teamSudo.red)
 											})]
 										})]
 									}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -16236,23 +16681,35 @@ function MenuOverlays({ screen, playerName, heroStyle, realm, difficulty, teamSi
 											children: [HERO_PRESETS.filter((h) => h.style !== "custom").map((preset) => {
 												const selected = heroStyle === preset.style;
 												const isLegendary = preset.rarity === "legendary";
+												const isEpic = preset.rarity === "epic";
+												const locked = isHeroPaidLocked(preset.style, account.unlockedHeroes);
 												return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 													type: "button",
-													onClick: () => onChangeStyle(preset.style),
-													className: `relative flex flex-col items-center overflow-hidden rounded-lg border-2 p-1 transition cursor-pointer ${selected ? "bg-sky-500/30 border-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.4)]" : isLegendary ? "bg-amber-950/50 border-amber-400/70 hover:border-yellow-300" : "bg-slate-950/55 border-white/10 hover:border-sky-300/50"}`,
+													onClick: () => locked ? onOpenShop("heroes") : onChangeStyle(preset.style),
+													className: `relative flex flex-col items-center overflow-hidden rounded-lg border-2 p-1 transition cursor-pointer ${selected ? "bg-sky-500/30 border-amber-300" : isLegendary ? "bg-amber-950/50 border-amber-400/70 hover:border-yellow-300" : isEpic ? "bg-fuchsia-950/50 border-fuchsia-400/65 hover:border-fuchsia-300" : "bg-slate-950/55 border-white/10 hover:border-sky-300/50"}`,
 													children: [
 														/* @__PURE__ */ import_jsx_runtime.jsx("img", {
 															src: preset.portraitUrl,
 															alt: preset.titleFa,
+															loading: "lazy",
+															decoding: "async",
 															referrerPolicy: "no-referrer",
-															className: "h-11 w-full rounded object-cover object-top"
+															className: `h-11 w-full rounded object-cover object-top ${locked ? "opacity-55" : ""}`
 														}),
+														locked ? /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+															className: "absolute top-1 left-1 rounded bg-slate-950/90 p-0.5 text-amber-300",
+															children: /* @__PURE__ */ import_jsx_runtime.jsx(Lock, { className: "h-2.5 w-2.5" })
+														}) : null,
 														isLegendary && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
 															className: "absolute top-1 right-1 rounded bg-amber-400 px-1 text-[8px] font-black text-slate-950",
 															children: "★"
 														}),
+														isEpic && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+															className: "absolute top-1 right-1 rounded bg-fuchsia-500 px-1 text-[8px] font-black text-white",
+															children: "✦"
+														}),
 														/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-															className: `text-[10px] font-black truncate w-full text-center mt-0.5 ${isLegendary ? "text-amber-300" : "text-white"}`,
+															className: `text-[10px] font-black truncate w-full text-center mt-0.5 ${isLegendary ? "text-amber-300" : isEpic ? "text-fuchsia-200" : "text-white"}`,
 															children: preset.titleFa
 														})
 													]
@@ -16497,9 +16954,55 @@ function MenuOverlays({ screen, playerName, heroStyle, realm, difficulty, teamSi
 										className: "text-2xl sm:text-3xl font-black text-white",
 										children: draw ? "مسابقه مساوی شد!" : won ? "پیروزی افتخارآمیز تیم شما!" : `تیم ${TEAM_META[finalSnapshot.winner].nameFa} پیروز شد!`
 									}),
-									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									/* @__PURE__ */ import_jsx_runtime.jsx("div", {
 										className: "mt-2 flex flex-wrap items-center justify-center gap-3 text-sm font-bold tabular-nums-fa",
-										children: [
+										children: finalSnapshot.ruleMode === "capture_flag" ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
+											/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+												className: "text-teal-300",
+												children: [
+													TEAM_META.blue.nameFa,
+													": 🚩 ",
+													formatPersianNumber(finalSnapshot.teamFlagCaptures?.blue ?? 0),
+													" فتح مقر"
+												]
+											}),
+											/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+												className: "text-slate-400",
+												children: "در برابر"
+											}),
+											/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+												className: "text-rose-300",
+												children: [
+													TEAM_META.red.nameFa,
+													": 🚩 ",
+													formatPersianNumber(finalSnapshot.teamFlagCaptures?.red ?? 0),
+													" فتح مقر"
+												]
+											})
+										] }) : finalSnapshot.ruleMode === "gol_koochik" ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
+											/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+												className: "text-teal-300",
+												children: [
+													TEAM_META.blue.nameFa,
+													": ⚽ ",
+													formatPersianNumber(finalSnapshot.teamGoals?.blue ?? 0),
+													" گل"
+												]
+											}),
+											/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+												className: "text-slate-400",
+												children: "در برابر"
+											}),
+											/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+												className: "text-rose-300",
+												children: [
+													TEAM_META.red.nameFa,
+													": ⚽ ",
+													formatPersianNumber(finalSnapshot.teamGoals?.red ?? 0),
+													" گل"
+												]
+											})
+										] }) : /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
 											/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
 												className: "text-teal-300",
 												children: [
@@ -16528,7 +17031,7 @@ function MenuOverlays({ screen, playerName, heroStyle, realm, difficulty, teamSi
 													" کیل"
 												]
 											})
-										]
+										] })
 									})
 								]
 							}),
@@ -53477,6 +53980,18 @@ function buildNormalMapFromHeightCanvas(srcCanvas, strength, repeat, maxAnisotro
 	tex.needsUpdate = true;
 	return tex;
 }
+var sharedPreviewTexturePack = null;
+var HERO_NORMAL_SCALE_SM = new Vector2(.35, .35);
+var HERO_NORMAL_SCALE_MD = new Vector2(.55, .55);
+var HERO_NORMAL_SCALE_LG = new Vector2(.75, .75);
+/**
+* Lightweight cached texture pack for Shop & Hero Preview modals.
+* Avoids regenerating 20+ procedural 512x512 canvases on every modal open or tab switch!
+*/
+function getSharedPreviewTexturePack() {
+	if (!sharedPreviewTexturePack) sharedPreviewTexturePack = createVoxelTexturePack(1);
+	return sharedPreviewTexturePack;
+}
 function createVoxelTexturePack(maxAnisotropy) {
 	const glacierFloor = makePixelCanvasTexture(512, (ctx, s) => {
 		const ramp = [
@@ -54678,7 +55193,7 @@ function getHeroVisualKey(team, style, skinId, specialWeaponId, customHero, armo
 	const customPart = style === "custom" && customHero ? `${customHero.skinHex}|${customHero.primaryHex}|${customHero.accentHex}|${customHero.headgear}|${customHero.facialHair}|${customHero.capeHex}|${customHero.weapon}` : "";
 	return `${team}|${style}|${skinId ?? "none"}|${specialWeaponId ?? "none"}|${armorId ?? "none"}|${customPart}`;
 }
-function createHeroVoxelModel(team, style, textures, skinId, specialWeaponId, customHero, armorId) {
+function createHeroVoxelModel(team, style, textures, skinId, specialWeaponId, customHero, armorId, lowPower = false) {
 	const visualKey = getHeroVisualKey(team, style, skinId, specialWeaponId, customHero, armorId);
 	const skin = getSkinPreset(skinId);
 	const armor = getArmorPreset(armorId);
@@ -54719,7 +55234,7 @@ function createHeroVoxelModel(team, style, textures, skinId, specialWeaponId, cu
 	}));
 	iceRefl.position.set(0, .026, .2);
 	root.add(iceRefl);
-	const teamRing = new Mesh(new RingGeometry(.78, .96, 28).rotateX(-Math.PI / 2), new MeshBasicMaterial({
+	const teamRing = new Mesh(new RingGeometry(.78, .96, lowPower ? 18 : 28).rotateX(-Math.PI / 2), new MeshBasicMaterial({
 		color: brightRingCol,
 		transparent: true,
 		opacity: .65,
@@ -54731,35 +55246,46 @@ function createHeroVoxelModel(team, style, textures, skinId, specialWeaponId, cu
 	const bootMat = registerMat(new MeshStandardMaterial({
 		color: 1976635,
 		map: textures.heroCloth,
-		normalMap: textures.heroNormal,
-		normalScale: new Vector2(.55, .55),
-		roughnessMap: textures.heroRoughness,
+		normalMap: lowPower ? null : textures.heroNormal,
+		normalScale: HERO_NORMAL_SCALE_MD,
+		roughnessMap: lowPower ? null : textures.heroRoughness,
 		roughness: .76,
 		metalness: .08
 	}));
-	const bladeMat = new MeshPhysicalMaterial({
+	const bladeMat = lowPower ? new MeshStandardMaterial({
+		color: 0xf1f5f9,
+		map: textures.heroMetal,
+		roughness: .16,
+		metalness: .88
+	}) : new MeshPhysicalMaterial({
 		color: 0xf1f5f9,
 		map: textures.heroMetal,
 		normalMap: textures.heroNormal,
-		normalScale: new Vector2(.35, .35),
+		normalScale: HERO_NORMAL_SCALE_SM,
 		roughness: .09,
 		metalness: .96,
 		clearcoat: 1,
 		clearcoatRoughness: .06,
 		envMapIntensity: 1.45
 	});
+	const shinCuffMat = lowPower ? new MeshStandardMaterial({
+		color: team === "blue" ? 3718648 : 0xfb7185,
+		map: textures.heroMetal,
+		roughness: .3,
+		metalness: .62
+	}) : new MeshPhysicalMaterial({
+		color: team === "blue" ? 3718648 : 0xfb7185,
+		map: textures.heroMetal,
+		roughness: .26,
+		metalness: .65,
+		clearcoat: .85,
+		clearcoatRoughness: .12
+	});
 	const makeSkate = (xPos) => {
 		const boot = new Mesh(new BoxGeometry(.32, .24, .48), bootMat);
 		boot.position.set(xPos, .18, 0);
-		boot.castShadow = true;
-		const shinCuff = new Mesh(new BoxGeometry(.34, .08, .34), new MeshPhysicalMaterial({
-			color: team === "blue" ? 3718648 : 0xfb7185,
-			map: textures.heroMetal,
-			roughness: .26,
-			metalness: .65,
-			clearcoat: .85,
-			clearcoatRoughness: .12
-		}));
+		boot.castShadow = !lowPower;
+		const shinCuff = new Mesh(new BoxGeometry(.34, .08, .34), shinCuffMat);
 		shinCuff.position.set(0, .13, -.02);
 		const toeCap = new Mesh(new BoxGeometry(.33, .1, .14), bladeMat);
 		toeCap.position.set(0, -.05, .19);
@@ -54772,11 +55298,16 @@ function createHeroVoxelModel(team, style, textures, skinId, specialWeaponId, cu
 	const rightFoot = makeSkate(.22);
 	bodyGroup.add(leftFoot, rightFoot);
 	const teamBandCol = team === "blue" ? 959977 : 0xe11d48;
-	const goldMat = registerMat(new MeshPhysicalMaterial({
+	const goldMat = registerMat(lowPower ? new MeshStandardMaterial({
+		color: 0xfbbf24,
+		map: textures.heroMetal,
+		roughness: .22,
+		metalness: .88
+	}) : new MeshPhysicalMaterial({
 		color: 0xfbbf24,
 		map: textures.heroMetal,
 		normalMap: textures.heroNormal,
-		normalScale: new Vector2(.75, .75),
+		normalScale: HERO_NORMAL_SCALE_LG,
 		roughnessMap: textures.heroRoughness,
 		roughness: .18,
 		metalness: .94,
@@ -54784,11 +55315,16 @@ function createHeroVoxelModel(team, style, textures, skinId, specialWeaponId, cu
 		clearcoatRoughness: .1,
 		envMapIntensity: 1.4
 	}));
-	const ironArmorMat = registerMat(new MeshPhysicalMaterial({
+	const ironArmorMat = registerMat(lowPower ? new MeshStandardMaterial({
+		color: 4674921,
+		map: textures.heroMetal,
+		roughness: .3,
+		metalness: .82
+	}) : new MeshPhysicalMaterial({
 		color: 4674921,
 		map: textures.heroMetal,
 		normalMap: textures.heroNormal,
-		normalScale: new Vector2(.85, .85),
+		normalScale: HERO_NORMAL_SCALE_LG,
 		roughnessMap: textures.heroRoughness,
 		roughness: .26,
 		metalness: .88,
@@ -54845,11 +55381,11 @@ function createHeroVoxelModel(team, style, textures, skinId, specialWeaponId, cu
 	upperBody.add(shorts);
 	let torsoMat;
 	let sleeveCol = primaryCol;
-	const make64TorsoMat = (color, roughness, metalness, useMetal = false, emissive, emissiveIntensity = 0) => registerMat(useMetal ? new MeshPhysicalMaterial({
+	const make64TorsoMat = (color, roughness, metalness, useMetal = false, emissive, emissiveIntensity = 0) => registerMat(useMetal && !lowPower ? new MeshPhysicalMaterial({
 		color,
 		map: textures.heroMetal,
 		normalMap: textures.heroNormal,
-		normalScale: new Vector2(.7, .7),
+		normalScale: HERO_NORMAL_SCALE_LG,
 		roughnessMap: textures.heroRoughness,
 		roughness,
 		metalness,
@@ -54862,10 +55398,10 @@ function createHeroVoxelModel(team, style, textures, skinId, specialWeaponId, cu
 		} : {}
 	}) : new MeshStandardMaterial({
 		color,
-		map: textures.heroCloth,
-		normalMap: textures.heroNormal,
-		normalScale: new Vector2(.52, .52),
-		roughnessMap: textures.heroRoughness,
+		map: useMetal ? textures.heroMetal : textures.heroCloth,
+		normalMap: lowPower ? null : textures.heroNormal,
+		normalScale: HERO_NORMAL_SCALE_MD,
+		roughnessMap: lowPower ? null : textures.heroRoughness,
 		roughness,
 		metalness,
 		...emissive ? {
@@ -54930,6 +55466,24 @@ function createHeroVoxelModel(team, style, textures, skinId, specialWeaponId, cu
 	} else if (style === "arash") {
 		torsoMat = make64TorsoMat(1981066, .3, .66, true, new Color(3718648), .24);
 		sleeveCol = 223649;
+	} else if (style === "farhad_kuh") {
+		torsoMat = make64TorsoMat(3359061, .42, .52, true, new Color(3462041), .16);
+		sleeveCol = 4674921;
+	} else if (style === "kaveh_ahan") {
+		torsoMat = make64TorsoMat(8138002, .38, .62, true, new Color(0xf97316), .22);
+		sleeveCol = 0x9a3412;
+	} else if (style === "gordafarid") {
+		torsoMat = make64TorsoMat(0x9f1239, .34, .64, true, new Color(0xf43f5e), .2);
+		sleeveCol = 0xbe123c;
+	} else if (style === "esfandiar") {
+		torsoMat = make64TorsoMat(0xb45309, .24, .85, true, new Color(0xfbbf24), .3);
+		sleeveCol = 0xd97706;
+	} else if (style === "sohrab") {
+		torsoMat = make64TorsoMat(1920728, .26, .78, true, new Color(3718648), .28);
+		sleeveCol = 165063;
+	} else if (style === "div_sefid") {
+		torsoMat = make64TorsoMat(0xe2e8f0, .32, .58, true, new Color(6809849), .32);
+		sleeveCol = 9741240;
 	} else {
 		torsoMat = registerMat(new MeshStandardMaterial({
 			map: armorTex,
@@ -55201,14 +55755,14 @@ function createHeroVoxelModel(team, style, textures, skinId, specialWeaponId, cu
 		upperBody.add(yoke);
 	}
 	const scarfMat = registerMat(new MeshStandardMaterial({
-		color: skin ? new Color(skin.capeHex) : customCfg ? new Color(customCfg.capeHex) : style === "zoleikha" ? 0xbe185d : style === "commander" || style === "shahin" ? 1467700 : style === "rostam" || style === "cyrus" ? 0xb91c1c : style === "bahram" ? 0xf766e : style === "soghra" ? 0xe11d48 : style === "simorgh" ? 0xf59e0b : style === "zahhak" ? 4982041 : style === "arash" ? 1920728 : style === "parisa" ? 8266446 : style === "pir_jadoo" ? 3223169 : team === "blue" ? 3718648 : 0xf43f5e,
-		emissive: skin ? new Color(skin.glowHex) : style === "simorgh" ? new Color(0xfbbf24) : style === "zahhak" ? new Color(0xe11d48) : style === "arash" ? new Color(3718648) : new Color(0),
-		emissiveIntensity: skin ? .12 : style === "simorgh" || style === "zahhak" || style === "arash" ? .28 : 0,
+		color: skin ? new Color(skin.capeHex) : customCfg ? new Color(customCfg.capeHex) : style === "zoleikha" ? 0xbe185d : style === "commander" || style === "shahin" ? 1467700 : style === "rostam" || style === "cyrus" ? 0xb91c1c : style === "bahram" ? 0xf766e : style === "soghra" ? 0xe11d48 : style === "simorgh" ? 0xf59e0b : style === "zahhak" ? 4982041 : style === "arash" || style === "sohrab" ? 1920728 : style === "farhad_kuh" ? 292951 : style === "kaveh_ahan" ? 0xc2410c : style === "gordafarid" ? 0xbe123c : style === "esfandiar" ? 0xd97706 : style === "div_sefid" ? 947344 : style === "parisa" ? 8266446 : style === "pir_jadoo" ? 3223169 : team === "blue" ? 3718648 : 0xf43f5e,
+		emissive: skin ? new Color(skin.glowHex) : style === "simorgh" || style === "esfandiar" ? new Color(0xfbbf24) : style === "zahhak" || style === "gordafarid" ? new Color(0xe11d48) : style === "arash" || style === "sohrab" || style === "div_sefid" ? new Color(3718648) : style === "kaveh_ahan" ? new Color(0xf97316) : style === "farhad_kuh" ? new Color(1096065) : new Color(0),
+		emissiveIntensity: skin ? .12 : style === "simorgh" || style === "zahhak" || style === "arash" || style === "esfandiar" || style === "sohrab" || style === "div_sefid" ? .28 : style === "farhad_kuh" || style === "kaveh_ahan" || style === "gordafarid" ? .18 : 0,
 		roughness: .66
 	}));
-	const hasFullCape = skin || customCfg || style === "crown" || style === "ushanka" || style === "zoleikha" || style === "rostam" || style === "shahin" || style === "parisa" || style === "pir_jadoo" || style === "cyrus" || style === "bahram" || style === "simorgh" || style === "zahhak" || style === "arash";
+	const hasFullCape = skin || customCfg || style === "crown" || style === "ushanka" || style === "zoleikha" || style === "rostam" || style === "shahin" || style === "parisa" || style === "pir_jadoo" || style === "cyrus" || style === "bahram" || style === "simorgh" || style === "zahhak" || style === "arash" || style === "farhad_kuh" || style === "kaveh_ahan" || style === "gordafarid" || style === "esfandiar" || style === "sohrab" || style === "div_sefid";
 	const capeW = hasFullCape ? .68 : .3;
-	const capeL = skin || customCfg || style === "zoleikha" || style === "rostam" || style === "pir_jadoo" || style === "cyrus" || style === "simorgh" || style === "zahhak" || style === "arash" ? .98 : style === "crown" ? .88 : .68;
+	const capeL = skin || customCfg || style === "zoleikha" || style === "rostam" || style === "pir_jadoo" || style === "cyrus" || style === "simorgh" || style === "zahhak" || style === "arash" || style === "gordafarid" || style === "esfandiar" || style === "sohrab" || style === "div_sefid" ? .98 : style === "crown" || style === "farhad_kuh" || style === "kaveh_ahan" ? .88 : .68;
 	const scarfTail = new Mesh(new BoxGeometry(capeW, .1, capeL * .62), scarfMat);
 	scarfTail.position.set(hasFullCape ? 0 : .16, .86, -.42);
 	scarfTail.castShadow = true;
@@ -55852,6 +56406,133 @@ function createHeroVoxelModel(team, style, textures, skinId, specialWeaponId, cu
 		const beard = new Mesh(new BoxGeometry(.76, .34, .22), hairMat);
 		beard.position.set(0, 1.07, .38);
 		upperBody.add(hair, circlet, crest, wingL, wingR, beard);
+	} else if (style === "farhad_kuh") {
+		const jadeGlow = new MeshStandardMaterial({
+			color: 3462041,
+			emissive: 366185,
+			emissiveIntensity: 1,
+			roughness: .22
+		});
+		const hairMat = registerMat(new MeshStandardMaterial({
+			color: 1976635,
+			roughness: .85
+		}));
+		const hair = new Mesh(new BoxGeometry(.94, .34, .9), hairMat);
+		hair.position.y = 1.74;
+		const band = new Mesh(new BoxGeometry(.98, .18, .94), jadeGlow);
+		band.position.y = 1.62;
+		const stoneCrest = new Mesh(new BoxGeometry(.24, .36, .16), ironArmorMat);
+		stoneCrest.position.set(0, 1.82, .45);
+		const beard = new Mesh(new BoxGeometry(.84, .42, .26), hairMat);
+		beard.position.set(0, 1.04, .39);
+		upperBody.add(hair, band, stoneCrest, beard);
+	} else if (style === "kaveh_ahan") {
+		const emberMat = new MeshStandardMaterial({
+			color: 0xfdba74,
+			emissive: 0xf97316,
+			emissiveIntensity: 1.3,
+			roughness: .18
+		});
+		const helm = new Mesh(new BoxGeometry(.96, .46, .92), ironArmorMat);
+		helm.position.y = 1.74;
+		const visorBand = new Mesh(new BoxGeometry(1, .16, .96), emberMat);
+		visorBand.position.y = 1.56;
+		const hornL = new Mesh(new BoxGeometry(.18, .42, .18), goldMat);
+		hornL.position.set(-.54, 1.94, .1);
+		hornL.rotation.z = .28;
+		const hornR = hornL.clone();
+		hornR.position.x = .54;
+		hornR.rotation.z = -.28;
+		const beard = new Mesh(new BoxGeometry(.82, .38, .24), registerMat(new MeshStandardMaterial({
+			color: 2696484,
+			roughness: .85
+		})));
+		beard.position.set(0, 1.06, .38);
+		upperBody.add(helm, visorBand, hornL, hornR, beard);
+	} else if (style === "gordafarid") {
+		const plumeMat = new MeshStandardMaterial({
+			color: 0xfb7185,
+			emissive: 0xe11d48,
+			emissiveIntensity: .95,
+			roughness: .28
+		});
+		const helm = new Mesh(new BoxGeometry(.94, .42, .9), goldMat);
+		helm.position.y = 1.74;
+		const spire = new Mesh(new BoxGeometry(.18, .46, .18), goldMat);
+		spire.position.set(0, 2.08, 0);
+		const plume = new Mesh(new BoxGeometry(.24, .44, .62), plumeMat);
+		plume.position.set(0, 2.02, -.24);
+		const brow = new Mesh(new BoxGeometry(.98, .14, .94), plumeMat);
+		brow.position.y = 1.56;
+		upperBody.add(helm, spire, plume, brow);
+	} else if (style === "esfandiar") {
+		const solarGlow = new MeshStandardMaterial({
+			color: 0xfef08a,
+			emissive: 0xf59e0b,
+			emissiveIntensity: 1.5,
+			roughness: .14
+		});
+		const helm = new Mesh(new BoxGeometry(.96, .44, .92), goldMat);
+		helm.position.y = 1.74;
+		const crownC = new Mesh(new BoxGeometry(.22, .62, .2), solarGlow);
+		crownC.position.set(0, 2.12, .22);
+		const crownL = new Mesh(new BoxGeometry(.18, .48, .18), goldMat);
+		crownL.position.set(-.36, 2.04, .14);
+		crownL.rotation.z = .22;
+		const crownR = crownL.clone();
+		crownR.position.x = .36;
+		crownR.rotation.z = -.22;
+		const eyeL = new Mesh(new BoxGeometry(.18, .1, .06), solarGlow);
+		eyeL.position.set(-.2, 1.38, .43);
+		const eyeR = eyeL.clone();
+		eyeR.position.x = .2;
+		upperBody.add(helm, crownC, crownL, crownR, eyeL, eyeR);
+	} else if (style === "sohrab") {
+		const stormGlow = new MeshStandardMaterial({
+			color: 8246268,
+			emissive: 165063,
+			emissiveIntensity: 1.45,
+			roughness: .14
+		});
+		const helm = new Mesh(new BoxGeometry(.96, .44, .92), ironArmorMat);
+		helm.position.y = 1.74;
+		const trim = new Mesh(new BoxGeometry(1, .16, .96), goldMat);
+		trim.position.y = 1.58;
+		const wingL = new Mesh(new BoxGeometry(.14, .64, .36), stormGlow);
+		wingL.position.set(-.56, 1.94, -.06);
+		wingL.rotation.z = .36;
+		const wingR = wingL.clone();
+		wingR.position.x = .56;
+		wingR.rotation.z = -.36;
+		const eyeL = new Mesh(new BoxGeometry(.18, .1, .06), stormGlow);
+		eyeL.position.set(-.2, 1.38, .43);
+		const eyeR = eyeL.clone();
+		eyeR.position.x = .2;
+		upperBody.add(helm, trim, wingL, wingR, eyeL, eyeR);
+	} else if (style === "div_sefid") {
+		const frostGlow = new MeshStandardMaterial({
+			color: 0xa5f3fc,
+			emissive: 440020,
+			emissiveIntensity: 1.6,
+			roughness: .12
+		});
+		const mane = new Mesh(new BoxGeometry(1.02, .46, .98), whiteTrimMat);
+		mane.position.y = 1.76;
+		const hornL = new Mesh(new BoxGeometry(.22, .72, .22), whiteTrimMat);
+		hornL.position.set(-.56, 2.08, .12);
+		hornL.rotation.z = .45;
+		const hornR = hornL.clone();
+		hornR.position.x = .56;
+		hornR.rotation.z = -.45;
+		const eyeL = new Mesh(new BoxGeometry(.2, .12, .07), frostGlow);
+		eyeL.position.set(-.22, 1.38, .43);
+		const eyeR = eyeL.clone();
+		eyeR.position.x = .22;
+		const fangL = new Mesh(new BoxGeometry(.1, .2, .09), whiteTrimMat);
+		fangL.position.set(-.18, 1.12, .43);
+		const fangR = fangL.clone();
+		fangR.position.x = .18;
+		upperBody.add(mane, hornL, hornR, eyeL, eyeR, fangL, fangR);
 	} else {
 		const dome = new Mesh(new BoxGeometry(.92, .44, .86), helmetBaseMat);
 		dome.position.y = 1.72;
@@ -56248,6 +56929,101 @@ function createHeroVoxelModel(team, style, textures, skinId, specialWeaponId, cu
 		const teeth = new Mesh(new BoxGeometry(.18, .42, 1.72), plasmaRed);
 		teeth.position.set(0, .06, 1.68);
 		malletPivot.add(engine, bar, teeth);
+	} else if (activeSpecialWeapon === "storm_axe") {
+		const stormGlow = new MeshStandardMaterial({
+			color: 8246268,
+			emissive: 165063,
+			emissiveIntensity: 1.45,
+			roughness: .14
+		});
+		const shaft = new Mesh(new BoxGeometry(.14, .14, 2.25), darkIronMat);
+		shaft.position.set(0, 0, 1.05);
+		const headL = new Mesh(new BoxGeometry(.58, .14, .82), steelMat);
+		headL.position.set(-.34, 0, 1.78);
+		const headR = headL.clone();
+		headR.position.x = .34;
+		const runeCore = new Mesh(new BoxGeometry(1.24, .18, .28), stormGlow);
+		runeCore.position.set(0, 0, 1.78);
+		malletPivot.add(shaft, headL, headR, runeCore);
+	} else if (activeSpecialWeapon === "venom_crossbow") {
+		const venomGlow = new MeshStandardMaterial({
+			color: 8843180,
+			emissive: 1483594,
+			emissiveIntensity: 1.45,
+			roughness: .15
+		});
+		const stock = new Mesh(new BoxGeometry(.24, .26, 1.48), darkIronMat);
+		stock.position.set(0, .06, .85);
+		const limbs = new Mesh(new BoxGeometry(1.42, .12, .22), goldMat);
+		limbs.position.set(0, .1, 1.42);
+		const bolt = new Mesh(new BoxGeometry(.1, .1, 1.5), venomGlow);
+		bolt.position.set(0, .2, 1.15);
+		malletPivot.add(stock, limbs, bolt);
+	} else if (activeSpecialWeapon === "chrono_blade") {
+		const chronoGlow = new MeshStandardMaterial({
+			color: 0xfef08a,
+			emissive: 440020,
+			emissiveIntensity: 1.5,
+			roughness: .12
+		});
+		const hilt = new Mesh(new BoxGeometry(.14, .14, .56), goldMat);
+		hilt.position.set(0, 0, .35);
+		const guard = new Mesh(new BoxGeometry(.86, .2, .18), goldMat);
+		guard.position.set(0, 0, .64);
+		const blade = new Mesh(new BoxGeometry(.32, .1, 2.25), chronoGlow);
+		blade.position.set(0, 0, 1.82);
+		const core = new Mesh(new OctahedronGeometry(.2, 0), goldMat);
+		core.position.set(0, 0, .92);
+		malletPivot.add(hilt, guard, blade, core);
+	} else if (activeSpecialWeapon === "phoenix_cannon") {
+		const phoenixGlow = new MeshStandardMaterial({
+			color: 0xfef08a,
+			emissive: 0xea580c,
+			emissiveIntensity: 1.6,
+			roughness: .14
+		});
+		const barrel = new Mesh(new CylinderGeometry(.22, .28, 1.85, 8), goldMat);
+		barrel.rotation.x = Math.PI / 2;
+		barrel.position.set(0, .1, 1.15);
+		const wingL = new Mesh(new BoxGeometry(.68, .12, .55), phoenixGlow);
+		wingL.position.set(-.42, .14, 1.1);
+		wingL.rotation.z = .25;
+		const wingR = wingL.clone();
+		wingR.position.x = .42;
+		wingR.rotation.z = -.25;
+		const orb = new Mesh(new OctahedronGeometry(.28, 1), phoenixGlow);
+		orb.position.set(0, .1, 2.15);
+		malletPivot.add(barrel, wingL, wingR, orb);
+	} else if (activeSpecialWeapon === "dragon_glaive") {
+		const rubyGlow = new MeshStandardMaterial({
+			color: 0xfda4af,
+			emissive: 0xdc2626,
+			emissiveIntensity: 1.55,
+			roughness: .14
+		});
+		const pole = new Mesh(new CylinderGeometry(.08, .09, 2.55, 6), goldMat);
+		pole.rotation.x = Math.PI / 2;
+		pole.position.set(0, 0, 1.15);
+		const blade = new Mesh(new BoxGeometry(.46, .12, 1.26), rubyGlow);
+		blade.position.set(.14, 0, 2.18);
+		const fang = new Mesh(new ConeGeometry(.2, .65, 4), goldMat);
+		fang.rotation.x = Math.PI / 2;
+		fang.position.set(0, 0, 2.95);
+		malletPivot.add(pole, blade, fang);
+	} else if (activeSpecialWeapon === "astral_katana") {
+		const astralGlow = new MeshStandardMaterial({
+			color: 0xe9d5ff,
+			emissive: 9133302,
+			emissiveIntensity: 1.65,
+			roughness: .1
+		});
+		const hilt = new Mesh(new BoxGeometry(.12, .12, .58), darkIronMat);
+		hilt.position.set(0, 0, .34);
+		const guard = new Mesh(new TorusGeometry(.24, .05, 6, 12), goldMat);
+		guard.position.set(0, 0, .62);
+		const blade = new Mesh(new BoxGeometry(.16, .08, 2.55), astralGlow);
+		blade.position.set(0, 0, 1.92);
+		malletPivot.add(hilt, guard, blade);
 	} else if (effectiveWeapon === "mace") {
 		const handle = new Mesh(new BoxGeometry(.14, .14, 1.95), woodMat);
 		handle.position.set(0, 0, .92);
@@ -59441,7 +60217,7 @@ function createSpecialWeaponModel(weaponId) {
 		const orb = new Mesh(new OctahedronGeometry(.24, 1), arcMat);
 		orb.position.set(0, .08, 1.04);
 		pivot.add(chassis, barrel, coil1, coil2, orb);
-	} else {
+	} else if (weaponId === "cyber_chainsaw") {
 		const plasmaRed = new MeshStandardMaterial({
 			color: 0xfca5a5,
 			emissive: 0xef4444,
@@ -59455,6 +60231,98 @@ function createSpecialWeaponModel(weaponId) {
 		const teeth = new Mesh(new BoxGeometry(.2, .46, 1.82), plasmaRed);
 		teeth.position.set(0, .04, .44);
 		pivot.add(engine, bar, teeth);
+	} else if (weaponId === "storm_axe") {
+		const stormGlow = new MeshStandardMaterial({
+			color: 8246268,
+			emissive: 165063,
+			emissiveIntensity: 1.45,
+			roughness: .14
+		});
+		const shaft = new Mesh(new BoxGeometry(.16, .16, 2.35), darkIronMat);
+		const headL = new Mesh(new BoxGeometry(.62, .15, .88), steelMat);
+		headL.position.set(-.36, 0, .72);
+		const headR = headL.clone();
+		headR.position.x = .36;
+		const rune = new Mesh(new BoxGeometry(1.32, .2, .3), stormGlow);
+		rune.position.set(0, 0, .72);
+		pivot.add(shaft, headL, headR, rune);
+	} else if (weaponId === "venom_crossbow") {
+		const venomGlow = new MeshStandardMaterial({
+			color: 8843180,
+			emissive: 1483594,
+			emissiveIntensity: 1.45,
+			roughness: .15
+		});
+		const stock = new Mesh(new BoxGeometry(.28, .28, 1.65), darkIronMat);
+		stock.position.set(0, 0, -.15);
+		const limbs = new Mesh(new BoxGeometry(1.62, .14, .24), goldMat);
+		limbs.position.set(0, .06, .56);
+		const bolt = new Mesh(new BoxGeometry(.12, .12, 1.68), venomGlow);
+		bolt.position.set(0, .18, .28);
+		pivot.add(stock, limbs, bolt);
+	} else if (weaponId === "chrono_blade") {
+		const chronoGlow = new MeshStandardMaterial({
+			color: 0xfef08a,
+			emissive: 440020,
+			emissiveIntensity: 1.5,
+			roughness: .12
+		});
+		const hilt = new Mesh(new BoxGeometry(.15, .15, .62), goldMat);
+		hilt.position.set(0, 0, -1.2);
+		const guard = new Mesh(new BoxGeometry(.94, .22, .2), goldMat);
+		guard.position.set(0, 0, -.86);
+		const blade = new Mesh(new BoxGeometry(.36, .11, 2.35), chronoGlow);
+		blade.position.set(0, 0, .38);
+		const core = new Mesh(new OctahedronGeometry(.24, 0), goldMat);
+		core.position.set(0, 0, -.46);
+		pivot.add(hilt, guard, blade, core);
+	} else if (weaponId === "phoenix_cannon") {
+		const phoenixGlow = new MeshStandardMaterial({
+			color: 0xfef08a,
+			emissive: 0xea580c,
+			emissiveIntensity: 1.6,
+			roughness: .14
+		});
+		const barrel = new Mesh(new CylinderGeometry(.24, .3, 2.05, 8), goldMat);
+		barrel.rotation.x = Math.PI / 2;
+		const wingL = new Mesh(new BoxGeometry(.76, .14, .64), phoenixGlow);
+		wingL.position.set(-.46, .08, .04);
+		wingL.rotation.z = .26;
+		const wingR = wingL.clone();
+		wingR.position.x = .46;
+		wingR.rotation.z = -.26;
+		const orb = new Mesh(new OctahedronGeometry(.32, 1), phoenixGlow);
+		orb.position.set(0, 0, 1.15);
+		pivot.add(barrel, wingL, wingR, orb);
+	} else if (weaponId === "dragon_glaive") {
+		const rubyGlow = new MeshStandardMaterial({
+			color: 0xfda4af,
+			emissive: 0xdc2626,
+			emissiveIntensity: 1.55,
+			roughness: .14
+		});
+		const pole = new Mesh(new CylinderGeometry(.09, .1, 2.65, 6), goldMat);
+		pole.rotation.x = Math.PI / 2;
+		const blade = new Mesh(new BoxGeometry(.54, .13, 1.38), rubyGlow);
+		blade.position.set(.18, 0, .92);
+		const fang = new Mesh(new ConeGeometry(.22, .72, 4), goldMat);
+		fang.rotation.x = Math.PI / 2;
+		fang.position.set(0, 0, 1.68);
+		pivot.add(pole, blade, fang);
+	} else {
+		const astralGlow = new MeshStandardMaterial({
+			color: 0xe9d5ff,
+			emissive: 9133302,
+			emissiveIntensity: 1.65,
+			roughness: .1
+		});
+		const hilt = new Mesh(new BoxGeometry(.13, .13, .62), darkIronMat);
+		hilt.position.set(0, 0, -1.22);
+		const guard = new Mesh(new TorusGeometry(.28, .06, 6, 12), goldMat);
+		guard.position.set(0, 0, -.88);
+		const blade = new Mesh(new BoxGeometry(.18, .09, 2.68), astralGlow);
+		blade.position.set(0, 0, .48);
+		pivot.add(hilt, guard, blade);
 	}
 	pivot.rotation.set(-.28, .45, .35);
 	pivot.scale.setScalar(.95);
@@ -59694,20 +60562,18 @@ function HeroPreviewCanvas({ customHero, equippedWeapon = "none", equippedArmor 
 		warmBack.position.set(3.2, 2.2, -3.5);
 		scene.add(warmBack);
 		const pedestalGroup = new Group();
-		const baseMesh = new Mesh(new CylinderGeometry(1.38, 1.56, .34, 8), new MeshPhysicalMaterial({
+		const baseMesh = new Mesh(new CylinderGeometry(1.38, 1.56, .34, 8), new MeshStandardMaterial({
 			color: 1981023,
 			roughness: .28,
-			metalness: .24,
-			clearcoat: .55
+			metalness: .24
 		}));
 		baseMesh.position.y = -.17;
 		baseMesh.receiveShadow = true;
 		pedestalGroup.add(baseMesh);
-		const topCap = new Mesh(new CylinderGeometry(1.24, 1.32, .08, 8), new MeshPhysicalMaterial({
+		const topCap = new Mesh(new CylinderGeometry(1.24, 1.32, .08, 8), new MeshStandardMaterial({
 			color: 0xbae6fd,
 			roughness: .22,
-			metalness: .08,
-			clearcoat: .65
+			metalness: .08
 		}));
 		topCap.position.y = .02;
 		topCap.receiveShadow = true;
@@ -59729,7 +60595,7 @@ function HeroPreviewCanvas({ customHero, equippedWeapon = "none", equippedArmor 
 		scene.add(heroGroup);
 		const state = {
 			scene,
-			textures: createVoxelTexturePack(renderer.capabilities.getMaxAnisotropy()),
+			textures: getSharedPreviewTexturePack(),
 			heroGroup,
 			heroRig: null,
 			hookMesh: null,
@@ -59831,7 +60697,6 @@ function HeroPreviewCanvas({ customHero, equippedWeapon = "none", equippedArmor 
 			if (state.heroRig) disposeObject3D$1(state.heroRig.root);
 			if (state.hookMesh) disposeObject3D$1(state.hookMesh);
 			disposeObject3D$1(pedestalGroup);
-			state.textures.dispose();
 			envTarget.dispose();
 			renderer.dispose();
 			if (renderer.domElement.parentNode === container) container.removeChild(renderer.domElement);
@@ -59851,7 +60716,7 @@ function HeroPreviewCanvas({ customHero, equippedWeapon = "none", equippedArmor 
 			disposeObject3D$1(state.hookMesh);
 			state.hookMesh = null;
 		}
-		const rig = createHeroVoxelModel("blue", "custom", state.textures, "none", equippedWeapon, customHero, equippedArmor);
+		const rig = createHeroVoxelModel("blue", "custom", state.textures, "none", equippedWeapon, customHero, equippedArmor, true);
 		rig.root.scale.setScalar(1.22);
 		rig.labelSprite.visible = false;
 		rig.teamRing.visible = false;
@@ -60007,7 +60872,7 @@ var ShopShowcaseCanvas = ({ item, titleFa, subtitleFa, badgeTextFa, accentHex })
 		const stage = new Group();
 		scene.add(stage);
 		stageRef.current = stage;
-		const textures = createVoxelTexturePack(2);
+		const textures = getSharedPreviewTexturePack();
 		texturesRef.current = textures;
 		const onResize = () => {
 			const nw = host.clientWidth || 320;
@@ -60083,7 +60948,6 @@ var ShopShowcaseCanvas = ({ item, titleFa, subtitleFa, badgeTextFa, accentHex })
 			pedMat.dispose();
 			ringGeo.dispose();
 			ringMat.dispose();
-			textures.dispose();
 			renderer.dispose();
 			if (renderer.domElement.parentNode === host) host.removeChild(renderer.domElement);
 		};
@@ -60131,8 +60995,16 @@ var ShopShowcaseCanvas = ({ item, titleFa, subtitleFa, badgeTextFa, accentHex })
 			stage.add(model);
 			camera.position.set(0, 1.45, 4.1);
 			camera.lookAt(0, .9, 0);
+		} else if (item.kind === "hero") {
+			const rig = createHeroVoxelModel("blue", item.id, textures, "none", "none", void 0, "none", true);
+			rig.labelSprite.visible = false;
+			rig.teamRing.visible = false;
+			rig.root.scale.setScalar(.86);
+			stage.add(rig.root);
+			camera.position.set(0, 1.9, 5.15);
+			camera.lookAt(0, 1.05, 0);
 		} else if (item.kind === "skin") {
-			const rig = createHeroVoxelModel("blue", "viking", textures, item.id);
+			const rig = createHeroVoxelModel("blue", "viking", textures, item.id, "none", void 0, "none", true);
 			rig.labelSprite.visible = false;
 			rig.teamRing.visible = false;
 			rig.root.scale.setScalar(.84);
@@ -60324,11 +61196,13 @@ var WEAPON_OPTIONS = [
 		label: "قیچی طلایی"
 	}
 ];
-function ShopModal({ open, initialTab = "skins", account, currentHeroStyle, onClose, onBuySkin, onRollRandomSkin, onEquipSkin, onBuyArmor, onEquipArmor, onBuyWeapon, onEquipWeapon, onBuyHook, onEquipHook, onBuyPet, onEquipPet, onUpgradePet, onBuyUpgrade, onCreditSudo, onUpdateCustomHero, onSelectCustomHero, userId }) {
+function ShopModal({ open, initialTab = "skins", account, currentHeroStyle, onClose, onBuyHero, onSelectHero, onBuySkin, onRollRandomSkin, onEquipSkin, onBuyArmor, onEquipArmor, onBuyWeapon, onEquipWeapon, onBuyHook, onEquipHook, onBuyPet, onEquipPet, onUpgradePet, onBuyUpgrade, onCreditSudo, onUpdateCustomHero, onSelectCustomHero, userId }) {
+	const paidHeroes = HERO_PRESETS.filter((h) => (h.price ?? 0) > 0 && h.style !== "custom");
 	const [tab, setTab] = import_react.useState(initialTab);
 	const [randomResult, setRandomResult] = import_react.useState(null);
 	const [buyingSku, setBuyingSku] = import_react.useState(null);
 	const [bazaarNotice, setBazaarNotice] = import_react.useState(null);
+	const [previewHeroStyle, setPreviewHeroStyle] = import_react.useState(paidHeroes.find((h) => h.style === currentHeroStyle)?.style ?? paidHeroes[0]?.style ?? "farhad_kuh");
 	const [previewPetId, setPreviewPetId] = import_react.useState(account.equippedPet !== "none" ? account.equippedPet : PET_PRESETS[0].id);
 	const [previewSkinId, setPreviewSkinId] = import_react.useState(account.equippedSkin !== "none" ? account.equippedSkin : SHOP_SKINS[0].id);
 	const [previewArmorId, setPreviewArmorId] = import_react.useState(account.equippedArmor !== "none" ? account.equippedArmor : ARMOR_PRESETS[0].id);
@@ -60345,6 +61219,7 @@ function ShopModal({ open, initialTab = "skins", account, currentHeroStyle, onCl
 		}
 	}, [open, initialTab]);
 	if (!open) return null;
+	const activePreviewHero = paidHeroes.find((h) => h.style === previewHeroStyle) ?? paidHeroes[0] ?? HERO_PRESETS[0];
 	const activePreviewPet = PET_PRESETS.find((p) => p.id === previewPetId) ?? PET_PRESETS[0];
 	const activePreviewSkin = SHOP_SKINS.find((s) => s.id === previewSkinId) ?? SHOP_SKINS[0];
 	const activePreviewArmor = ARMOR_PRESETS.find((a) => a.id === previewArmorId) ?? ARMOR_PRESETS[0];
@@ -60431,12 +61306,22 @@ function ShopModal({ open, initialTab = "skins", account, currentHeroStyle, onCl
 					})]
 				}),
 				/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-					className: "grid grid-cols-4 sm:grid-cols-8 gap-1 border-b border-sky-200/15 bg-slate-950/45 p-1.5 sm:p-2",
+					className: "grid grid-cols-3 sm:grid-cols-5 md:grid-cols-9 gap-1 border-b border-sky-200/15 bg-slate-950/45 p-1.5 sm:p-2",
 					children: [
 						{
 							id: "sudo",
 							label: "خرید سودو",
 							icon: CreditCard
+						},
+						{
+							id: "heroes",
+							label: `قهرمان (${formatPersianNumber(paidHeroes.length)})`,
+							icon: Crown
+						},
+						{
+							id: "weapons",
+							label: `${formatPersianNumber(SPECIAL_WEAPONS.length)} سلاح`,
+							icon: Swords
 						},
 						{
 							id: "pets",
@@ -60452,11 +61337,6 @@ function ShopModal({ open, initialTab = "skins", account, currentHeroStyle, onCl
 							id: "armor",
 							label: "۱۰ زره",
 							icon: Shield
-						},
-						{
-							id: "weapons",
-							label: "۱۶ سلاح",
-							icon: Swords
 						},
 						{
 							id: "hooks",
@@ -60479,7 +61359,7 @@ function ShopModal({ open, initialTab = "skins", account, currentHeroStyle, onCl
 						return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 							type: "button",
 							onClick: () => setTab(t.id),
-							className: `flex items-center justify-center gap-1 rounded-xl py-2 px-1 text-[10px] sm:text-xs font-black transition cursor-pointer ${active ? t.id === "sudo" ? "bg-gradient-to-l from-amber-400 to-emerald-400 text-slate-950 shadow" : t.id === "pets" ? "bg-gradient-to-l from-emerald-400 to-amber-300 text-slate-950 shadow" : "bg-gradient-to-l from-sky-400 to-teal-400 text-slate-950 shadow" : t.id === "sudo" ? "text-amber-300 bg-amber-500/10 border border-amber-400/25 hover:bg-amber-500/20" : "text-sky-100/80 hover:bg-white/10"}`,
+							className: `flex items-center justify-center gap-1 rounded-xl py-2 px-1 text-[10px] sm:text-xs font-black transition cursor-pointer ${active ? t.id === "sudo" ? "bg-gradient-to-l from-amber-400 to-emerald-400 text-slate-950" : t.id === "heroes" ? "bg-gradient-to-l from-amber-400 via-yellow-300 to-fuchsia-400 text-slate-950" : t.id === "pets" ? "bg-gradient-to-l from-emerald-400 to-amber-300 text-slate-950" : "bg-gradient-to-l from-sky-400 to-teal-400 text-slate-950" : t.id === "sudo" ? "text-amber-300 bg-amber-500/10 border border-amber-400/25 hover:bg-amber-500/20" : t.id === "heroes" ? "text-yellow-200 bg-amber-500/10 border border-yellow-400/25 hover:bg-amber-500/20" : "text-sky-100/80 hover:bg-white/10"}`,
 							children: [/* @__PURE__ */ import_jsx_runtime.jsx(Icon, { className: "h-3.5 w-3.5 shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
 								className: "truncate",
 								children: t.label
@@ -60598,6 +61478,133 @@ function ShopModal({ open, initialTab = "skins", account, currentHeroStyle, onCl
 										}),
 										" انجام می‌شود و موجودی سودو در اکانت ابری و حافظه دستگاه ذخیره می‌گردد."
 									]
+								})
+							]
+						}),
+						tab === "heroes" && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "flex flex-col gap-3.5",
+							children: [
+								/* @__PURE__ */ import_jsx_runtime.jsx(ShopShowcaseCanvas, {
+									item: {
+										kind: "hero",
+										id: activePreviewHero.style,
+										accentHex: activePreviewHero.accentHex
+									},
+									titleFa: activePreviewHero.titleFa,
+									subtitleFa: `سلاح: ${activePreviewHero.weaponNameFa} · جادو: ${activePreviewHero.specialNameFa}`,
+									badgeTextFa: activePreviewHero.rarity === "legendary" ? "★ افسانه‌ای · پولی" : "✦ حماسی · پولی"
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-2xl bg-gradient-to-l from-amber-950/60 via-purple-950/55 to-slate-950/80 border border-amber-300/35 px-4 py-3 text-xs",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "text-amber-100/90 font-bold",
+										children: [
+											"قهرمانان ",
+											/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+												className: "text-fuchsia-300 font-black",
+												children: "حماسی (اپیک)"
+											}),
+											" و",
+											" ",
+											/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+												className: "text-amber-300 font-black",
+												children: "افسانه‌ای (لجندری)"
+											}),
+											" اختصاصی با جادوهای ویژه — خرید دائمی با سودو"
+										]
+									}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+										type: "button",
+										onClick: () => setTab("sudo"),
+										className: "rounded-lg bg-amber-400 hover:bg-amber-300 px-3 py-1.5 text-[11px] font-black text-slate-950 cursor-pointer shrink-0",
+										children: "خرید سودو"
+									})]
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									className: "grid grid-cols-1 sm:grid-cols-2 gap-3",
+									children: paidHeroes.map((hero) => {
+										const styleKey = hero.style;
+										const owned = !isHeroPaidLocked(hero.style, account.unlockedHeroes);
+										const equipped = currentHeroStyle === hero.style;
+										const isPreviewing = activePreviewHero.style === hero.style;
+										const isLegendary = hero.rarity === "legendary";
+										const price = hero.price ?? 0;
+										const canAfford = account.bankSudo >= price;
+										return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+											onClick: () => setPreviewHeroStyle(styleKey),
+											className: `flex flex-col justify-between rounded-2xl border-2 p-3.5 transition cursor-pointer ${equipped ? "bg-amber-500/20 border-yellow-300" : isPreviewing ? "bg-sky-500/15 border-cyan-400" : isLegendary ? "bg-gradient-to-b from-amber-950/55 to-slate-950/85 border-amber-400/55 hover:border-yellow-300" : "bg-gradient-to-b from-fuchsia-950/45 to-slate-950/85 border-fuchsia-400/45 hover:border-fuchsia-300"}`,
+											children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+												className: "flex items-start gap-3",
+												children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+													className: "relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border-2 border-white/20 bg-slate-900",
+													children: [/* @__PURE__ */ import_jsx_runtime.jsx("img", {
+														src: hero.portraitUrl,
+														alt: hero.titleFa,
+														loading: "lazy",
+														decoding: "async",
+														referrerPolicy: "no-referrer",
+														className: "h-full w-full object-cover object-top"
+													}), !owned && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+														className: "absolute bottom-1 left-1 flex h-5 w-5 items-center justify-center rounded-full bg-slate-950/85 border border-amber-300/60 text-amber-300",
+														children: /* @__PURE__ */ import_jsx_runtime.jsx(Lock, { className: "h-3 w-3" })
+													})]
+												}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+													className: "min-w-0 flex-1",
+													children: [
+														/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+															className: "flex items-center justify-between gap-1.5 mb-1",
+															children: [/* @__PURE__ */ import_jsx_runtime.jsx("h3", {
+																className: `text-sm font-black truncate ${isLegendary ? "text-amber-300" : "text-fuchsia-200"}`,
+																children: hero.titleFa
+															}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+																className: `rounded-md px-2 py-0.5 text-[10px] font-black shrink-0 ${isLegendary ? "bg-gradient-to-l from-amber-400 to-yellow-300 text-slate-950" : "bg-gradient-to-l from-fuchsia-500 to-purple-500 text-white"}`,
+																children: isLegendary ? "★ لجندری" : "✦ اپیک"
+															})]
+														}),
+														/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+															className: "text-[11px] font-bold text-sky-200/85",
+															children: [
+																"سلاح: ",
+																hero.weaponNameFa,
+																" · جادو: ",
+																hero.specialNameFa
+															]
+														}),
+														/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+															className: "text-[11px] text-sky-100/75 leading-relaxed mt-1",
+															children: hero.subtitleFa
+														})
+													]
+												})]
+											}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+												className: "mt-3 pt-2.5 border-t border-white/10 flex items-center justify-between gap-2",
+												children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+													className: "text-[11px] font-black text-amber-300 tabular-nums-fa",
+													children: owned ? "باز شده در اکانت شما" : `${formatPersianNumber(price)} سودو`
+												}), owned ? /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+													type: "button",
+													onClick: (e) => {
+														e.stopPropagation();
+														onSelectHero(hero.style);
+													},
+													className: `rounded-xl px-4 py-1.5 text-xs font-black transition cursor-pointer flex items-center gap-1 ${equipped ? "bg-amber-400 text-slate-950" : "bg-emerald-500/25 hover:bg-emerald-500/40 text-emerald-200 border border-emerald-400/40"}`,
+													children: [equipped && /* @__PURE__ */ import_jsx_runtime.jsx(Check, { className: "h-3.5 w-3.5 stroke-[3]" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: equipped ? "قهرمان فعال" : "انتخاب قهرمان" })]
+												}) : /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+													type: "button",
+													disabled: !canAfford,
+													onClick: (e) => {
+														e.stopPropagation();
+														onBuyHero(styleKey);
+													},
+													className: `rounded-xl px-4 py-1.5 text-xs font-black transition cursor-pointer tabular-nums-fa disabled:opacity-40 ${isLegendary ? "bg-gradient-to-l from-amber-400 to-yellow-300 hover:from-amber-300 hover:to-yellow-200 text-slate-950" : "bg-gradient-to-l from-fuchsia-400 to-purple-400 hover:from-fuchsia-300 hover:to-purple-300 text-slate-950"}`,
+													children: [
+														"خرید · ",
+														formatPersianNumber(price),
+														" سودو"
+													]
+												})]
+											})]
+										}, hero.style);
+									})
 								})
 							]
 						}),
@@ -61001,11 +62008,11 @@ function ShopModal({ open, initialTab = "skins", account, currentHeroStyle, onCl
 									},
 									titleFa: activePreviewWeapon.titleFa,
 									subtitleFa: activePreviewWeapon.perkFa,
-									badgeTextFa: activePreviewWeapon.category === "gun" ? "تفنگ" : activePreviewWeapon.category === "sword" ? "شمشیر" : "سنگین"
+									badgeTextFa: activePreviewWeapon.rarityFa ? activePreviewWeapon.rarityFa : activePreviewWeapon.category === "gun" ? "تفنگ" : activePreviewWeapon.category === "sword" ? "شمشیر" : "سنگین"
 								}),
 								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 									className: "flex items-center justify-between text-xs text-sky-200/80",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "روی هر سلاح کلیک کنید تا مدل سه‌بعدی آن را ببینید · قدرت همه سلاح‌ها کاملاً متعادل و برابر است." }), account.equippedWeapon !== "none" && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "روی هر سلاح کلیک کنید تا مدل سه‌بعدی آن را ببینید · شامل جنگ‌افزارهای حماسی و افسانه‌ای پولی." }), account.equippedWeapon !== "none" && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 										type: "button",
 										onClick: () => onEquipWeapon("none"),
 										className: "rounded-lg bg-white/10 hover:bg-white/20 px-3 py-1 text-xs font-bold text-white cursor-pointer shrink-0",
@@ -61019,10 +62026,12 @@ function ShopModal({ open, initialTab = "skins", account, currentHeroStyle, onCl
 										const equipped = account.equippedWeapon === wp.id;
 										const isPreviewing = activePreviewWeapon.id === wp.id;
 										const canAfford = account.bankSudo >= wp.price;
+										const isLegendaryWp = wp.rarityFa?.includes("افسانه‌ای");
+										const isEpicWp = wp.rarityFa?.includes("حماسی");
 										const catLabel = wp.category === "gun" ? "تفنگ" : wp.category === "sword" ? "شمشیر" : "سنگین";
 										return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 											onClick: () => setPreviewWeaponId(wp.id),
-											className: `flex flex-col justify-between rounded-2xl border-2 p-4 transition cursor-pointer ${equipped ? "bg-sky-500/20 border-amber-300 shadow-[0_0_20px_rgba(251,191,36,0.28)]" : isPreviewing ? "bg-sky-500/15 border-cyan-400 shadow-[0_0_16px_rgba(34,211,238,0.25)]" : owned ? "bg-slate-950/60 border-emerald-400/35" : "bg-slate-950/55 border-white/10 hover:border-white/25"}`,
+											className: `flex flex-col justify-between rounded-2xl border-2 p-4 transition cursor-pointer ${equipped ? "bg-sky-500/20 border-amber-300" : isPreviewing ? "bg-sky-500/15 border-cyan-400" : isLegendaryWp ? "bg-gradient-to-b from-amber-950/50 to-slate-950/80 border-amber-400/55 hover:border-yellow-300" : isEpicWp ? "bg-gradient-to-b from-fuchsia-950/45 to-slate-950/80 border-fuchsia-400/50 hover:border-fuchsia-300" : owned ? "bg-slate-950/60 border-emerald-400/35" : "bg-slate-950/55 border-white/10 hover:border-white/25"}`,
 											children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 												className: "flex items-center justify-between gap-2 mb-1.5",
 												children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -61030,13 +62039,10 @@ function ShopModal({ open, initialTab = "skins", account, currentHeroStyle, onCl
 													children: [
 														/* @__PURE__ */ import_jsx_runtime.jsx("span", {
 															className: "h-3.5 w-3.5 rounded-full shrink-0",
-															style: {
-																backgroundColor: wp.badgeColor,
-																boxShadow: `0 0 10px ${wp.badgeColor}`
-															}
+															style: { backgroundColor: wp.badgeColor }
 														}),
 														/* @__PURE__ */ import_jsx_runtime.jsx("h3", {
-															className: "text-sm sm:text-base font-black text-white truncate",
+															className: `text-sm sm:text-base font-black truncate ${isLegendaryWp ? "text-amber-300" : isEpicWp ? "text-fuchsia-200" : "text-white"}`,
 															children: wp.titleFa
 														}),
 														/* @__PURE__ */ import_jsx_runtime.jsx("span", {
@@ -61044,7 +62050,10 @@ function ShopModal({ open, initialTab = "skins", account, currentHeroStyle, onCl
 															children: catLabel
 														})
 													]
-												}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+												}), wp.rarityFa ? /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+													className: `rounded-md px-2 py-0.5 text-[10px] font-black shrink-0 ${isLegendaryWp ? "bg-gradient-to-l from-amber-400 to-yellow-300 text-slate-950" : "bg-gradient-to-l from-fuchsia-500 to-purple-500 text-white"}`,
+													children: isLegendaryWp ? `★ ${wp.rarityFa}` : `✦ ${wp.rarityFa}`
+												}) : /* @__PURE__ */ import_jsx_runtime.jsx("span", {
 													className: "rounded-md bg-emerald-500/15 border border-emerald-400/35 px-2 py-0.5 text-[10px] font-black text-emerald-300 shrink-0",
 													children: "قدرت متعادل"
 												})]
@@ -61058,13 +62067,19 @@ function ShopModal({ open, initialTab = "skins", account, currentHeroStyle, onCl
 													children: ["سبک حمله: ", wp.cooldownMultiplier < .88 ? "سریع" : "متعادل"]
 												}), owned ? /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 													type: "button",
-													onClick: () => onEquipWeapon(equipped ? "none" : wp.id),
+													onClick: (e) => {
+														e.stopPropagation();
+														onEquipWeapon(equipped ? "none" : wp.id);
+													},
 													className: `rounded-xl px-4 py-1.5 text-xs font-black transition cursor-pointer flex items-center gap-1 ${equipped ? "bg-amber-400 text-slate-950" : "bg-emerald-500/25 hover:bg-emerald-500/40 text-emerald-200 border border-emerald-400/40"}`,
 													children: [equipped && /* @__PURE__ */ import_jsx_runtime.jsx(Check, { className: "h-3.5 w-3.5 stroke-[3]" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: equipped ? "در حال استفاده" : "تجهیز سلاح" })]
 												}) : /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 													type: "button",
 													disabled: !canAfford,
-													onClick: () => onBuyWeapon(wp.id),
+													onClick: (e) => {
+														e.stopPropagation();
+														onBuyWeapon(wp.id);
+													},
 													className: "rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-40 px-4 py-1.5 text-xs font-black text-slate-950 transition cursor-pointer tabular-nums-fa",
 													children: [
 														"خرید · ",
@@ -61381,7 +62396,7 @@ function ShopModal({ open, initialTab = "skins", account, currentHeroStyle, onCl
 												children: "قدرت جادوی ویژه (E)"
 											}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 												className: "flex flex-wrap gap-1.5",
-												children: HERO_PRESETS.filter((h) => h.style !== "custom").map((h) => {
+												children: HERO_PRESETS.filter((h) => h.style !== "custom" && !isHeroPaidLocked(h.style, account.unlockedHeroes)).map((h) => {
 													const styleKey = h.style;
 													return /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 														type: "button",
@@ -61692,6 +62707,7 @@ var GameSimulation = class {
 	constructor(difficulty = "normal") {
 		this.tick = 0;
 		this.realm = "glacier";
+		this.ruleMode = "classic";
 		this.timeRemaining = 360;
 		this.teamSudo = {
 			blue: 0,
@@ -61705,6 +62721,11 @@ var GameSimulation = class {
 			blue: 0,
 			red: 0
 		};
+		this.teamFlagCaptures = {
+			blue: 0,
+			red: 0
+		};
+		this.teamFlags = null;
 		this.killGoal = 20;
 		this.weather = {
 			kind: "clear",
@@ -61785,7 +62806,7 @@ var GameSimulation = class {
 			id: this.nextEventId++
 		});
 	}
-	initOffline(playerName, playerStyle, difficulty = "normal", realm = "glacier", loadout, teamSize = 4) {
+	initOffline(playerName, playerStyle, difficulty = "normal", realm = "glacier", loadout, teamSize = 4, ruleMode = "classic") {
 		this.difficulty = difficulty;
 		const preset = getHeroPreset(playerStyle, loadout?.customHero);
 		const human = {
@@ -61795,14 +62816,15 @@ var GameSimulation = class {
 			style: playerStyle,
 			isHost: true
 		};
-		this.initMatch([human], realm, teamSize);
+		this.initMatch([human], realm, teamSize, ruleMode);
 		if (loadout) this.applyFighterLoadout(human.id, playerStyle, human.name, loadout, true);
 		return human.id;
 	}
-	initMatch(humanPlayers, realm = "glacier", teamSize = 4) {
+	initMatch(humanPlayers, realm = "glacier", teamSize = 4, ruleMode = "classic") {
 		this.tick = 0;
 		this.realm = realm;
-		this.timeRemaining = 360;
+		this.ruleMode = ruleMode;
+		this.timeRemaining = ruleMode === "capture_flag" ? 360 : 360;
 		this.teamSudo = {
 			blue: 0,
 			red: 0
@@ -61815,6 +62837,32 @@ var GameSimulation = class {
 			blue: 0,
 			red: 0
 		};
+		this.teamFlagCaptures = {
+			blue: 0,
+			red: 0
+		};
+		this.teamFlags = ruleMode === "capture_flag" ? {
+			blue: {
+				team: "blue",
+				homeX: -45,
+				homeZ: 0,
+				x: -45,
+				z: 0,
+				status: "home",
+				carrierId: null,
+				dropTimer: 0
+			},
+			red: {
+				team: "red",
+				homeX: 45,
+				homeZ: 0,
+				x: 45,
+				z: 0,
+				status: "home",
+				carrierId: null,
+				dropTimer: 0
+			}
+		} : null;
 		this.centerControlTeam = null;
 		this.winner = null;
 		this.fighters = [];
@@ -61830,7 +62878,7 @@ var GameSimulation = class {
 		this.airRaidWaveTriggered = [false, false];
 		this.jetBombQueue = [];
 		this.mortarQueue = [];
-		this.rocketBall = {
+		this.rocketBall = ruleMode === "gol_koochik" ? {
 			x: 0,
 			y: 2.2,
 			z: 0,
@@ -61844,8 +62892,8 @@ var GameSimulation = class {
 			lastTouchId: null,
 			lastTouchName: null,
 			respawnTimer: 0
-		};
-		this.boostPads = [
+		} : null;
+		this.boostPads = ruleMode === "gol_koochik" ? [
 			{
 				id: "boost_nw",
 				x: -25,
@@ -61888,7 +62936,7 @@ var GameSimulation = class {
 				active: true,
 				respawnTimer: 0
 			}
-		];
+		] : [];
 		this.supersonicDemoCooldown.clear();
 		this.safeZones = [
 			{
@@ -63728,7 +64776,7 @@ var GameSimulation = class {
 				const dz = b.z - a.z;
 				const d2 = dx * dx + dz * dz;
 				const dy = Math.abs((a.jumpY ?? 0) - (b.jumpY ?? 0));
-				if (d2 < 5.0625 && dy < 2.1 && a.team !== b.team) {
+				if (this.ruleMode === "gol_koochik" && d2 < 5.0625 && dy < 2.1 && a.team !== b.team) {
 					const speedA = Math.hypot(a.vx, a.vz);
 					const speedB = Math.hypot(b.vx, b.vz);
 					if (a.boosting && speedA > 14 && b.invulnTimer <= 0) this.trySupersonicDemo(a, b);
@@ -63766,12 +64814,38 @@ var GameSimulation = class {
 		this.updateTraps(clampedDt);
 		this.updateAnimals(clampedDt);
 		this.updateDrops(clampedDt);
-		this.updateBoostPads(clampedDt);
-		this.updateRocketBall(clampedDt);
+		if (this.ruleMode === "gol_koochik") {
+			this.updateBoostPads(clampedDt);
+			this.updateRocketBall(clampedDt);
+		} else if (this.ruleMode === "capture_flag") this.updateCaptureFlags(clampedDt);
 		this.updateCenterControl(clampedDt);
 		this.updateWeather(clampedDt);
 		this.updateBombardment(clampedDt);
-		if (this.teamKills.blue >= this.killGoal || this.teamSudo.blue >= 3e3) this.winner = "blue";
+		if (this.ruleMode === "capture_flag") {
+			if (this.teamFlagCaptures.blue >= 20) this.winner = "blue";
+			else if (this.teamFlagCaptures.red >= 20) this.winner = "red";
+			else if (this.timeRemaining <= 0) {
+				if (this.teamFlagCaptures.blue > this.teamFlagCaptures.red) this.winner = "blue";
+				else if (this.teamFlagCaptures.red > this.teamFlagCaptures.blue) this.winner = "red";
+				else if (this.teamKills.blue > this.teamKills.red) this.winner = "blue";
+				else if (this.teamKills.red > this.teamKills.blue) this.winner = "red";
+				else if (this.teamSudo.blue > this.teamSudo.red) this.winner = "blue";
+				else if (this.teamSudo.red > this.teamSudo.blue) this.winner = "red";
+				else this.winner = "draw";
+			}
+		} else if (this.ruleMode === "gol_koochik") {
+			if (this.teamGoals.blue >= 15) this.winner = "blue";
+			else if (this.teamGoals.red >= 15) this.winner = "red";
+			else if (this.timeRemaining <= 0) {
+				if (this.teamGoals.blue > this.teamGoals.red) this.winner = "blue";
+				else if (this.teamGoals.red > this.teamGoals.blue) this.winner = "red";
+				else if (this.teamKills.blue > this.teamKills.red) this.winner = "blue";
+				else if (this.teamKills.red > this.teamKills.blue) this.winner = "red";
+				else if (this.teamSudo.blue > this.teamSudo.red) this.winner = "blue";
+				else if (this.teamSudo.red > this.teamSudo.blue) this.winner = "red";
+				else this.winner = "draw";
+			}
+		} else if (this.teamKills.blue >= this.killGoal || this.teamSudo.blue >= 3e3) this.winner = "blue";
 		else if (this.teamKills.red >= this.killGoal || this.teamSudo.red >= 3e3) this.winner = "red";
 		else if (this.timeRemaining <= 0) {
 			if (this.teamKills.blue > this.teamKills.red) this.winner = "blue";
@@ -64191,46 +65265,53 @@ var GameSimulation = class {
 			}
 		}
 		const cdMul = f.cooldownBonusMult ?? 1;
-		let jumpY = f.jumpY ?? 0;
-		let jumpVy = f.jumpVy ?? 0;
-		if (f.stunTimer <= 0 && input.jump && jumpY <= .02) {
-			jumpVy = 12.8;
-			const hopX = moveLen > .12 ? mx : Math.sin(f.facing);
-			const hopZ = moveLen > .12 ? mz : Math.cos(f.facing);
-			f.vx += hopX * 5.2;
-			f.vz += hopZ * 5.2;
-			this.emitEvent({
-				type: "rocket_jump",
-				x: f.x,
-				z: f.z,
-				actorId: f.id,
-				team: f.team
-			});
-		}
-		if (jumpY > 0 || jumpVy !== 0) {
-			jumpVy -= 31 * dt;
-			jumpY += jumpVy * dt;
-			if (jumpY <= 0) {
-				jumpY = 0;
-				jumpVy = 0;
+		if (this.ruleMode === "gol_koochik") {
+			let jumpY = f.jumpY ?? 0;
+			let jumpVy = f.jumpVy ?? 0;
+			if (f.stunTimer <= 0 && input.jump && jumpY <= .02) {
+				jumpVy = 12.8;
+				const hopX = moveLen > .12 ? mx : Math.sin(f.facing);
+				const hopZ = moveLen > .12 ? mz : Math.cos(f.facing);
+				f.vx += hopX * 5.2;
+				f.vz += hopZ * 5.2;
+				this.emitEvent({
+					type: "rocket_jump",
+					x: f.x,
+					z: f.z,
+					actorId: f.id,
+					team: f.team
+				});
 			}
-		}
-		f.jumpY = jumpY;
-		f.jumpVy = jumpVy;
-		const currentBoost = f.boost ?? 60;
-		if (Boolean(input.boost) && f.stunTimer <= 0 && currentBoost > 1.5) {
-			f.boosting = true;
-			f.boost = Math.max(0, currentBoost - 32 * dt);
+			if (jumpY > 0 || jumpVy !== 0) {
+				jumpVy -= 31 * dt;
+				jumpY += jumpVy * dt;
+				if (jumpY <= 0) {
+					jumpY = 0;
+					jumpVy = 0;
+				}
+			}
+			f.jumpY = jumpY;
+			f.jumpVy = jumpVy;
+			const currentBoost = f.boost ?? 60;
+			if (Boolean(input.boost) && f.stunTimer <= 0 && currentBoost > 1.5) {
+				f.boosting = true;
+				f.boost = Math.max(0, currentBoost - 32 * dt);
+			} else {
+				f.boosting = false;
+				f.boost = Math.min(100, currentBoost + 4.5 * dt);
+			}
 		} else {
+			f.jumpY = 0;
+			f.jumpVy = 0;
 			f.boosting = false;
-			f.boost = Math.min(100, currentBoost + 4.5 * dt);
 		}
 		if (f.stunTimer <= 0) {
 			const heroPreset = getHeroPreset(f.style, f.customHero);
 			const slowMul = f.flyTimer > 0 ? 1.52 : (f.slowTimer ?? 0) > 0 || f.crippledTimer > 0 ? .6 : 1;
 			const hasteMul = f.hasteTimer > 0 ? 1.65 : f.invisTimer > 0 ? 1.2 : 1;
 			const boostMul = f.boosting ? 1.62 : 1;
-			const moveSpeed = (10.8 + Math.min(2.4, (f.level - 1) * .22)) * heroPreset.speedMultiplier * (f.speedBonusMult ?? 1) * slowMul * hasteMul * boostMul;
+			const ctfSpeedMul = this.ruleMode === "capture_flag" ? 1.18 : 1;
+			const moveSpeed = (10.8 + Math.min(2.4, (f.level - 1) * .22)) * heroPreset.speedMultiplier * (f.speedBonusMult ?? 1) * slowMul * hasteMul * boostMul * ctfSpeedMul;
 			const accel = f.dashTimer > 0 ? 12 : f.boosting ? 32 : 42;
 			const driveX = moveLen > .05 ? mx : f.boosting ? Math.sin(f.facing) : 0;
 			const driveZ = moveLen > .05 ? mz : f.boosting ? Math.cos(f.facing) : 0;
@@ -64559,6 +65640,51 @@ var GameSimulation = class {
 						type: "thunder_strike",
 						x: f.x + fx * 1.35,
 						z: f.z + fz * 1.35,
+						actorId: f.id,
+						team: f.team
+					});
+				} else if (sw?.id === "venom_crossbow") {
+					const spd = 48;
+					this.projectiles.push({
+						id: `proj_${this.nextProjId++}`,
+						ownerId: f.id,
+						kind: "frost_bullet",
+						team: f.team,
+						x: f.x + fx * 1.3,
+						z: f.z + fz * 1.3,
+						vx: fx * spd,
+						vz: fz * spd,
+						damage: Math.round(f.attackPower * sw.damageMultiplier),
+						life: .54,
+						facing: f.facing
+					});
+					this.emitEvent({
+						type: "pistol_shot",
+						x: f.x + fx * 1.25,
+						z: f.z + fz * 1.25,
+						actorId: f.id,
+						team: f.team
+					});
+				} else if (sw?.id === "phoenix_cannon") {
+					const spd = 31;
+					this.projectiles.push({
+						id: `proj_${this.nextProjId++}`,
+						ownerId: f.id,
+						kind: "magma_ball",
+						team: f.team,
+						x: f.x + fx * 1.45,
+						z: f.z + fz * 1.45,
+						vx: fx * spd,
+						vz: fz * spd,
+						damage: Math.round(f.attackPower * sw.damageMultiplier),
+						life: .78,
+						splashRadius: 4.1,
+						facing: f.facing
+					});
+					this.emitEvent({
+						type: "fireball_cast",
+						x: f.x + fx * 1.4,
+						z: f.z + fz * 1.4,
 						actorId: f.id,
 						team: f.team
 					});
@@ -65101,6 +66227,151 @@ var GameSimulation = class {
 					facing: ang
 				});
 			}
+		} else if (effectiveStyle === "farhad_kuh") {
+			f.smashTimer = .62;
+			this.performAttack(f, true);
+			for (const off of [
+				-.34,
+				0,
+				.34
+			]) {
+				const ang = f.facing + off;
+				const bx = Math.sin(ang);
+				const bz = Math.cos(ang);
+				this.projectiles.push({
+					id: `proj_${this.nextProjId++}`,
+					ownerId: f.id,
+					kind: "magma_ball",
+					team: f.team,
+					x: f.x + bx * 1.4,
+					z: f.z + bz * 1.4,
+					vx: bx * 27,
+					vz: bz * 27,
+					damage: Math.round(f.attackPower * 1.45),
+					life: .62,
+					splashRadius: 3.4,
+					facing: ang
+				});
+			}
+		} else if (effectiveStyle === "kaveh_ahan") {
+			f.smashTimer = .58;
+			f.berserkTimer = Math.max(f.berserkTimer, 2.2);
+			this.performAttack(f, true);
+			for (let i = 0; i < 4; i++) {
+				const ang = f.facing + i * Math.PI / 2;
+				const bx = Math.sin(ang);
+				const bz = Math.cos(ang);
+				this.projectiles.push({
+					id: `proj_${this.nextProjId++}`,
+					ownerId: f.id,
+					kind: "flame_bolt",
+					team: f.team,
+					x: f.x + bx * 1.35,
+					z: f.z + bz * 1.35,
+					vx: bx * 32,
+					vz: bz * 32,
+					damage: Math.round(f.attackPower * 1.4),
+					life: .56,
+					splashRadius: 2.8,
+					facing: ang
+				});
+			}
+		} else if (effectiveStyle === "gordafarid") {
+			f.swingTimer = .36;
+			f.hasteTimer = Math.max(f.hasteTimer, 2.4);
+			f.vx += fx * 15;
+			f.vz += fz * 15;
+			for (const off of [
+				-.22,
+				0,
+				.22
+			]) {
+				const ang = f.facing + off;
+				const bx = Math.sin(ang);
+				const bz = Math.cos(ang);
+				this.projectiles.push({
+					id: `proj_${this.nextProjId++}`,
+					ownerId: f.id,
+					kind: "sniper_beam",
+					team: f.team,
+					x: f.x + bx * 1.35,
+					z: f.z + bz * 1.35,
+					vx: bx * 52,
+					vz: bz * 52,
+					damage: Math.round(f.attackPower * 1.45),
+					life: .58,
+					facing: ang,
+					piercing: true
+				});
+			}
+		} else if (effectiveStyle === "esfandiar") {
+			f.smashTimer = .55;
+			f.invulnTimer = Math.max(f.invulnTimer, 1.5);
+			f.hp = Math.min(f.maxHp, f.hp + Math.round(f.maxHp * .14));
+			for (let i = 0; i < 6; i++) {
+				const ang = f.facing + i / 6 * Math.PI * 2;
+				const bx = Math.sin(ang);
+				const bz = Math.cos(ang);
+				this.projectiles.push({
+					id: `proj_${this.nextProjId++}`,
+					ownerId: f.id,
+					kind: "arcane_bolt",
+					team: f.team,
+					x: f.x + bx * 1.4,
+					z: f.z + bz * 1.4,
+					vx: bx * 36,
+					vz: bz * 36,
+					damage: Math.round(f.attackPower * 1.6),
+					life: .62,
+					splashRadius: 3.1,
+					facing: ang
+				});
+			}
+		} else if (effectiveStyle === "sohrab") {
+			f.swingTimer = .36;
+			f.hasteTimer = Math.max(f.hasteTimer, 2.5);
+			for (const off of [-.14, .14]) {
+				const ang = f.facing + off;
+				const bx = Math.sin(ang);
+				const bz = Math.cos(ang);
+				this.projectiles.push({
+					id: `proj_${this.nextProjId++}`,
+					ownerId: f.id,
+					kind: "sniper_beam",
+					team: f.team,
+					x: f.x + bx * 1.4,
+					z: f.z + bz * 1.4,
+					vx: bx * 58,
+					vz: bz * 58,
+					damage: Math.round(f.attackPower * 1.8),
+					life: .68,
+					facing: ang,
+					piercing: true
+				});
+			}
+		} else if (effectiveStyle === "div_sefid") {
+			f.smashTimer = .64;
+			f.hp = Math.min(f.maxHp, f.hp + Math.round(f.maxHp * .1));
+			this.performAttack(f, true);
+			for (let i = 0; i < 8; i++) {
+				const ang = f.facing + i / 8 * Math.PI * 2;
+				const bx = Math.sin(ang);
+				const bz = Math.cos(ang);
+				this.projectiles.push({
+					id: `proj_${this.nextProjId++}`,
+					ownerId: f.id,
+					kind: "frost_bullet",
+					team: f.team,
+					x: f.x + bx * 1.45,
+					z: f.z + bz * 1.45,
+					vx: bx * 38,
+					vz: bz * 38,
+					damage: Math.round(f.attackPower * 1.55),
+					life: .6,
+					splashRadius: 2.6,
+					facing: ang
+				});
+			}
 		} else {
 			f.smashTimer = .62;
 			this.performAttack(f, true);
@@ -65145,6 +66416,7 @@ var GameSimulation = class {
 			if (nx * fx + nz * fz < hitConeDot && d > 1.35) continue;
 			let rawHit = effectiveDamage;
 			if (sw?.id === "shadow_scimitar" && ((attacker.hitCounter ?? 0) + 1) % 4 === 0) rawHit = Math.round(rawHit * 1.35);
+			else if (sw?.id === "astral_katana" && ((attacker.hitCounter ?? 0) + 1) % 3 === 0) rawHit = Math.round(rawHit * 1.4);
 			const dealtDamage = this.applyArmorDefense(target, rawHit, attacker);
 			target.hp -= dealtDamage;
 			target.hitFlashTimer = .18;
@@ -65153,20 +66425,32 @@ var GameSimulation = class {
 				target.vz += nz * knockback;
 				if (isSmash) target.stunTimer = Math.max(target.stunTimer, .55);
 			}
-			if (sw?.id === "inferno_blade" || sw?.id === "solar_halberd") {
-				target.burnTimer = Math.max(target.burnTimer, 2.5);
+			if (sw?.id === "inferno_blade" || sw?.id === "solar_halberd" || sw?.id === "dragon_glaive") {
+				target.burnTimer = Math.max(target.burnTimer, 2.7);
 				this.burnState.set(target.id, {
 					ownerId: attacker.id,
 					accum: 0
 				});
-			} else if (sw?.id === "frostbite_claymore") target.slowTimer = Math.max(target.slowTimer ?? 0, 2);
-			else if (sw?.id === "void_greatsword") {
+			} else if (sw?.id === "frostbite_claymore" || sw?.id === "storm_axe") {
+				target.slowTimer = Math.max(target.slowTimer ?? 0, 2.2);
+				if (sw?.id === "storm_axe") this.emitEvent({
+					type: "thunder_strike",
+					x: target.x,
+					z: target.z,
+					actorId: attacker.id,
+					targetId: target.id,
+					team: attacker.team
+				});
+			} else if (sw?.id === "chrono_blade") {
+				target.slowTimer = Math.max(target.slowTimer ?? 0, 2.5);
+				attacker.hasteTimer = Math.max(attacker.hasteTimer, 1.15);
+			} else if (sw?.id === "void_greatsword") {
 				target.slowTimer = Math.max(target.slowTimer ?? 0, 2.2);
 				if (target.berserkTimer <= 0) {
 					target.vx -= nx * 6.5;
 					target.vz -= nz * 6.5;
 				}
-			} else if (sw?.id === "shadow_scimitar" || sw?.id === "cyber_chainsaw") {
+			} else if (sw?.id === "shadow_scimitar" || sw?.id === "cyber_chainsaw" || sw?.id === "astral_katana") {
 				target.bleedTimer = Math.max(target.bleedTimer, 2.6);
 				this.bleedState.set(target.id, {
 					ownerId: attacker.id,
@@ -65175,6 +66459,7 @@ var GameSimulation = class {
 			}
 			landedAny = true;
 			if (sw?.id === "vampire_scythe") totalLifesteal += Math.max(6, Math.round(dealtDamage * .14));
+			else if (sw?.id === "dragon_glaive") totalLifesteal += Math.max(5, Math.round(dealtDamage * .12));
 			else if (sw?.id === "cyber_chainsaw") totalLifesteal += Math.max(5, Math.round(dealtDamage * .1));
 			const word = isSmash ? COMIC_SMASH_WORDS[Math.floor(this.rand() * COMIC_SMASH_WORDS.length)] : COMIC_HIT_WORDS[Math.floor(this.rand() * COMIC_HIT_WORDS.length)];
 			this.emitEvent({
@@ -65580,8 +66865,9 @@ var GameSimulation = class {
 	handleFighterDefeated(killer, victim) {
 		victim.alive = false;
 		victim.hp = 0;
-		victim.respawnTimer = 3.2;
+		victim.respawnTimer = this.ruleMode === "capture_flag" ? 2.8 : 3.2;
 		victim.stunTimer = 0;
+		this.dropCarriedFlag(victim);
 		killer.kills++;
 		this.teamKills[killer.team]++;
 		const stolen = Math.min(victim.sudo, Math.floor(victim.sudo * .35));
@@ -67357,6 +68643,148 @@ var GameSimulation = class {
 			ball.vz *= sc;
 		}
 	}
+	dropCarriedFlag(fighter) {
+		if (!this.teamFlags) return;
+		["blue", "red"].forEach((team) => {
+			const flag = this.teamFlags[team];
+			if (flag.status === "carried" && flag.carrierId === fighter.id) {
+				flag.status = "dropped";
+				flag.carrierId = null;
+				flag.x = clamp(fighter.x, -68, 68);
+				flag.z = clamp(fighter.z, -68, 68);
+				flag.dropTimer = 10;
+				this.emitEvent({
+					type: "flag_drop",
+					x: flag.x,
+					z: flag.z,
+					actorId: fighter.id,
+					team: flag.team,
+					comicWord: "پرچم افتاد!"
+				});
+			}
+		});
+	}
+	updateCaptureFlags(dt) {
+		if (!this.teamFlags) return;
+		for (const flagTeam of ["blue", "red"]) {
+			const flag = this.teamFlags[flagTeam];
+			const enemyTeam = flagTeam === "blue" ? "red" : "blue";
+			if (flag.status === "carried") {
+				const carrier = flag.carrierId ? this.fighters.find((f) => f.id === flag.carrierId) : void 0;
+				if (!carrier || !carrier.alive) {
+					flag.status = "dropped";
+					flag.carrierId = null;
+					flag.dropTimer = 10;
+					this.emitEvent({
+						type: "flag_drop",
+						x: flag.x,
+						z: flag.z,
+						team: flag.team,
+						comicWord: "پرچم افتاد!"
+					});
+					continue;
+				}
+				flag.x = carrier.x;
+				flag.z = carrier.z;
+				const ownHome = this.teamFlags[carrier.team];
+				if (distSq(carrier.x, carrier.z, ownHome.homeX, ownHome.homeZ) <= 5.6 * 5.6) {
+					this.teamFlagCaptures[carrier.team] = (this.teamFlagCaptures[carrier.team] ?? 0) + 1;
+					this.grantSudo(carrier, 80);
+					flag.status = "home";
+					flag.carrierId = null;
+					flag.x = flag.homeX;
+					flag.z = flag.homeZ;
+					flag.dropTimer = 0;
+					this.emitEvent({
+						type: "flag_capture",
+						x: ownHome.homeX,
+						z: ownHome.homeZ,
+						actorId: carrier.id,
+						team: carrier.team,
+						amount: 80,
+						scorerName: carrier.name,
+						comicWord: "فتح پرچم! 🚩"
+					});
+				}
+				continue;
+			}
+			if (flag.status === "dropped") {
+				flag.dropTimer -= dt;
+				if (flag.dropTimer <= 0) {
+					flag.status = "home";
+					flag.carrierId = null;
+					flag.x = flag.homeX;
+					flag.z = flag.homeZ;
+					flag.dropTimer = 0;
+					this.emitEvent({
+						type: "flag_return",
+						x: flag.homeX,
+						z: flag.homeZ,
+						team: flag.team,
+						comicWord: "بازگشت پرچم!"
+					});
+					continue;
+				}
+				for (const f of this.fighters) {
+					if (!f.alive) continue;
+					if (distSq(f.x, f.z, flag.x, flag.z) > 7.0225) continue;
+					if (f.team === flagTeam) {
+						flag.status = "home";
+						flag.carrierId = null;
+						flag.x = flag.homeX;
+						flag.z = flag.homeZ;
+						flag.dropTimer = 0;
+						this.grantSudo(f, 25);
+						this.emitEvent({
+							type: "flag_return",
+							x: flag.homeX,
+							z: flag.homeZ,
+							actorId: f.id,
+							team: flag.team,
+							scorerName: f.name,
+							comicWord: "پرچم برگشت!"
+						});
+						break;
+					} else if (f.team === enemyTeam) {
+						flag.status = "carried";
+						flag.carrierId = f.id;
+						flag.dropTimer = 0;
+						this.emitEvent({
+							type: "flag_pickup",
+							x: f.x,
+							z: f.z,
+							actorId: f.id,
+							team: f.team,
+							scorerName: f.name,
+							comicWord: "پرچم گرفته شد! 🚩"
+						});
+						break;
+					}
+				}
+				continue;
+			}
+			for (const f of this.fighters) {
+				if (!f.alive || f.team !== enemyTeam) continue;
+				if (distSq(f.x, f.z, flag.homeX, flag.homeZ) <= 8.1225) {
+					flag.status = "carried";
+					flag.carrierId = f.id;
+					flag.x = f.x;
+					flag.z = f.z;
+					flag.dropTimer = 0;
+					this.emitEvent({
+						type: "flag_pickup",
+						x: flag.homeX,
+						z: flag.homeZ,
+						actorId: f.id,
+						team: f.team,
+						scorerName: f.name,
+						comicWord: "پرچم دزدیده شد! 🚩"
+					});
+					break;
+				}
+			}
+		}
+	}
 	computeBotInput(bot, dt) {
 		const out = {
 			moveX: 0,
@@ -67444,23 +68872,98 @@ var GameSimulation = class {
 			out.moveZ = dz / d * moveScale;
 			return out;
 		}
-		if (this.rocketBall && this.rocketBall.respawnTimer <= 0) {
+		if (this.ruleMode === "capture_flag" && this.teamFlags) {
+			const ownFlag = this.teamFlags[bot.team];
+			const enemyTeam = bot.team === "blue" ? "red" : "blue";
+			const enemyFlag = this.teamFlags[enemyTeam];
+			if (enemyFlag.status === "carried" && enemyFlag.carrierId === bot.id) {
+				const hdx = ownFlag.homeX - bot.x;
+				const hdz = ownFlag.homeZ - bot.z;
+				const hd = Math.max(.1, Math.hypot(hdx, hdz));
+				out.moveX = hdx / hd * moveScale;
+				out.moveZ = hdz / hd * moveScale;
+				out.aimAngle = Math.atan2(hdx, hdz);
+				if (hd > 10 && bot.dashCooldown <= 0 && bot.stamina >= 25) out.dash = true;
+				for (const e of this.fighters) {
+					if (!e.alive || e.team === bot.team) continue;
+					if (distSq(e.x, e.z, bot.x, bot.z) < 12.25 && actionPause <= 0 && bot.swingCooldown <= 0) {
+						out.aimAngle = Math.atan2(e.x - bot.x, e.z - bot.z);
+						out.swing = true;
+						this.botActionPause.set(bot.id, nextReactionDelay());
+						break;
+					}
+				}
+				return out;
+			}
+			if (ownFlag.status === "dropped") {
+				const rdx = ownFlag.x - bot.x;
+				const rdz = ownFlag.z - bot.z;
+				const rd = Math.hypot(rdx, rdz);
+				if (rd < 30) {
+					out.moveX = rdx / Math.max(.1, rd) * moveScale;
+					out.moveZ = rdz / Math.max(.1, rd) * moveScale;
+					if (rd > 10 && bot.dashCooldown <= 0 && bot.stamina >= 30) out.dash = true;
+					return out;
+				}
+			}
+			if (ownFlag.status === "carried" && ownFlag.carrierId) {
+				const carrier = this.fighters.find((f) => f.id === ownFlag.carrierId && f.alive);
+				if (carrier) {
+					const cdx = carrier.x - bot.x;
+					const cdz = carrier.z - bot.z;
+					const cd = Math.hypot(cdx, cdz);
+					if (cd < 26) {
+						out.moveX = cdx / Math.max(.1, cd) * moveScale;
+						out.moveZ = cdz / Math.max(.1, cd) * moveScale;
+						out.aimAngle = Math.atan2(cdx, cdz);
+						if (cd < 4 && actionPause <= 0 && bot.swingCooldown <= 0) {
+							out.swing = true;
+							this.botActionPause.set(bot.id, nextReactionDelay());
+						} else if (cd > 7 && cd < 15 && bot.hookCooldown <= 0 && bot.stamina >= 28 && actionPause <= 0) {
+							out.hook = true;
+							this.botActionPause.set(bot.id, nextReactionDelay());
+						} else if (cd > 11 && bot.dashCooldown <= 0 && bot.stamina >= 30) out.dash = true;
+						return out;
+					}
+				}
+			}
+			if (enemyFlag.status !== "carried") {
+				const fdx = enemyFlag.x - bot.x;
+				const fdz = enemyFlag.z - bot.z;
+				const fd = Math.max(.1, Math.hypot(fdx, fdz));
+				out.moveX = fdx / fd * moveScale;
+				out.moveZ = fdz / fd * moveScale;
+				out.aimAngle = Math.atan2(fdx, fdz);
+				if (fd > 12 && bot.dashCooldown <= 0 && bot.stamina >= 32 && this.rand() < dt * .9) out.dash = true;
+				for (const e of this.fighters) {
+					if (!e.alive || e.team === bot.team) continue;
+					if (distSq(e.x, e.z, bot.x, bot.z) < 17.64 && actionPause <= 0 && bot.swingCooldown <= 0) {
+						out.aimAngle = Math.atan2(e.x - bot.x, e.z - bot.z);
+						out.swing = true;
+						this.botActionPause.set(bot.id, nextReactionDelay());
+						break;
+					}
+				}
+				return out;
+			}
+		}
+		if (this.ruleMode === "gol_koochik" && this.rocketBall && this.rocketBall.respawnTimer <= 0) {
 			const ball = this.rocketBall;
 			const ballDist = Math.hypot(ball.x - bot.x, ball.z - bot.z);
-			if (ballDist < 15.5) {
+			if (ballDist < 48) {
 				const gdx = (bot.team === "blue" ? 57 : -57) - ball.x;
 				const gdz = 0 - ball.z;
 				const gd = Math.max(.1, Math.hypot(gdx, gdz));
-				const approachX = ball.x - gdx / gd * 2;
-				const approachZ = ball.z - gdz / gd * 2;
-				const adx = (ballDist < 4.2 ? ball.x : approachX) - bot.x;
-				const adz = (ballDist < 4.2 ? ball.z : approachZ) - bot.z;
+				const approachX = ball.x - gdx / gd * 2.1;
+				const approachZ = ball.z - gdz / gd * 2.1;
+				const adx = (ballDist < 4.4 ? ball.x : approachX) - bot.x;
+				const adz = (ballDist < 4.4 ? ball.z : approachZ) - bot.z;
 				const ad = Math.max(.1, Math.hypot(adx, adz));
 				out.moveX = adx / ad * moveScale;
 				out.moveZ = adz / ad * moveScale;
 				out.aimAngle = Math.atan2(gdx, gdz);
-				if ((bot.boost ?? 0) > 22 && ballDist < 11) out.boost = true;
-				if (ballDist < 4.5 && ball.y > 2.4 && (bot.jumpY ?? 0) <= .02 && this.rand() < dt * 2.2) out.jump = true;
+				if ((bot.boost ?? 0) > 22 && ballDist < 16) out.boost = true;
+				if (ballDist < 4.8 && ball.y > 2.4 && (bot.jumpY ?? 0) <= .02 && this.rand() < dt * 2.4) out.jump = true;
 				if (ballDist < 4.6 && actionPause <= 0 && bot.swingCooldown <= 0) {
 					out.swing = true;
 					this.botActionPause.set(bot.id, nextReactionDelay());
@@ -67514,8 +69017,8 @@ var GameSimulation = class {
 		const d = Math.hypot(dx, dz);
 		const aimJitter = this.difficulty === "easy" ? (this.rand() - .5) * .28 : this.difficulty === "normal" ? (this.rand() - .5) * .14 : (this.rand() - .5) * .05;
 		const botWeapon = getHeroPreset(bot.style, bot.customHero).weapon;
-		const botIsRanged = botWeapon === "pistol" || botWeapon === "rifle" || botWeapon === "staff" || bot.specialWeaponId === "dragon_flamethrower" || bot.specialWeaponId === "frost_minigun" || bot.specialWeaponId === "hell_shotgun" || bot.specialWeaponId === "laser_sniper" || bot.specialWeaponId === "plasma_rpg" || bot.specialWeaponId === "railgun_x" || bot.specialWeaponId === "tesla_cannon";
-		if (d > (bot.specialWeaponId === "laser_sniper" || bot.specialWeaponId === "railgun_x" || botWeapon === "rifle" ? 15.2 : bot.specialWeaponId === "hell_shotgun" ? 8.5 : botIsRanged ? 11.4 : targetRadius + 2.05)) {
+		const botIsRanged = botWeapon === "pistol" || botWeapon === "rifle" || botWeapon === "staff" || bot.specialWeaponId === "dragon_flamethrower" || bot.specialWeaponId === "frost_minigun" || bot.specialWeaponId === "hell_shotgun" || bot.specialWeaponId === "laser_sniper" || bot.specialWeaponId === "plasma_rpg" || bot.specialWeaponId === "railgun_x" || bot.specialWeaponId === "tesla_cannon" || bot.specialWeaponId === "venom_crossbow" || bot.specialWeaponId === "phoenix_cannon";
+		if (d > (bot.specialWeaponId === "laser_sniper" || bot.specialWeaponId === "railgun_x" || bot.specialWeaponId === "venom_crossbow" || botWeapon === "rifle" ? 15.2 : bot.specialWeaponId === "hell_shotgun" ? 8.5 : botIsRanged ? 11.4 : targetRadius + 2.05)) {
 			out.moveX = dx / Math.max(.1, d) * moveScale;
 			out.moveZ = dz / Math.max(.1, d) * moveScale;
 			out.aimAngle = Math.atan2(dx, dz) + aimJitter;
@@ -67550,10 +69053,17 @@ var GameSimulation = class {
 		return {
 			tick: this.tick,
 			realm: this.realm,
+			ruleMode: this.ruleMode,
 			timeRemaining: this.timeRemaining,
 			teamSudo: { ...this.teamSudo },
 			teamKills: { ...this.teamKills },
 			teamGoals: { ...this.teamGoals },
+			teamFlagCaptures: { ...this.teamFlagCaptures },
+			targetFlagCaptures: 20,
+			teamFlags: this.teamFlags ? {
+				blue: { ...this.teamFlags.blue },
+				red: { ...this.teamFlags.red }
+			} : null,
 			killGoal: this.killGoal,
 			weather: { ...this.weather },
 			centerControlTeam: this.centerControlTeam,
@@ -67651,7 +69161,7 @@ var WifiLanClient = class {
 	getLocalPlayerId() {
 		return this.localPlayerId;
 	}
-	createHostSession(hostName, hostStyle, realm, teamSize, callbacks) {
+	createHostSession(hostName, hostStyle, realm, teamSize, callbacks, ruleMode = "classic") {
 		this.disconnect();
 		this.role = "host";
 		this.callbacks = callbacks;
@@ -67662,6 +69172,7 @@ var WifiLanClient = class {
 			code: "WIFI",
 			hostId: this.localPlayerId,
 			realm,
+			ruleMode,
 			teamSize: clampedSize,
 			status: "lobby",
 			players: [{
@@ -67768,6 +69279,11 @@ var WifiLanClient = class {
 		this.room.realm = realm;
 		this.broadcastRoomState();
 	}
+	setRuleMode(ruleMode) {
+		if (this.role !== "host" || !this.room || this.room.status === "playing") return;
+		this.room.ruleMode = ruleMode;
+		this.broadcastRoomState();
+	}
 	setTeamSize(size) {
 		if (this.role !== "host" || !this.room || this.room.status === "playing") return;
 		const clamped = Math.max(1, Math.min(5, Math.floor(size || 2)));
@@ -67805,7 +69321,7 @@ var WifiLanClient = class {
 		this.stopSimLoop();
 		this.room.status = "playing";
 		this.sim = new GameSimulation("normal");
-		this.sim.initMatch(this.room.players, this.room.realm, this.room.teamSize);
+		this.sim.initMatch(this.room.players, this.room.realm, this.room.teamSize, this.room.ruleMode ?? "classic");
 		const initialSnap = this.sim.getSnapshot(true);
 		this.broadcastRoomState();
 		for (const slot of this.hostPeers.values()) if (slot.dc && slot.dc.readyState === "open") this.sendToPeer(slot, {
@@ -67972,7 +69488,7 @@ var WifiLanClient = class {
 };
 var wifiLanClient = new WifiLanClient();
 // src/components/WifiLanModal.tsx
-function WifiLanModal({ open, playerName, heroStyle, realm, teamSize, onClose, onStartWifiMatch, onReceiveWifiSnapshot, onConnectLanIp }) {
+function WifiLanModal({ open, playerName, heroStyle, realm, ruleMode, teamSize, onClose, onStartWifiMatch, onReceiveWifiSnapshot, onConnectLanIp }) {
 	const [tab, setTab] = import_react.useState("p2p");
 	const [mode, setMode] = import_react.useState("choose");
 	const [wifiRoom, setWifiRoom] = import_react.useState(null);
@@ -68046,7 +69562,7 @@ function WifiLanModal({ open, playerName, heroStyle, realm, teamSize, onClose, o
 		setPendingSlotId(null);
 		setOfferCode("");
 		setAnswerInput("");
-		wifiLanClient.createHostSession(playerName, heroStyle, realm, teamSize, makeCallbacks());
+		wifiLanClient.createHostSession(playerName, heroStyle, realm, teamSize, makeCallbacks(), ruleMode);
 	};
 	const handleGenerateInvite = async () => {
 		setBusy(true);
@@ -68246,6 +69762,22 @@ function WifiLanModal({ open, playerName, heroStyle, realm, teamSize, onClose, o
 											}, r.id))
 										})] })]
 									}),
+									/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+										className: "text-xs font-bold text-sky-200/85 mb-1.5",
+										children: "سبک بازی"
+									}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+										className: "grid grid-cols-3 gap-1.5",
+										children: MATCH_RULE_PRESETS.map((m) => /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+											type: "button",
+											onClick: () => wifiLanClient.setRuleMode(m.id),
+											className: `rounded-lg px-2 py-1.5 text-[11px] font-black border transition cursor-pointer ${(wifiRoom.ruleMode ?? "classic") === m.id ? "bg-amber-400 text-slate-950 border-amber-200" : "bg-slate-950/55 border-white/10 text-sky-200/80"}`,
+											children: [
+												m.emoji,
+												" ",
+												m.titleFa
+											]
+										}, m.id))
+									})] }),
 									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 										className: "rounded-xl bg-slate-950/60 border border-emerald-300/30 p-3 flex flex-col gap-2.5",
 										children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -107034,6 +108566,7 @@ function createDefaultAccount(username = "پهلوان جهنمی") {
 	return {
 		username: sanitizeUsername(username),
 		bankSudo: 60,
+		unlockedHeroes: [],
 		unlockedSkins: [],
 		equippedSkin: "none",
 		unlockedWeapons: [],
@@ -107069,15 +108602,17 @@ function clampNum(val, min, max, fallback) {
 function sanitizeAccountData(raw) {
 	const base = createDefaultAccount();
 	if (!raw || typeof raw !== "object") return base;
+	const validHeroIds = new Set(HERO_PRESETS.filter((h) => (h.price ?? 0) > 0).map((h) => h.style));
 	const validSkinIds = new Set(SHOP_SKINS.map((s) => s.id));
 	const validWeaponIds = new Set(SPECIAL_WEAPONS.map((w) => w.id));
 	const validHookIds = new Set(HOOK_UPGRADES.map((h) => h.id));
 	const validArmorIds = new Set(ARMOR_PRESETS.map((a) => a.id));
 	const validPetIds = new Set(PET_PRESETS.map((p) => p.id));
 	const validMysticIds = new Set(MYSTIC_POWERS.map((m) => m.id));
+	const unlockedHeroes = Array.isArray(raw.unlockedHeroes) ? Array.from(new Set(raw.unlockedHeroes.filter((id) => validHeroIds.has(id)))).slice(0, 32) : [];
 	const unlockedSkins = Array.isArray(raw.unlockedSkins) ? Array.from(new Set(raw.unlockedSkins.filter((id) => validSkinIds.has(id)))).slice(0, 16) : [];
 	const equippedSkin = typeof raw.equippedSkin === "string" && raw.equippedSkin !== "none" && unlockedSkins.includes(raw.equippedSkin) ? raw.equippedSkin : "none";
-	const unlockedWeapons = Array.isArray(raw.unlockedWeapons) ? Array.from(new Set(raw.unlockedWeapons.filter((id) => validWeaponIds.has(id)))).slice(0, 16) : [];
+	const unlockedWeapons = Array.isArray(raw.unlockedWeapons) ? Array.from(new Set(raw.unlockedWeapons.filter((id) => validWeaponIds.has(id)))).slice(0, 32) : [];
 	const equippedWeapon = typeof raw.equippedWeapon === "string" && raw.equippedWeapon !== "none" && unlockedWeapons.includes(raw.equippedWeapon) ? raw.equippedWeapon : "none";
 	const unlockedHooks = Array.isArray(raw.unlockedHooks) ? Array.from(new Set(raw.unlockedHooks.filter((id) => validHookIds.has(id)))).slice(0, 12) : [];
 	const equippedHook = typeof raw.equippedHook === "string" && raw.equippedHook !== "standard" && unlockedHooks.includes(raw.equippedHook) ? raw.equippedHook : "standard";
@@ -107133,6 +108668,7 @@ function sanitizeAccountData(raw) {
 	return {
 		username: sanitizeUsername(raw.username || base.username),
 		bankSudo: clampInt(raw.bankSudo, 0, 1e7, base.bankSudo),
+		unlockedHeroes,
 		unlockedSkins,
 		equippedSkin,
 		unlockedWeapons,
@@ -107164,8 +108700,9 @@ function saveLocalAccount(data) {
 	} catch {}
 }
 function mergeAccounts(localAcc, cloudAcc) {
+	const unlockedHeroes = Array.from(/* @__PURE__ */ new Set([...cloudAcc.unlockedHeroes ?? [], ...localAcc.unlockedHeroes ?? []])).slice(0, 32);
 	const unlockedSkins = Array.from(/* @__PURE__ */ new Set([...cloudAcc.unlockedSkins, ...localAcc.unlockedSkins])).slice(0, 16);
-	const unlockedWeapons = Array.from(/* @__PURE__ */ new Set([...cloudAcc.unlockedWeapons, ...localAcc.unlockedWeapons])).slice(0, 16);
+	const unlockedWeapons = Array.from(/* @__PURE__ */ new Set([...cloudAcc.unlockedWeapons, ...localAcc.unlockedWeapons])).slice(0, 32);
 	const unlockedHooks = Array.from(/* @__PURE__ */ new Set([...cloudAcc.unlockedHooks, ...localAcc.unlockedHooks])).slice(0, 12);
 	const unlockedArmors = Array.from(/* @__PURE__ */ new Set([...cloudAcc.unlockedArmors, ...localAcc.unlockedArmors])).slice(0, 14);
 	const unlockedPets = Array.from(/* @__PURE__ */ new Set([...cloudAcc.unlockedPets, ...localAcc.unlockedPets])).slice(0, 14);
@@ -107174,6 +108711,7 @@ function mergeAccounts(localAcc, cloudAcc) {
 	return sanitizeAccountData({
 		username: cloudAcc.username || localAcc.username,
 		bankSudo: Math.max(cloudAcc.bankSudo, localAcc.bankSudo),
+		unlockedHeroes,
 		unlockedSkins,
 		equippedSkin: cloudAcc.equippedSkin !== "none" ? cloudAcc.equippedSkin : localAcc.equippedSkin,
 		unlockedWeapons,
@@ -107256,6 +108794,7 @@ async function writeCloudAccountNow(user, data) {
 		if (cloudDocExists) await updateDoc(ref, {
 			username: clean.username,
 			bankSudo: clean.bankSudo,
+			unlockedHeroes: clean.unlockedHeroes,
 			unlockedSkins: clean.unlockedSkins,
 			equippedSkin: clean.equippedSkin,
 			unlockedWeapons: clean.unlockedWeapons,
@@ -110726,6 +112265,77 @@ var SoundEngine = class {
 		});
 		this.hapticImpact(95, 255);
 	}
+	/** Capture the Flag: crisp triumphant pickup chime */
+	playFlagPickup() {
+		if (!this.ctx || !this.sfxGain || this.sfxMuted) return;
+		if (this.ctx.state !== "running") return;
+		const t = this.ctx.currentTime;
+		[
+			523.25,
+			659.25,
+			783.99
+		].forEach((freq, idx) => {
+			if (!this.ctx || !this.sfxGain) return;
+			const osc = this.ctx.createOscillator();
+			const g = this.ctx.createGain();
+			osc.type = "triangle";
+			const st = t + idx * .055;
+			osc.frequency.setValueAtTime(freq, st);
+			g.gain.setValueAtTime(.001, st);
+			g.gain.linearRampToValueAtTime(.24, st + .015);
+			g.gain.exponentialRampToValueAtTime(.001, st + .22);
+			osc.connect(g).connect(this.sfxGain);
+			osc.start(st);
+			osc.stop(st + .24);
+		});
+		this.hapticImpact(32, 160);
+	}
+	/** Capture the Flag: victorious capture fanfare chord */
+	playFlagCapture() {
+		if (!this.ctx || !this.sfxGain || this.sfxMuted) return;
+		if (this.ctx.state !== "running") return;
+		const t = this.ctx.currentTime;
+		[
+			392,
+			523.25,
+			659.25,
+			783.99,
+			1046.5
+		].forEach((freq, idx) => {
+			if (!this.ctx || !this.sfxGain) return;
+			const osc = this.ctx.createOscillator();
+			const g = this.ctx.createGain();
+			const lp = this.ctx.createBiquadFilter();
+			osc.type = "sawtooth";
+			const st = t + idx * .045;
+			osc.frequency.setValueAtTime(freq, st);
+			lp.type = "lowpass";
+			lp.frequency.setValueAtTime(2200, st);
+			g.gain.setValueAtTime(.001, st);
+			g.gain.linearRampToValueAtTime(.14, st + .03);
+			g.gain.exponentialRampToValueAtTime(.001, st + .72);
+			osc.connect(lp).connect(g).connect(this.sfxGain);
+			osc.start(st);
+			osc.stop(st + .75);
+		});
+		this.hapticImpact(70, 230);
+	}
+	/** Capture the Flag: dropped/returned metallic thud */
+	playFlagDrop() {
+		if (!this.ctx || !this.sfxGain || this.sfxMuted) return;
+		if (this.ctx.state !== "running") return;
+		const t = this.ctx.currentTime;
+		const osc = this.ctx.createOscillator();
+		const g = this.ctx.createGain();
+		osc.type = "triangle";
+		osc.frequency.setValueAtTime(340, t);
+		osc.frequency.exponentialRampToValueAtTime(140, t + .18);
+		g.gain.setValueAtTime(.22, t);
+		g.gain.exponentialRampToValueAtTime(.001, t + .2);
+		osc.connect(g).connect(this.sfxGain);
+		osc.start(t);
+		osc.stop(t + .22);
+	}
 	/** Pause/resume AudioContext when app is backgrounded to save phone battery */
 	setBackgroundPaused(paused) {
 		if (!this.ctx) return;
@@ -112336,12 +113946,18 @@ var IceArenaEngine = class {
 		this.autoAttackAccum = 0;
 		this.cameraMode = "topdown";
 		this.thirdPersonYaw = 0;
+		this.thirdPersonPitch = .36;
+		this.manualCamOrbitTimer = 0;
 		this.camTargetY = .45;
 		this.onCameraModeChange = null;
+		this.currentQuality = "medium";
+		this.goalGatesGroup = null;
 		this.rocketBallGroup = null;
 		this.rocketBallGlowMat = null;
 		this.rocketBallShadow = null;
 		this.boostPadVisuals = /* @__PURE__ */ new Map();
+		this.flagPedestalsGroup = null;
+		this.teamFlagVisuals = null;
 		this.victorySoundPlayed = false;
 		this.suspended = false;
 		this.tabHidden = false;
@@ -112354,8 +113970,9 @@ var IceArenaEngine = class {
 		this.tick = () => {
 			if (this.disposed || this.suspended || this.tabHidden) return;
 			const now = performance.now();
-			if (!this.active || this.paused) {
-				if (now - this.lastMenuRenderTime < 50) {
+			const inMenuOrPause = !this.active || this.paused;
+			if (inMenuOrPause) {
+				if (now - this.lastMenuRenderTime < 66) {
 					if (!this.isSoftwareGl) this.frameId = requestAnimationFrame(this.tick);
 					return;
 				}
@@ -112410,26 +114027,30 @@ var IceArenaEngine = class {
 						});
 					}
 				}
-				if (!this.isSoftwareGl && rawDt > .031) {
+				if (!this.isSoftwareGl && rawDt > .028) {
 					this.slowFrameAccum += rawDt;
-					if (this.slowFrameAccum > 1.8 && this.autoPerfStep < 2) {
+					if (this.slowFrameAccum > 1 && this.autoPerfStep < 3) {
 						this.slowFrameAccum = 0;
 						this.autoPerfStep++;
 						const curPr = this.renderer.getPixelRatio();
-						const nextPr = Math.max(.85, curPr - .15);
+						const nextPr = Math.max(.75, curPr - .15);
 						if (nextPr < curPr - .02) this.renderer.setPixelRatio(nextPr);
-						if (this.autoPerfStep >= 2 && this.isMobile) {
+						if (this.autoPerfStep >= 1 && this.bloomEnabled) {
+							this.bloomEnabled = false;
+							if (this.bloomPass) this.bloomPass.strength = 0;
+						}
+						if (this.autoPerfStep >= 2) {
 							this.renderer.shadowMap.enabled = false;
 							this.keyLight.castShadow = false;
 						}
 					}
 				} else if (this.slowFrameAccum > 0) this.slowFrameAccum = Math.max(0, this.slowFrameAccum - rawDt * .5);
 			}
-			this.updateParticlesAndEnvironment(dt);
+			if (!inMenuOrPause) this.updateParticlesAndEnvironment(dt);
 			this.updateCamera(dt);
-			this.updateSpeechClouds(dt);
-			if (this.isMobile && !this.isSoftwareGl && this.renderer.shadowMap.enabled && this.frameCounter % 3 === 0) this.renderer.shadowMap.needsUpdate = true;
-			if (this.composer && this.bloomEnabled && !this.isSoftwareGl) this.composer.render();
+			if (!inMenuOrPause) this.updateSpeechClouds(dt);
+			if (!inMenuOrPause && this.isMobile && !this.isSoftwareGl && this.renderer.shadowMap.enabled && this.frameCounter % 4 === 0) this.renderer.shadowMap.needsUpdate = true;
+			if (!inMenuOrPause && this.composer && this.bloomEnabled && !this.isSoftwareGl) this.composer.render();
 			else this.renderer.render(this.scene, this.camera);
 			if (!this.nativeReadyNotified) {
 				this.nativeReadyNotified = true;
@@ -112666,7 +114287,7 @@ var IceArenaEngine = class {
 		const key = new DirectionalLight(0xfff7e6, 2.55);
 		key.position.set(30, 50, 24);
 		key.castShadow = !this.isSoftwareGl;
-		const shadowRes = this.isMobile ? 512 : 2048;
+		const shadowRes = this.isMobile ? 512 : 1024;
 		key.shadow.mapSize.width = shadowRes;
 		key.shadow.mapSize.height = shadowRes;
 		key.shadow.camera.near = 12;
@@ -113205,10 +114826,78 @@ var IceArenaEngine = class {
 			const rightNet = new Mesh(sideNetGeo, netMat);
 			rightNet.position.set(backX * .5, height * .5, halfW);
 			gate.add(rightNet);
-			this.scene.add(gate);
+			this.goalGatesGroup.add(gate);
 		};
+		this.goalGatesGroup = new Group();
+		this.goalGatesGroup.visible = false;
+		this.scene.add(this.goalGatesGroup);
 		buildGoalGate(-57, 1, 2282478);
 		buildGoalGate(57, -1, 0xf43f5e);
+		this.flagPedestalsGroup = new Group();
+		this.flagPedestalsGroup.visible = false;
+		this.scene.add(this.flagPedestalsGroup);
+		const makeFlagSet = (team, homeX, homeZ, hex) => {
+			const ped = new Group();
+			ped.position.set(homeX, .05, homeZ);
+			const pad = new Mesh(new CylinderGeometry(2.6, 3, .24, 16), new MeshStandardMaterial({
+				color: 1976635,
+				roughness: .35,
+				metalness: .72
+			}));
+			pad.position.y = .12;
+			const glowRing = new Mesh(new RingGeometry(2.2, 2.75, 24).rotateX(-Math.PI * .5), new MeshBasicMaterial({
+				color: hex,
+				transparent: true,
+				opacity: .9,
+				side: 2
+			}));
+			glowRing.position.y = .26;
+			const outerZone = new Mesh(new RingGeometry(4.9, 5.4, 28).rotateX(-Math.PI * .5), new MeshBasicMaterial({
+				color: hex,
+				transparent: true,
+				opacity: .38,
+				side: 2
+			}));
+			outerZone.position.y = .08;
+			ped.add(pad, glowRing, outerZone);
+			this.flagPedestalsGroup.add(ped);
+			const root = new Group();
+			root.position.set(homeX, .15, homeZ);
+			root.visible = false;
+			const pole = new Mesh(new CylinderGeometry(.09, .11, 4.4, 8), new MeshStandardMaterial({
+				color: 0xf8fafc,
+				roughness: .25,
+				metalness: .85
+			}));
+			pole.position.y = 2.2;
+			const finial = new Mesh(new OctahedronGeometry(.32, 0), new MeshBasicMaterial({ color: 0xfef08a }));
+			finial.position.y = 4.55;
+			const cloth = new Mesh(new BoxGeometry(.08, 1.35, 2.1), new MeshStandardMaterial({
+				color: hex,
+				emissive: hex,
+				emissiveIntensity: .72,
+				roughness: .35
+			}));
+			cloth.position.set(0, 3.6, 1.1);
+			const beaconRing = new Mesh(new RingGeometry(1.15, 1.65, 18).rotateX(-Math.PI * .5), new MeshBasicMaterial({
+				color: hex,
+				transparent: true,
+				opacity: .82,
+				side: 2
+			}));
+			beaconRing.position.y = .1;
+			root.add(pole, finial, cloth, beaconRing);
+			this.scene.add(root);
+			return {
+				root,
+				cloth,
+				beaconRing
+			};
+		};
+		this.teamFlagVisuals = {
+			blue: makeFlagSet("blue", -45, 0, 2282478),
+			red: makeFlagSet("red", 45, 0, 0xf43f5e)
+		};
 		const ballGroup = new Group();
 		const ballCore = new Mesh(new IcosahedronGeometry(1.52, 1), new MeshStandardMaterial({
 			color: 0xe2e8f0,
@@ -113417,11 +115106,12 @@ var IceArenaEngine = class {
 		this.scatterGroup.add(mesh);
 	}
 	applySettings(settings) {
+		this.currentQuality = settings.quality;
 		this.camZoomHeight = MathUtils.clamp(settings.cameraZoom, 20, 34);
 		this.bloomEnabled = settings.bloom && settings.quality === "high" && !this.isMobile;
 		if (this.bloomPass) this.bloomPass.strength = this.bloomEnabled ? .28 : 0;
 		if (!this.isSoftwareGl) {
-			const dprCap = this.isMobile ? settings.quality === "high" ? 1.4 : settings.quality === "medium" ? 1.1 : .85 : settings.quality === "high" ? 1.65 : settings.quality === "medium" ? 1.25 : 1;
+			const dprCap = this.isMobile ? settings.quality === "high" ? 1.15 : settings.quality === "medium" ? .95 : .8 : settings.quality === "high" ? 1.5 : settings.quality === "medium" ? 1.2 : 1;
 			this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
 			const useShadows = settings.quality !== "fast";
 			this.renderer.shadowMap.enabled = useShadows;
@@ -113657,9 +115347,19 @@ var IceArenaEngine = class {
 			phase: Math.random() * Math.PI * 2
 		});
 		this.scene.add(this.weatherMesh);
-		const puddleCount = this.isMobile ? 16 : 28;
-		const pudGeo = new CircleGeometry(1, 20).rotateX(-Math.PI / 2);
-		this.puddleMat = new MeshPhysicalMaterial({
+		const puddleCount = this.isMobile ? 12 : 24;
+		const pudGeo = new CircleGeometry(1, this.isMobile ? 14 : 20).rotateX(-Math.PI / 2);
+		this.puddleMat = this.isMobile ? new MeshStandardMaterial({
+			color: 3718648,
+			roughness: .08,
+			metalness: .45,
+			transparent: true,
+			opacity: 0,
+			depthWrite: false,
+			polygonOffset: true,
+			polygonOffsetFactor: -1,
+			polygonOffsetUnits: -1
+		}) : new MeshPhysicalMaterial({
 			color: 3718648,
 			roughness: .03,
 			metalness: .42,
@@ -113964,7 +115664,7 @@ var IceArenaEngine = class {
 		this.applyRealm(realm);
 		this.rebuildPreviewWorld(realm, this.previewStyle, this.previewLoadout);
 	}
-	startOfflineMatch(playerName, style, difficulty, realm, loadout, teamSize = 4) {
+	startOfflineMatch(playerName, style, difficulty, realm, loadout, teamSize = 4, ruleMode = "classic") {
 		this.clearDynamicEntities();
 		this.mode = "offline";
 		this.paused = false;
@@ -113975,7 +115675,7 @@ var IceArenaEngine = class {
 		this.onSendOnlineInput = null;
 		if (loadout) this.previewLoadout = loadout;
 		this.offlineSim = new GameSimulation(difficulty);
-		this.localPlayerId = this.offlineSim.initOffline(playerName, style, difficulty, realm, loadout ?? this.previewLoadout, teamSize);
+		this.localPlayerId = this.offlineSim.initOffline(playerName, style, difficulty, realm, loadout ?? this.previewLoadout, teamSize, ruleMode);
 		this.currentSnapshot = this.offlineSim.getSnapshot(true);
 		this.applyRealm(realm);
 		this.syncVisualEntities(this.currentSnapshot, .016);
@@ -114063,7 +115763,18 @@ var IceArenaEngine = class {
 		if (mode === "third_person") {
 			const me = this.heroVisualPos.get(this.localPlayerId) ?? this.currentSnapshot?.fighters.find((f) => f.id === this.localPlayerId);
 			if (me) this.thirdPersonYaw = me.facing;
+			this.thirdPersonPitch = .36;
+			this.manualCamOrbitTimer = 0;
 		}
+	}
+	/** Smoothly orbit 3D third-person camera yaw & pitch (called by touch drag with opposite finger or mouse drag) */
+	orbitCameraBy(deltaYaw, deltaPitch = 0) {
+		if (this.cameraMode !== "third_person") return;
+		this.thirdPersonYaw -= deltaYaw;
+		while (this.thirdPersonYaw > Math.PI) this.thirdPersonYaw -= Math.PI * 2;
+		while (this.thirdPersonYaw < -Math.PI) this.thirdPersonYaw += Math.PI * 2;
+		this.thirdPersonPitch = MathUtils.clamp(this.thirdPersonPitch + deltaPitch, .18, .64);
+		this.manualCamOrbitTimer = 1.75;
 	}
 	getCameraMode() {
 		return this.cameraMode;
@@ -114786,6 +116497,34 @@ var IceArenaEngine = class {
 				soundEngine.playSupersonicDemo();
 				if (involvesLocal) this.shakeIntensity = Math.min(1.85, Math.max(this.shakeIntensity, 1.45));
 				this.spawnSpeechCloud(ev.comicWord || "تخریب سوپرسونیک! 💥", "#fb923c", 2, ev.targetId, ev.x, 3.4, ev.z);
+			} else if (ev.type === "flag_pickup") {
+				const col = ev.team === "blue" ? 2282478 : 0xf43f5e;
+				this.spawnBurst(ev.x, 1.8, ev.z, 18, col, 10, .9, 6);
+				this.spawnShockwave(ev.x, ev.z, col, 5.5, .42);
+				soundEngine.playFlagPickup();
+				const txt = `${ev.scorerName ? `${ev.scorerName}: ` : ""}پرچم دشمن را برداشت! 🚩`;
+				this.pushSpeakerFeed(ev.actorId, txt, ev.team === "blue" ? "#22d3ee" : "#fb7185");
+				this.spawnSpeechCloud("پرچم گرفته شد! 🚩", "#fde047", 2, ev.actorId, ev.x, 3.5, ev.z);
+			} else if (ev.type === "flag_capture") {
+				const col = ev.team === "blue" ? 2282478 : 0xf43f5e;
+				this.spawnBurst(ev.x, 2.4, ev.z, 34, col, 20, 1.4, 10);
+				this.spawnBurst(ev.x, 2.8, ev.z, 20, 0xfacc15, 16, 1.2, 9);
+				this.spawnShockwave(ev.x, ev.z, col, 18, .65);
+				this.shakeIntensity = 1.4;
+				soundEngine.playFlagCapture();
+				const txt = `${ev.scorerName ? `${ev.scorerName}: ` : ""}فتح پرچم! 🚩 (+۸۰ سودو)`;
+				const localF = this.currentSnapshot?.fighters.find((f) => f.id === this.localPlayerId);
+				if (localF) this.spawnSpeechCloud(txt, "#fde047", 2.9, localF.id, localF.x, 3.85, localF.z);
+				this.pushSpeakerFeed(ev.actorId, txt, ev.team === "blue" ? "#22d3ee" : "#fb7185");
+			} else if (ev.type === "flag_drop") {
+				this.spawnBurst(ev.x, 1.2, ev.z, 12, 0xfbbf24, 9, .8, 5);
+				soundEngine.playFlagDrop();
+				this.spawnSpeechCloud("پرچم افتاد!", "#fbbf24", 1.6, void 0, ev.x, 2.8, ev.z);
+			} else if (ev.type === "flag_return") {
+				const col = ev.team === "blue" ? 2282478 : 0xf43f5e;
+				this.spawnShockwave(ev.x, ev.z, col, 5, .38);
+				soundEngine.playFlagDrop();
+				this.pushSpeakerFeed(ev.actorId, "پرچم به پایگاه بازگشت! 🛡️", ev.team === "blue" ? "#22d3ee" : "#fb7185");
 			}
 		}
 	}
@@ -114808,7 +116547,7 @@ var IceArenaEngine = class {
 			const cosY = Math.cos(this.thirdPersonYaw);
 			moveX = inForward * sinY - inRight * cosY;
 			moveZ = inForward * cosY + inRight * sinY;
-			if (Math.abs(inRight) > .14) this.thirdPersonYaw -= inRight * dt * (inForward >= -.1 ? 1.65 : 1.15);
+			if (this.manualCamOrbitTimer <= 0 && Math.abs(inRight) > .2 && inForward > .25) this.thirdPersonYaw -= inRight * dt * .55;
 		}
 		const aimLen = Math.hypot(this.aimStick.x, this.aimStick.z);
 		if (this.aimStick.active && aimLen > .16) {
@@ -114829,17 +116568,17 @@ var IceArenaEngine = class {
 			}
 		} else {
 			this.aimStick.autoSwingAccum = .28;
-			if (me && this.pointerNdc.active && Math.hypot(this.touchMove.x, this.touchMove.z) < .05) {
+			if (!inThirdPerson && me && this.pointerNdc.active && Math.hypot(this.touchMove.x, this.touchMove.z) < .05) {
 				_ndc.set(this.pointerNdc.x, this.pointerNdc.y);
 				_raycaster.setFromCamera(_ndc, this.camera);
 				if (_raycaster.ray.intersectPlane(_groundPlane, _aimHit)) aimAngle = Math.atan2(_aimHit.x - me.x, _aimHit.z - me.z);
-			}
+			} else if (inThirdPerson && (this.edgeSwing || this.edgeSmash || this.edgeHook || this.edgeDash)) aimAngle = this.thirdPersonYaw;
 			if (me && me.alive && me.stunTimer <= 0 && this.currentSnapshot && !this.edgeSwing) {
 				this.autoAttackAccum += dt;
 				const heroPreset = getHeroPreset(me.style, me.customHero);
 				const sw = getSpecialWeaponPreset(me.specialWeaponId);
-				const isRanged = Boolean(me.mountedTurretId) || heroPreset.weapon === "pistol" || heroPreset.weapon === "rifle" || heroPreset.weapon === "staff" || sw?.id === "dragon_flamethrower" || sw?.id === "frost_minigun" || sw?.id === "hell_shotgun" || sw?.id === "laser_sniper" || sw?.id === "plasma_rpg" || sw?.id === "railgun_x" || sw?.id === "tesla_cannon";
-				const effectiveRange = me.mountedTurretId ? 98 : sw?.id === "laser_sniper" || sw?.id === "railgun_x" || heroPreset.weapon === "rifle" ? 15.8 : sw?.id === "hell_shotgun" ? 8.8 : isRanged ? 11.6 : 3.15 + (sw?.rangeBonus ?? 0);
+				const isRanged = Boolean(me.mountedTurretId) || heroPreset.weapon === "pistol" || heroPreset.weapon === "rifle" || heroPreset.weapon === "staff" || sw?.id === "dragon_flamethrower" || sw?.id === "frost_minigun" || sw?.id === "hell_shotgun" || sw?.id === "laser_sniper" || sw?.id === "plasma_rpg" || sw?.id === "railgun_x" || sw?.id === "tesla_cannon" || sw?.id === "venom_crossbow" || sw?.id === "phoenix_cannon";
+				const effectiveRange = me.mountedTurretId ? 98 : sw?.id === "laser_sniper" || sw?.id === "railgun_x" || sw?.id === "venom_crossbow" || heroPreset.weapon === "rifle" ? 15.8 : sw?.id === "hell_shotgun" ? 8.8 : isRanged ? 11.6 : 3.15 + (sw?.rangeBonus ?? 0);
 				let bestX = 0;
 				let bestZ = 0;
 				let bestPriority = -1e9;
@@ -114949,7 +116688,7 @@ var IceArenaEngine = class {
 				rig = void 0;
 			}
 			if (!rig) {
-				rig = createHeroVoxelModel(f.team, f.style, this.textures, f.skinId, f.specialWeaponId, f.customHero, f.armorId);
+				rig = createHeroVoxelModel(f.team, f.style, this.textures, f.skinId, f.specialWeaponId, f.customHero, f.armorId, this.isMobile || this.currentQuality !== "high");
 				this.scene.add(rig.root);
 				this.heroRigs.set(f.id, rig);
 				this.heroVisualPos.set(f.id, {
@@ -115968,7 +117707,10 @@ var IceArenaEngine = class {
 		this.syncRocketLeagueVisuals(snap, dt);
 	}
 	syncRocketLeagueVisuals(snap, dt) {
-		const ball = snap.rocketBall;
+		const isGolKoochik = snap.ruleMode === "gol_koochik";
+		const isCtf = snap.ruleMode === "capture_flag";
+		if (this.goalGatesGroup) this.goalGatesGroup.visible = isGolKoochik;
+		const ball = isGolKoochik ? snap.rocketBall : null;
 		if (this.rocketBallGroup && this.rocketBallShadow) {
 			if (ball && ball.respawnTimer <= 0) {
 				this.rocketBallGroup.visible = true;
@@ -115994,7 +117736,9 @@ var IceArenaEngine = class {
 				this.rocketBallShadow.visible = false;
 			}
 		}
-		const pads = snap.boostPads ?? [];
+		const pads = isGolKoochik ? snap.boostPads ?? [] : [];
+		const activePadIds = new Set(pads.map((p) => p.id));
+		for (const [id, vis] of this.boostPadVisuals.entries()) vis.root.visible = isGolKoochik && activePadIds.has(id);
 		for (const pad of pads) {
 			let vis = this.boostPadVisuals.get(pad.id);
 			if (!vis) {
@@ -116033,6 +117777,7 @@ var IceArenaEngine = class {
 				};
 				this.boostPadVisuals.set(pad.id, vis);
 			}
+			vis.root.visible = true;
 			vis.orb.visible = pad.active;
 			if (pad.active) {
 				vis.orb.rotation.y = this.elapsed * 2.8;
@@ -116043,6 +117788,40 @@ var IceArenaEngine = class {
 				vis.ringMat.color.setHex(4674921);
 				vis.ringMat.opacity = .38;
 			}
+		}
+		if (this.flagPedestalsGroup) this.flagPedestalsGroup.visible = isCtf;
+		if (this.teamFlagVisuals) {
+			const flags = isCtf ? snap.teamFlags : null;
+			["blue", "red"].forEach((team) => {
+				const vis = this.teamFlagVisuals[team];
+				const fState = flags ? flags[team] : null;
+				if (!fState) {
+					vis.root.visible = false;
+					return;
+				}
+				vis.root.visible = true;
+				vis.cloth.rotation.y = Math.sin(this.elapsed * 7.5 + (team === "blue" ? 0 : 2)) * .28;
+				if (fState.status === "carried" && fState.carrierId) {
+					const vp = this.heroVisualPos.get(fState.carrierId);
+					const carrier = snap.fighters.find((item) => item.id === fState.carrierId);
+					const cx = vp ? vp.x : fState.x;
+					const cz = vp ? vp.z : fState.z;
+					const cFacing = vp ? vp.facing : carrier?.facing ?? 0;
+					vis.root.position.set(cx - Math.sin(cFacing) * .7, 1.45, cz - Math.cos(cFacing) * .7);
+					vis.root.rotation.set(-.22, cFacing + Math.PI, 0);
+					vis.beaconRing.visible = false;
+				} else if (fState.status === "dropped") {
+					vis.root.position.set(fState.x, .25, fState.z);
+					vis.root.rotation.set(.32, this.elapsed * 2.2, .14);
+					vis.beaconRing.visible = true;
+					const pulse = 1 + Math.sin(this.elapsed * 8) * .22;
+					vis.beaconRing.scale.set(pulse, pulse, 1);
+				} else {
+					vis.root.position.set(fState.homeX, .16, fState.homeZ);
+					vis.root.rotation.set(0, team === "blue" ? Math.PI * .5 : -Math.PI * .5, 0);
+					vis.beaconRing.visible = false;
+				}
+			});
 		}
 	}
 	computeOffscreenIndicators(snap) {
@@ -116562,20 +118341,22 @@ var IceArenaEngine = class {
 		const meState = this.currentSnapshot?.fighters.find((f) => f.id === this.localPlayerId);
 		const onTurret = Boolean(meState?.mountedTurretId);
 		if (this.cameraMode === "third_person" && me && meState && !onTurret) {
+			if (this.manualCamOrbitTimer > 0) this.manualCamOrbitTimer = Math.max(0, this.manualCamOrbitTimer - dt);
 			const speed = Math.hypot(meState.vx, meState.vz);
 			const jumpLift = meState.jumpY ?? 0;
 			const flyLift = (meState.flyTimer ?? 0) > 0 ? 1.85 : 0;
 			const sinCam = Math.sin(this.thirdPersonYaw);
 			const cosCam = Math.cos(this.thirdPersonYaw);
 			const forwardDot = meState.vx * sinCam + meState.vz * cosCam;
-			if (speed > 2.8 && forwardDot > 1.2) {
+			if (this.manualCamOrbitTimer <= 0 && speed > 3.2 && forwardDot > 2) {
 				let diff = Math.atan2(meState.vx, meState.vz) - this.thirdPersonYaw;
 				while (diff > Math.PI) diff -= Math.PI * 2;
 				while (diff < -Math.PI) diff += Math.PI * 2;
-				this.thirdPersonYaw += diff * Math.min(1, dt * (meState.boosting ? 3.8 : 2.1));
+				this.thirdPersonYaw += diff * Math.min(1, dt * (meState.boosting ? 2.4 : 1.15));
 			}
-			const backDist = MathUtils.clamp(this.camZoomHeight * .42, 8.6, 13.8) + (meState.boosting ? 1.55 : 0) + (meState.dashTimer > 0 ? 1.15 : 0);
-			const camH = MathUtils.clamp(this.camZoomHeight * .21, 4.4, 6.2) + jumpLift * .55 + flyLift;
+			const orbitDist = MathUtils.clamp(this.camZoomHeight * .44, 9, 14.2) + (meState.boosting ? 1.55 : 0) + (meState.dashTimer > 0 ? 1.15 : 0);
+			const horizDist = Math.cos(this.thirdPersonPitch) * orbitDist;
+			const camH = 1.55 + Math.sin(this.thirdPersonPitch) * orbitDist + jumpLift * .55 + flyLift;
 			const targetFov = meState.boosting ? 66 : meState.dashTimer > 0 || flyLift > 0 ? 60 : 55;
 			this.camCurrentFov = MathUtils.damp(this.camCurrentFov, targetFov, 6.5, dt);
 			if (Math.abs(this.camera.fov - this.camCurrentFov) > .04) {
@@ -116584,13 +118365,13 @@ var IceArenaEngine = class {
 			}
 			const yawSin = Math.sin(this.thirdPersonYaw);
 			const yawCos = Math.cos(this.thirdPersonYaw);
-			const desiredCamX = me.x - yawSin * backDist;
+			const desiredCamX = me.x - yawSin * horizDist;
 			const desiredCamY = camH;
-			const desiredCamZ = me.z - yawCos * backDist;
-			this.camera.position.x = MathUtils.damp(this.camera.position.x, desiredCamX, 10.5, dt);
-			this.camera.position.y = MathUtils.damp(this.camera.position.y, desiredCamY, 10.5, dt);
-			this.camera.position.z = MathUtils.damp(this.camera.position.z, desiredCamZ, 10.5, dt);
-			const lookAhead = meState.boosting ? 6.2 : 4.8;
+			const desiredCamZ = me.z - yawCos * horizDist;
+			this.camera.position.x = MathUtils.damp(this.camera.position.x, desiredCamX, 11.5, dt);
+			this.camera.position.y = MathUtils.damp(this.camera.position.y, desiredCamY, 11.5, dt);
+			this.camera.position.z = MathUtils.damp(this.camera.position.z, desiredCamZ, 11.5, dt);
+			const lookAhead = meState.boosting ? 6.2 : 4.6;
 			this.camTarget.x = MathUtils.damp(this.camTarget.x, me.x + yawSin * lookAhead, 12, dt);
 			this.camTarget.z = MathUtils.damp(this.camTarget.z, me.z + yawCos * lookAhead, 12, dt);
 			this.camTargetY = MathUtils.damp(this.camTargetY, 1.85 + jumpLift * .45 + flyLift * .6, 10.5, dt);
@@ -116938,13 +118719,14 @@ var MultiplayerClient = class {
 	send(msg) {
 		if (this.ws && this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg));
 	}
-	createRoom(name, style, realm, teamSize = 2) {
+	createRoom(name, style, realm, teamSize = 2, ruleMode = "classic") {
 		this.send({
 			type: "create_room",
 			name,
 			style,
 			realm,
-			teamSize
+			teamSize,
+			ruleMode
 		});
 	}
 	joinRoom(code, name, style) {
@@ -116971,6 +118753,12 @@ var MultiplayerClient = class {
 		this.send({
 			type: "change_realm",
 			realm
+		});
+	}
+	changeRuleMode(ruleMode) {
+		this.send({
+			type: "change_rule_mode",
+			ruleMode
 		});
 	}
 	changeTeamSize(teamSize) {
@@ -117018,13 +118806,15 @@ function loadPrefs() {
 			const validStyle = parsed.style === "custom" || HERO_PRESETS.some((h) => h.style === parsed.style) ? parsed.style : "beanie";
 			const ts = Math.max(2, Math.min(5, Math.floor(parsed.teamSize ?? 3)));
 			const cm = parsed.cameraMode === "third_person" ? "third_person" : "topdown";
+			const rm = parsed.ruleMode === "gol_koochik" || parsed.ruleMode === "capture_flag" ? parsed.ruleMode : "classic";
 			return {
 				name: parsed.name || getHeroPreset(validStyle).titleFa,
 				style: validStyle,
 				difficulty: parsed.difficulty || "normal",
 				realm: parsed.realm || "glacier",
 				teamSize: ts,
-				cameraMode: cm
+				cameraMode: cm,
+				ruleMode: rm
 			};
 		}
 	} catch {}
@@ -117034,7 +118824,8 @@ function loadPrefs() {
 		difficulty: "normal",
 		realm: "glacier",
 		teamSize: 3,
-		cameraMode: "topdown"
+		cameraMode: "topdown",
+		ruleMode: "classic"
 	};
 }
 function buildLoadout(acc) {
@@ -117054,16 +118845,18 @@ function App() {
 	const engineRef = import_react.useRef(null);
 	const initialPrefs = loadPrefs();
 	const [account, setAccount] = import_react.useState(() => loadLocalAccount());
+	const safeInitialStyle = isHeroPaidLocked(initialPrefs.style, account.unlockedHeroes) ? "beanie" : initialPrefs.style;
 	const [user, setUser] = import_react.useState(null);
 	const [authBusy, setAuthBusy] = import_react.useState(false);
 	const [authError, setAuthError] = import_react.useState(null);
 	const [screen, setScreen] = import_react.useState("title");
 	const [playerName, setPlayerName] = import_react.useState(initialPrefs.name);
-	const [heroStyle, setHeroStyle] = import_react.useState(initialPrefs.style);
+	const [heroStyle, setHeroStyle] = import_react.useState(safeInitialStyle);
 	const [realm, setRealm] = import_react.useState(initialPrefs.realm);
 	const [difficulty, setDifficulty] = import_react.useState(initialPrefs.difficulty);
 	const [teamSize, setTeamSize] = import_react.useState(initialPrefs.teamSize);
 	const [cameraMode, setCameraMode] = import_react.useState(initialPrefs.cameraMode);
+	const [ruleMode, setRuleMode] = import_react.useState(initialPrefs.ruleMode);
 	const [musicMuted, setMusicMuted] = import_react.useState(false);
 	const [sfxMuted, setSfxMuted] = import_react.useState(false);
 	const [shopOpen, setShopOpen] = import_react.useState(false);
@@ -117127,7 +118920,8 @@ function App() {
 				difficulty,
 				realm,
 				teamSize,
-				cameraMode
+				cameraMode,
+				ruleMode
 			}));
 		} catch {}
 	}, [
@@ -117136,7 +118930,8 @@ function App() {
 		difficulty,
 		realm,
 		teamSize,
-		cameraMode
+		cameraMode,
+		ruleMode
 	]);
 	import_react.useEffect(() => {
 		const container = canvasMountRef.current;
@@ -117258,6 +119053,10 @@ function App() {
 		setTeamSize(clamped);
 		if (roomState) multiplayerClient.changeTeamSize(clamped);
 	}, [roomState]);
+	const handleRuleModeChange = import_react.useCallback((nextMode) => {
+		setRuleMode(nextMode);
+		if (roomState) multiplayerClient.changeRuleMode(nextMode);
+	}, [roomState]);
 	const handleStartOffline = import_react.useCallback(() => {
 		rewardedMatchRef.current = false;
 		setLastRewardSudo(0);
@@ -117268,11 +119067,12 @@ function App() {
 		setScreen("playing");
 		const loadout = buildLoadout(accountRef.current);
 		const activeName = heroStyleRef.current === "custom" ? accountRef.current.customHero.name || playerNameRef.current : playerNameRef.current;
-		engineRef.current?.startOfflineMatch(activeName, heroStyleRef.current, difficulty, realm, loadout, teamSize);
+		engineRef.current?.startOfflineMatch(activeName, heroStyleRef.current, difficulty, realm, loadout, teamSize, ruleMode);
 	}, [
 		difficulty,
 		realm,
-		teamSize
+		teamSize,
+		ruleMode
 	]);
 	const ensureOnlineConnected = import_react.useCallback(async (customHost) => {
 		setOnlineError(null);
@@ -117288,6 +119088,7 @@ function App() {
 						engineRef.current?.applyRealm(room.realm);
 					}
 					if (room.teamSize) setTeamSize(room.teamSize);
+					if (room.ruleMode) setRuleMode(room.ruleMode);
 				},
 				onMatchStarted: (id, snapshot) => {
 					rewardedMatchRef.current = false;
@@ -117355,12 +119156,13 @@ function App() {
 	const handleCreateRoom = import_react.useCallback(async () => {
 		if (await ensureOnlineConnected()) {
 			const styleForNet = heroStyleRef.current === "custom" ? "beanie" : heroStyleRef.current;
-			multiplayerClient.createRoom(playerNameRef.current, styleForNet, realm, teamSize);
+			multiplayerClient.createRoom(playerNameRef.current, styleForNet, realm, teamSize, ruleMode);
 		}
 	}, [
 		ensureOnlineConnected,
 		realm,
-		teamSize
+		teamSize,
+		ruleMode
 	]);
 	const handleJoinRoom = import_react.useCallback(async (code) => {
 		if (await ensureOnlineConnected()) {
@@ -117427,6 +119229,11 @@ function App() {
 		realm
 	]);
 	const handleStyleChange = import_react.useCallback((style) => {
+		if (isHeroPaidLocked(style, accountRef.current.unlockedHeroes)) {
+			setShopTab("heroes");
+			setShopOpen(true);
+			return;
+		}
 		heroStyleRef.current = style;
 		setHeroStyle(style);
 		const defaultNames = /* @__PURE__ */ new Set([
@@ -117447,6 +119254,27 @@ function App() {
 		engineRef.current?.switchLocalHero(style, nextName, buildLoadout(accountRef.current));
 		if (roomState && style !== "custom") multiplayerClient.changeStyle(style);
 	}, [roomState]);
+	const handleBuyHero = import_react.useCallback((style) => {
+		const preset = HERO_PRESETS.find((h) => h.style === style);
+		const price = preset?.price ?? 0;
+		if (!preset || price <= 0) return;
+		commitAccount((prev) => {
+			if (prev.unlockedHeroes.includes(style) || prev.bankSudo < price) return prev;
+			const next = {
+				...prev,
+				bankSudo: prev.bankSudo - price,
+				unlockedHeroes: [...prev.unlockedHeroes, style]
+			};
+			heroStyleRef.current = style;
+			setHeroStyle(style);
+			const nextName = preset.titleFa;
+			playerNameRef.current = nextName;
+			setPlayerName(nextName);
+			engineRef.current?.switchLocalHero(style, nextName, buildLoadout(next));
+			soundEngine.playLevelUp();
+			return next;
+		});
+	}, [commitAccount]);
 	const handleBuySkin = import_react.useCallback((skinId) => {
 		const preset = SHOP_SKINS.find((s) => s.id === skinId);
 		if (!preset) return;
@@ -117720,6 +119548,7 @@ function App() {
 				onAimStick: (x, z, active, tapSwing) => engineRef.current?.setAimStick(x, z, active, tapSwing),
 				onAction: (a) => engineRef.current?.triggerAction(a),
 				onBoostHeld: (held) => engineRef.current?.setBoostHeld(held),
+				onOrbitCamera: (deltaYaw, deltaPitch) => engineRef.current?.orbitCameraBy(deltaYaw, deltaPitch),
 				onEmote: (e) => engineRef.current?.triggerEmote(e)
 			}),
 			/* @__PURE__ */ import_jsx_runtime.jsx(MenuOverlays, {
@@ -117729,6 +119558,7 @@ function App() {
 				realm,
 				difficulty,
 				teamSize,
+				ruleMode,
 				musicMuted,
 				sfxMuted,
 				roomState,
@@ -117746,6 +119576,7 @@ function App() {
 				onChangeRealm: handleRealmChange,
 				onChangeDifficulty: setDifficulty,
 				onChangeTeamSize: handleTeamSizeChange,
+				onChangeRuleMode: handleRuleModeChange,
 				onStartOffline: handleStartOffline,
 				onOpenOnline: handleOpenOnline,
 				onOpenWifi: () => {
@@ -117783,6 +119614,7 @@ function App() {
 				heroStyle,
 				realm,
 				teamSize,
+				ruleMode,
 				onClose: () => setWifiOpen(false),
 				onStartWifiMatch: handleStartWifiMatch,
 				onReceiveWifiSnapshot: handleReceiveWifiSnapshot,
@@ -117794,6 +119626,8 @@ function App() {
 				account,
 				currentHeroStyle: heroStyle,
 				onClose: () => setShopOpen(false),
+				onBuyHero: handleBuyHero,
+				onSelectHero: handleStyleChange,
 				onBuySkin: handleBuySkin,
 				onRollRandomSkin: handleRollRandomSkin,
 				onEquipSkin: handleEquipSkin,

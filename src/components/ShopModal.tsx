@@ -6,8 +6,10 @@ import {
   CheckCircle2,
   Coins,
   CreditCard,
+  Crown,
   Dices,
   Loader2,
+  Lock,
   Palette,
   PawPrint,
   Plus,
@@ -50,6 +52,7 @@ import {
   getPetDamage,
   getPetUpgradeCost,
   getUpgradeCost,
+  isHeroPaidLocked,
 } from '../shared/types.ts';
 import {
   isAndroidBazaarBridgePresent,
@@ -59,7 +62,7 @@ import {
 import { HeroPreviewCanvas } from './HeroPreviewCanvas.tsx';
 import { ShopShowcaseCanvas } from './ShopShowcaseCanvas.tsx';
 
-export type ShopTab = 'sudo' | 'pets' | 'skins' | 'armor' | 'weapons' | 'hooks' | 'upgrades' | 'custom';
+export type ShopTab = 'sudo' | 'heroes' | 'pets' | 'skins' | 'armor' | 'weapons' | 'hooks' | 'upgrades' | 'custom';
 
 interface ShopModalProps {
   open: boolean;
@@ -67,6 +70,8 @@ interface ShopModalProps {
   account: PlayerAccountData;
   currentHeroStyle: HeroStyle;
   onClose: () => void;
+  onBuyHero: (style: Exclude<HeroStyle, 'custom'>) => void;
+  onSelectHero: (style: HeroStyle) => void;
   onBuySkin: (skinId: SkinId) => void;
   onRollRandomSkin: () => SkinId | null;
   onEquipSkin: (skinId: SkinId | 'none') => void;
@@ -143,6 +148,8 @@ export function ShopModal({
   account,
   currentHeroStyle,
   onClose,
+  onBuyHero,
+  onSelectHero,
   onBuySkin,
   onRollRandomSkin,
   onEquipSkin,
@@ -161,10 +168,14 @@ export function ShopModal({
   onSelectCustomHero,
   userId,
 }: ShopModalProps) {
+  const paidHeroes = HERO_PRESETS.filter((h) => (h.price ?? 0) > 0 && h.style !== 'custom');
   const [tab, setTab] = useState<ShopTab>(initialTab);
   const [randomResult, setRandomResult] = useState<string | null>(null);
   const [buyingSku, setBuyingSku] = useState<SudoPackId | null>(null);
   const [bazaarNotice, setBazaarNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [previewHeroStyle, setPreviewHeroStyle] = useState<Exclude<HeroStyle, 'custom'>>(
+    (paidHeroes.find((h) => h.style === currentHeroStyle)?.style ?? paidHeroes[0]?.style ?? 'farhad_kuh') as Exclude<HeroStyle, 'custom'>
+  );
   const [previewPetId, setPreviewPetId] = useState<PetId>(
     account.equippedPet !== 'none' ? account.equippedPet : PET_PRESETS[0].id
   );
@@ -194,6 +205,8 @@ export function ShopModal({
 
   if (!open) return null;
 
+  const activePreviewHero =
+    paidHeroes.find((h) => h.style === previewHeroStyle) ?? paidHeroes[0] ?? HERO_PRESETS[0];
   const activePreviewPet = PET_PRESETS.find((p) => p.id === previewPetId) ?? PET_PRESETS[0];
   const activePreviewSkin = SHOP_SKINS.find((s) => s.id === previewSkinId) ?? SHOP_SKINS[0];
   const activePreviewArmor = ARMOR_PRESETS.find((a) => a.id === previewArmorId) ?? ARMOR_PRESETS[0];
@@ -283,13 +296,14 @@ export function ShopModal({
         </div>
 
         {/* Navigation Tabs */}
-        <div className="grid grid-cols-4 sm:grid-cols-8 gap-1 border-b border-sky-200/15 bg-slate-950/45 p-1.5 sm:p-2">
+        <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-9 gap-1 border-b border-sky-200/15 bg-slate-950/45 p-1.5 sm:p-2">
           {([
             { id: 'sudo', label: 'خرید سودو', icon: CreditCard },
+            { id: 'heroes', label: `قهرمان (${formatPersianNumber(paidHeroes.length)})`, icon: Crown },
+            { id: 'weapons', label: `${formatPersianNumber(SPECIAL_WEAPONS.length)} سلاح`, icon: Swords },
             { id: 'pets', label: 'حیوان (۱۰)', icon: PawPrint },
             { id: 'skins', label: '۱۰ اسکین', icon: Palette },
             { id: 'armor', label: '۱۰ زره', icon: Shield },
-            { id: 'weapons', label: '۱۶ سلاح', icon: Swords },
             { id: 'hooks', label: '۱۱ قلاب', icon: Anchor },
             { id: 'upgrades', label: 'ارتقاها', icon: TrendingUp },
             { id: 'custom', label: 'شخصی‌سازی', icon: UserCog },
@@ -304,13 +318,17 @@ export function ShopModal({
                 className={`flex items-center justify-center gap-1 rounded-xl py-2 px-1 text-[10px] sm:text-xs font-black transition cursor-pointer ${
                   active
                     ? t.id === 'sudo'
-                      ? 'bg-gradient-to-l from-amber-400 to-emerald-400 text-slate-950 shadow'
-                      : t.id === 'pets'
-                        ? 'bg-gradient-to-l from-emerald-400 to-amber-300 text-slate-950 shadow'
-                        : 'bg-gradient-to-l from-sky-400 to-teal-400 text-slate-950 shadow'
+                      ? 'bg-gradient-to-l from-amber-400 to-emerald-400 text-slate-950'
+                      : t.id === 'heroes'
+                        ? 'bg-gradient-to-l from-amber-400 via-yellow-300 to-fuchsia-400 text-slate-950'
+                        : t.id === 'pets'
+                          ? 'bg-gradient-to-l from-emerald-400 to-amber-300 text-slate-950'
+                          : 'bg-gradient-to-l from-sky-400 to-teal-400 text-slate-950'
                     : t.id === 'sudo'
                       ? 'text-amber-300 bg-amber-500/10 border border-amber-400/25 hover:bg-amber-500/20'
-                      : 'text-sky-100/80 hover:bg-white/10'
+                      : t.id === 'heroes'
+                        ? 'text-yellow-200 bg-amber-500/10 border border-yellow-400/25 hover:bg-amber-500/20'
+                        : 'text-sky-100/80 hover:bg-white/10'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -454,6 +472,150 @@ export function ShopModal({
 
               <div className="rounded-xl bg-slate-950/65 border border-sky-200/15 px-3.5 py-2.5 text-[11px] text-sky-200/75 leading-relaxed">
                 پرداخت از طریق درگاه رسمی شتاب و پرداخت درون‌برنامه‌ای <span className="font-bold text-emerald-300">کافه‌بازار</span> انجام می‌شود و موجودی سودو در اکانت ابری و حافظه دستگاه ذخیره می‌گردد.
+              </div>
+            </div>
+          )}
+
+          {/* TAB: PAID EPIC & LEGENDARY HEROES */}
+          {tab === 'heroes' && (
+            <div className="flex flex-col gap-3.5">
+              <ShopShowcaseCanvas
+                item={{
+                  kind: 'hero',
+                  id: activePreviewHero.style,
+                  accentHex: activePreviewHero.accentHex,
+                }}
+                titleFa={activePreviewHero.titleFa}
+                subtitleFa={`سلاح: ${activePreviewHero.weaponNameFa} · جادو: ${activePreviewHero.specialNameFa}`}
+                badgeTextFa={
+                  activePreviewHero.rarity === 'legendary'
+                    ? '★ افسانه‌ای · پولی'
+                    : '✦ حماسی · پولی'
+                }
+              />
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-2xl bg-gradient-to-l from-amber-950/60 via-purple-950/55 to-slate-950/80 border border-amber-300/35 px-4 py-3 text-xs">
+                <div className="text-amber-100/90 font-bold">
+                  قهرمانان <span className="text-fuchsia-300 font-black">حماسی (اپیک)</span> و{' '}
+                  <span className="text-amber-300 font-black">افسانه‌ای (لجندری)</span> اختصاصی با جادوهای ویژه — خرید دائمی با سودو
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setTab('sudo')}
+                  className="rounded-lg bg-amber-400 hover:bg-amber-300 px-3 py-1.5 text-[11px] font-black text-slate-950 cursor-pointer shrink-0"
+                >
+                  خرید سودو
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {paidHeroes.map((hero) => {
+                  const styleKey = hero.style as Exclude<HeroStyle, 'custom'>;
+                  const owned = !isHeroPaidLocked(hero.style, account.unlockedHeroes);
+                  const equipped = currentHeroStyle === hero.style;
+                  const isPreviewing = activePreviewHero.style === hero.style;
+                  const isLegendary = hero.rarity === 'legendary';
+                  const price = hero.price ?? 0;
+                  const canAfford = account.bankSudo >= price;
+                  return (
+                    <div
+                      key={hero.style}
+                      onClick={() => setPreviewHeroStyle(styleKey)}
+                      className={`flex flex-col justify-between rounded-2xl border-2 p-3.5 transition cursor-pointer ${
+                        equipped
+                          ? 'bg-amber-500/20 border-yellow-300'
+                          : isPreviewing
+                            ? 'bg-sky-500/15 border-cyan-400'
+                            : isLegendary
+                              ? 'bg-gradient-to-b from-amber-950/55 to-slate-950/85 border-amber-400/55 hover:border-yellow-300'
+                              : 'bg-gradient-to-b from-fuchsia-950/45 to-slate-950/85 border-fuchsia-400/45 hover:border-fuchsia-300'
+                      }`}
+                    >
+                      <div className="flex items-start gap-3">
+                        <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border-2 border-white/20 bg-slate-900">
+                          <img
+                            src={hero.portraitUrl}
+                            alt={hero.titleFa}
+                            loading="lazy"
+                            decoding="async"
+                            referrerPolicy="no-referrer"
+                            className="h-full w-full object-cover object-top"
+                          />
+                          {!owned && (
+                            <span className="absolute bottom-1 left-1 flex h-5 w-5 items-center justify-center rounded-full bg-slate-950/85 border border-amber-300/60 text-amber-300">
+                              <Lock className="h-3 w-3" />
+                            </span>
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-1.5 mb-1">
+                            <h3
+                              className={`text-sm font-black truncate ${
+                                isLegendary ? 'text-amber-300' : 'text-fuchsia-200'
+                              }`}
+                            >
+                              {hero.titleFa}
+                            </h3>
+                            <span
+                              className={`rounded-md px-2 py-0.5 text-[10px] font-black shrink-0 ${
+                                isLegendary
+                                  ? 'bg-gradient-to-l from-amber-400 to-yellow-300 text-slate-950'
+                                  : 'bg-gradient-to-l from-fuchsia-500 to-purple-500 text-white'
+                              }`}
+                            >
+                              {isLegendary ? '★ لجندری' : '✦ اپیک'}
+                            </span>
+                          </div>
+                          <div className="text-[11px] font-bold text-sky-200/85">
+                            سلاح: {hero.weaponNameFa} · جادو: {hero.specialNameFa}
+                          </div>
+                          <p className="text-[11px] text-sky-100/75 leading-relaxed mt-1">
+                            {hero.subtitleFa}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="mt-3 pt-2.5 border-t border-white/10 flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-black text-amber-300 tabular-nums-fa">
+                          {owned ? 'باز شده در اکانت شما' : `${formatPersianNumber(price)} سودو`}
+                        </span>
+                        {owned ? (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onSelectHero(hero.style);
+                            }}
+                            className={`rounded-xl px-4 py-1.5 text-xs font-black transition cursor-pointer flex items-center gap-1 ${
+                              equipped
+                                ? 'bg-amber-400 text-slate-950'
+                                : 'bg-emerald-500/25 hover:bg-emerald-500/40 text-emerald-200 border border-emerald-400/40'
+                            }`}
+                          >
+                            {equipped && <Check className="h-3.5 w-3.5 stroke-[3]" />}
+                            <span>{equipped ? 'قهرمان فعال' : 'انتخاب قهرمان'}</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={!canAfford}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onBuyHero(styleKey);
+                            }}
+                            className={`rounded-xl px-4 py-1.5 text-xs font-black transition cursor-pointer tabular-nums-fa disabled:opacity-40 ${
+                              isLegendary
+                                ? 'bg-gradient-to-l from-amber-400 to-yellow-300 hover:from-amber-300 hover:to-yellow-200 text-slate-950'
+                                : 'bg-gradient-to-l from-fuchsia-400 to-purple-400 hover:from-fuchsia-300 hover:to-purple-300 text-slate-950'
+                            }`}
+                          >
+                            خرید · {formatPersianNumber(price)} سودو
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -889,7 +1051,7 @@ export function ShopModal({
             </div>
           )}
 
-          {/* TAB 2: 11 SPECIAL WEAPONS (BALANCED POWER + UNIQUE STYLE) */}
+          {/* TAB 2: SPECIAL WEAPONS (INCLUDING PAID EPIC & LEGENDARY ARSENAL) */}
           {tab === 'weapons' && (
             <div className="flex flex-col gap-3">
               <ShopShowcaseCanvas
@@ -897,17 +1059,19 @@ export function ShopModal({
                 titleFa={activePreviewWeapon.titleFa}
                 subtitleFa={activePreviewWeapon.perkFa}
                 badgeTextFa={
-                  activePreviewWeapon.category === 'gun'
-                    ? 'تفنگ'
-                    : activePreviewWeapon.category === 'sword'
-                      ? 'شمشیر'
-                      : 'سنگین'
+                  activePreviewWeapon.rarityFa
+                    ? activePreviewWeapon.rarityFa
+                    : activePreviewWeapon.category === 'gun'
+                      ? 'تفنگ'
+                      : activePreviewWeapon.category === 'sword'
+                        ? 'شمشیر'
+                        : 'سنگین'
                 }
               />
 
               <div className="flex items-center justify-between text-xs text-sky-200/80">
                 <span>
-                  روی هر سلاح کلیک کنید تا مدل سه‌بعدی آن را ببینید · قدرت همه سلاح‌ها کاملاً متعادل و برابر است.
+                  روی هر سلاح کلیک کنید تا مدل سه‌بعدی آن را ببینید · شامل جنگ‌افزارهای حماسی و افسانه‌ای پولی.
                 </span>
                 {account.equippedWeapon !== 'none' && (
                   <button
@@ -926,6 +1090,8 @@ export function ShopModal({
                   const equipped = account.equippedWeapon === wp.id;
                   const isPreviewing = activePreviewWeapon.id === wp.id;
                   const canAfford = account.bankSudo >= wp.price;
+                  const isLegendaryWp = wp.rarityFa?.includes('افسانه‌ای');
+                  const isEpicWp = wp.rarityFa?.includes('حماسی');
                   const catLabel =
                     wp.category === 'gun' ? 'تفنگ' : wp.category === 'sword' ? 'شمشیر' : 'سنگین';
                   return (
@@ -934,12 +1100,16 @@ export function ShopModal({
                       onClick={() => setPreviewWeaponId(wp.id)}
                       className={`flex flex-col justify-between rounded-2xl border-2 p-4 transition cursor-pointer ${
                         equipped
-                          ? 'bg-sky-500/20 border-amber-300 shadow-[0_0_20px_rgba(251,191,36,0.28)]'
+                          ? 'bg-sky-500/20 border-amber-300'
                           : isPreviewing
-                            ? 'bg-sky-500/15 border-cyan-400 shadow-[0_0_16px_rgba(34,211,238,0.25)]'
-                            : owned
-                              ? 'bg-slate-950/60 border-emerald-400/35'
-                              : 'bg-slate-950/55 border-white/10 hover:border-white/25'
+                            ? 'bg-sky-500/15 border-cyan-400'
+                            : isLegendaryWp
+                              ? 'bg-gradient-to-b from-amber-950/50 to-slate-950/80 border-amber-400/55 hover:border-yellow-300'
+                              : isEpicWp
+                                ? 'bg-gradient-to-b from-fuchsia-950/45 to-slate-950/80 border-fuchsia-400/50 hover:border-fuchsia-300'
+                                : owned
+                                  ? 'bg-slate-950/60 border-emerald-400/35'
+                                  : 'bg-slate-950/55 border-white/10 hover:border-white/25'
                       }`}
                     >
                       <div>
@@ -949,19 +1119,30 @@ export function ShopModal({
                               className="h-3.5 w-3.5 rounded-full shrink-0"
                               style={{
                                 backgroundColor: wp.badgeColor,
-                                boxShadow: `0 0 10px ${wp.badgeColor}`,
                               }}
                             />
-                            <h3 className="text-sm sm:text-base font-black text-white truncate">
+                            <h3 className={`text-sm sm:text-base font-black truncate ${isLegendaryWp ? 'text-amber-300' : isEpicWp ? 'text-fuchsia-200' : 'text-white'}`}>
                               {wp.titleFa}
                             </h3>
                             <span className="rounded bg-sky-500/20 px-1.5 py-0.5 text-[9px] font-black text-sky-200 shrink-0">
                               {catLabel}
                             </span>
                           </div>
-                          <span className="rounded-md bg-emerald-500/15 border border-emerald-400/35 px-2 py-0.5 text-[10px] font-black text-emerald-300 shrink-0">
-                            قدرت متعادل
-                          </span>
+                          {wp.rarityFa ? (
+                            <span
+                              className={`rounded-md px-2 py-0.5 text-[10px] font-black shrink-0 ${
+                                isLegendaryWp
+                                  ? 'bg-gradient-to-l from-amber-400 to-yellow-300 text-slate-950'
+                                  : 'bg-gradient-to-l from-fuchsia-500 to-purple-500 text-white'
+                              }`}
+                            >
+                              {isLegendaryWp ? `★ ${wp.rarityFa}` : `✦ ${wp.rarityFa}`}
+                            </span>
+                          ) : (
+                            <span className="rounded-md bg-emerald-500/15 border border-emerald-400/35 px-2 py-0.5 text-[10px] font-black text-emerald-300 shrink-0">
+                              قدرت متعادل
+                            </span>
+                          )}
                         </div>
                         <p className="text-xs text-sky-100/85 leading-relaxed">
                           {wp.perkFa}
@@ -975,7 +1156,10 @@ export function ShopModal({
                         {owned ? (
                           <button
                             type="button"
-                            onClick={() => onEquipWeapon(equipped ? 'none' : wp.id)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onEquipWeapon(equipped ? 'none' : wp.id);
+                            }}
                             className={`rounded-xl px-4 py-1.5 text-xs font-black transition cursor-pointer flex items-center gap-1 ${
                               equipped
                                 ? 'bg-amber-400 text-slate-950'
@@ -989,7 +1173,10 @@ export function ShopModal({
                           <button
                             type="button"
                             disabled={!canAfford}
-                            onClick={() => onBuyWeapon(wp.id)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onBuyWeapon(wp.id);
+                            }}
                             className="rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-40 px-4 py-1.5 text-xs font-black text-slate-950 transition cursor-pointer tabular-nums-fa"
                           >
                             خرید · {formatPersianNumber(wp.price)} سودو
@@ -1347,7 +1534,9 @@ export function ShopModal({
                   <div>
                     <div className="text-xs font-bold text-sky-200 mb-1.5">قدرت جادوی ویژه (E)</div>
                     <div className="flex flex-wrap gap-1.5">
-                      {HERO_PRESETS.filter((h) => h.style !== 'custom').map((h) => {
+                      {HERO_PRESETS.filter(
+                        (h) => h.style !== 'custom' && !isHeroPaidLocked(h.style, account.unlockedHeroes)
+                      ).map((h) => {
                         const styleKey = h.style as Exclude<HeroStyle, 'custom'>;
                         return (
                           <button
