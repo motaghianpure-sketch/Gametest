@@ -11302,6 +11302,19 @@ var ArrowRight = createLucideIcon("arrow-right", [["path", {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var ArrowUp = createLucideIcon("arrow-up", [["path", {
+	d: "m5 12 7-7 7 7",
+	key: "hav0vg"
+}], ["path", {
+	d: "M12 19V5",
+	key: "x0mq9r"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var BookOpen = createLucideIcon("book-open", [["path", {
 	d: "M12 7v14",
 	key: "1akyts"
@@ -11653,34 +11666,6 @@ var Dices = createLucideIcon("dices", [
 	["path", {
 		d: "M18 9h.01",
 		key: "2061c0"
-	}]
-]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var Disc3 = createLucideIcon("disc-3", [
-	["circle", {
-		cx: "12",
-		cy: "12",
-		r: "10",
-		key: "1mglay"
-	}],
-	["path", {
-		d: "M6 12c0-1.7.7-3.2 1.8-4.2",
-		key: "oqkarx"
-	}],
-	["circle", {
-		cx: "12",
-		cy: "12",
-		r: "2",
-		key: "1c9p78"
-	}],
-	["path", {
-		d: "M18 12c0 1.7-.7 3.2-1.8 4.2",
-		key: "1eah9h"
 	}]
 ]);
 /**
@@ -12064,6 +12049,30 @@ var Plus = createLucideIcon("plus", [["path", {
 	d: "M12 5v14",
 	key: "s699le"
 }]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Rocket = createLucideIcon("rocket", [
+	["path", {
+		d: "M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z",
+		key: "m3kijz"
+	}],
+	["path", {
+		d: "m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z",
+		key: "1fmvmk"
+	}],
+	["path", {
+		d: "M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0",
+		key: "1f8sc4"
+	}],
+	["path", {
+		d: "M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5",
+		key: "qeys4"
+	}]
+]);
 /**
 * @license lucide-react v0.546.0 - ISC
 *
@@ -12640,8 +12649,8 @@ var DEFAULT_UPGRADES = {
 	cooldown: 0
 };
 var DEFAULT_GAME_SETTINGS = {
-	quality: "high",
-	bloom: true,
+	quality: "medium",
+	bloom: false,
 	cameraZoom: 25.5,
 	musicVolume: .72,
 	sfxVolume: .85,
@@ -13700,14 +13709,14 @@ var PERSIAN_CHEER_LINES = [
 	"دمت گرم!"
 ];
 var ROCK_TRACK_NAMES = [
-	"متالیکا · شلاق آذرخش",
-	"متالیکا · طوفان سیاه",
-	"توول · مارپیچ ۷/۸",
-	"رادیوهد · پارانوید متال",
-	"آناتما · غروب جاودان",
-	"بلک سبث · سایه آهنین",
-	"سیستم آو ا داون · شورش",
-	"اپث · تاریکی جنگل"
+	"track_1",
+	"track_2",
+	"track_3",
+	"track_4",
+	"track_5",
+	"track_6",
+	"track_7",
+	"track_8"
 ];
 var REALM_PRESETS = [
 	{
@@ -14418,7 +14427,7 @@ function getSpecialShortLabel(style, customSpecial) {
 	if (eff === "arash") return "تیرنور";
 	return "کبوتر";
 }
-function GameHud({ hud, speechClouds, cloudElsRef, settings, musicMuted, sfxMuted, rockTrackIndex, onToggleMusic, onCycleTrack, onToggleSfx, onPause, onTouchMove, onAimStick, onAction, onEmote }) {
+function GameHud({ hud, speechClouds, cloudElsRef, settings, cameraMode, musicMuted, sfxMuted, onToggleCameraMode, onToggleMusic, onToggleSfx, onPause, onTouchMove, onAimStick, onAction, onBoostHeld, onEmote }) {
 	const { snapshot, localPlayerId, heartPulse, indicators, speakerFeed = [] } = hud;
 	const me = snapshot.fighters.find((f) => f.id === localPlayerId);
 	const myPreset = me ? getHeroPreset(me.style, me.customHero) : null;
@@ -14427,12 +14436,10 @@ function GameHud({ hud, speechClouds, cloudElsRef, settings, musicMuted, sfxMute
 	const myMysticPreset = me ? getMysticPowerPreset(me.mysticPower ?? myPreset?.mysticPower) : null;
 	const mountedTurret = me?.mountedTurretId && snapshot.turret?.active && snapshot.turret.mountedById === me.id ? snapshot.turret : null;
 	const isNativeAndroid = Boolean(window.NativeApp?.isNativeAndroid?.());
-	const handleToggleLandscapeFullscreen = () => {
+	const handleToggleFullscreen = () => {
 		try {
 			const docEl = document.documentElement;
-			if (!document.fullscreenElement) docEl.requestFullscreen?.().then(() => {
-				screen.orientation?.lock?.("landscape").catch(() => {});
-			}).catch(() => {});
+			if (!document.fullscreenElement) docEl.requestFullscreen?.().catch(() => {});
 			else document.exitFullscreen?.().catch(() => {});
 		} catch {}
 	};
@@ -14706,22 +14713,6 @@ function GameHud({ hud, speechClouds, cloudElsRef, settings, musicMuted, sfxMute
 								className: `flex h-8 w-8 items-center justify-center rounded-full bg-slate-950/65 border border-sky-200/20 transition cursor-pointer ${musicMuted ? "text-slate-500" : "text-amber-300 hover:bg-sky-900/80"}`,
 								children: /* @__PURE__ */ import_jsx_runtime.jsx(Music, { className: "h-3.5 w-3.5" })
 							}),
-							/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-								type: "button",
-								onClick: onCycleTrack,
-								"aria-label": "تعویض موسیقی بازی",
-								title: `تعویض موسیقی بازی: ${ROCK_TRACK_NAMES[rockTrackIndex]}`,
-								className: "flex h-8 items-center gap-1 rounded-full bg-slate-950/65 border border-amber-300/30 px-2 sm:px-2.5 text-[10px] font-black text-amber-200 hover:bg-amber-900/60 transition cursor-pointer tabular-nums-fa whitespace-nowrap",
-								children: [/* @__PURE__ */ import_jsx_runtime.jsx(Disc3, { className: "h-3.5 w-3.5 text-amber-300 shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [
-									/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-										className: "hidden sm:inline",
-										children: "آهنگ "
-									}),
-									formatPersianNumber(rockTrackIndex + 1),
-									"/",
-									formatPersianNumber(ROCK_TRACK_NAMES.length)
-								] })]
-							}),
 							/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 								type: "button",
 								onClick: onToggleSfx,
@@ -14729,11 +14720,22 @@ function GameHud({ hud, speechClouds, cloudElsRef, settings, musicMuted, sfxMute
 								className: `flex h-8 w-8 items-center justify-center rounded-full bg-slate-950/65 border border-sky-200/20 transition cursor-pointer ${sfxMuted ? "text-slate-500" : "text-sky-200 hover:bg-sky-900/80"}`,
 								children: sfxMuted ? /* @__PURE__ */ import_jsx_runtime.jsx(VolumeX, { className: "h-3.5 w-3.5" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Volume2, { className: "h-3.5 w-3.5" })
 							}),
+							/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+								type: "button",
+								onClick: onToggleCameraMode,
+								title: "تغییر دوربین: سه‌بعدی سوم‌شخص / نمای بالا (کلید V)",
+								"aria-label": "تغییر حالت دوربین",
+								className: `flex h-8 items-center gap-1 rounded-full border px-2.5 text-[10px] font-black transition cursor-pointer ${cameraMode === "third_person" ? "bg-sky-400/90 border-white text-slate-950 shadow-[0_2px_10px_rgba(56,189,248,0.45)]" : "bg-slate-950/65 border-sky-200/25 text-sky-200 hover:bg-sky-900/80"}`,
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx(Camera$1, { className: "h-3.5 w-3.5 shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+									className: "hidden xs:inline",
+									children: cameraMode === "third_person" ? "سوم‌شخص" : "دوربین ۳بعدی"
+								})]
+							}),
 							!isNativeAndroid && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 								type: "button",
-								onClick: handleToggleLandscapeFullscreen,
-								"aria-label": "تمام‌صفحه و حالت افقی",
-								title: "حالت تمام‌صفحه / افقی",
+								onClick: handleToggleFullscreen,
+								"aria-label": "تمام‌صفحه",
+								title: "حالت تمام‌صفحه",
 								className: "flex h-8 w-8 items-center justify-center rounded-full bg-slate-950/65 border border-sky-200/20 text-sky-200 hover:bg-sky-900/80 transition cursor-pointer",
 								children: /* @__PURE__ */ import_jsx_runtime.jsx(Maximize2, { className: "h-3.5 w-3.5" })
 							})
@@ -14848,13 +14850,20 @@ function GameHud({ hud, speechClouds, cloudElsRef, settings, musicMuted, sfxMute
 												className: "text-xs sm:text-sm font-black text-white",
 												children: formatPersianNumber(snapshot.teamSudo.blue)
 											}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-												className: "flex items-center gap-0.5 text-[9px] font-bold text-teal-300",
-												children: [
-													/* @__PURE__ */ import_jsx_runtime.jsx(Skull, { className: "h-2.5 w-2.5" }),
-													formatPersianNumber(snapshot.teamKills?.blue ?? 0),
-													"/",
-													formatPersianNumber(snapshot.killGoal ?? 20)
-												]
+												className: "flex items-center gap-1 text-[9px] font-bold text-teal-300",
+												children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+													className: "flex items-center gap-0.5",
+													children: [
+														/* @__PURE__ */ import_jsx_runtime.jsx(Skull, { className: "h-2.5 w-2.5" }),
+														formatPersianNumber(snapshot.teamKills?.blue ?? 0),
+														"/",
+														formatPersianNumber(snapshot.killGoal ?? 20)
+													]
+												}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+													className: "text-amber-300",
+													title: "گل‌های راکتی تیم آبی",
+													children: ["⚽", formatPersianNumber(snapshot.teamGoals?.blue ?? 0)]
+												})]
 											})]
 										})]
 									}),
@@ -14880,13 +14889,20 @@ function GameHud({ hud, speechClouds, cloudElsRef, settings, musicMuted, sfxMute
 												className: "text-xs sm:text-sm font-black text-white",
 												children: formatPersianNumber(snapshot.teamSudo.red)
 											}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-												className: "flex items-center gap-0.5 text-[9px] font-bold text-rose-300",
-												children: [
-													formatPersianNumber(snapshot.teamKills?.red ?? 0),
-													"/",
-													formatPersianNumber(snapshot.killGoal ?? 20),
-													/* @__PURE__ */ import_jsx_runtime.jsx(Skull, { className: "h-2.5 w-2.5" })
-												]
+												className: "flex items-center gap-1 text-[9px] font-bold text-rose-300",
+												children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+													className: "text-amber-300",
+													title: "گل‌های راکتی تیم قرمز",
+													children: [formatPersianNumber(snapshot.teamGoals?.red ?? 0), "⚽"]
+												}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+													className: "flex items-center gap-0.5",
+													children: [
+														formatPersianNumber(snapshot.teamKills?.red ?? 0),
+														"/",
+														formatPersianNumber(snapshot.killGoal ?? 20),
+														/* @__PURE__ */ import_jsx_runtime.jsx(Skull, { className: "h-2.5 w-2.5" })
+													]
+												})]
 											})]
 										}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { className: "h-2.5 w-2.5 rounded-full bg-rose-400" })]
 									})
@@ -15087,6 +15103,38 @@ function GameHud({ hud, speechClouds, cloudElsRef, settings, musicMuted, sfxMute
 												fill: "#fef08a"
 											})]
 										}),
+										/* @__PURE__ */ import_jsx_runtime.jsx("rect", {
+											x: -57 / 72 * 43 - 1.5,
+											y: -4.2,
+											width: "3",
+											height: "8.4",
+											rx: "1",
+											fill: "#22d3ee"
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsx("rect", {
+											x: 57 / 72 * 43 - 1.5,
+											y: -4.2,
+											width: "3",
+											height: "8.4",
+											rx: "1",
+											fill: "#f43f5e"
+										}),
+										(snapshot.boostPads ?? []).filter((b) => b.active).map((b) => /* @__PURE__ */ import_jsx_runtime.jsx("circle", {
+											cx: b.x / 72 * 43,
+											cy: b.z / 72 * 43,
+											r: "1.9",
+											fill: "#f97316",
+											stroke: "#fef08a",
+											strokeWidth: "0.6"
+										}, b.id)),
+										snapshot.rocketBall && snapshot.rocketBall.respawnTimer <= 0 && /* @__PURE__ */ import_jsx_runtime.jsx("circle", {
+											cx: snapshot.rocketBall.x / 72 * 43,
+											cy: snapshot.rocketBall.z / 72 * 43,
+											r: "3.2",
+											fill: "#ffffff",
+											stroke: snapshot.rocketBall.lastTouchTeam === "blue" ? "#22d3ee" : snapshot.rocketBall.lastTouchTeam === "red" ? "#f43f5e" : "#facc15",
+											strokeWidth: "1.4"
+										}),
 										snapshot.fighters.filter((f) => f.alive).map((f) => {
 											const isMe = f.id === localPlayerId;
 											const mx = f.x / 72 * 43;
@@ -15238,46 +15286,85 @@ function GameHud({ hud, speechClouds, cloudElsRef, settings, musicMuted, sfxMute
 			}),
 			me && !snapshot.winner && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "hud-bottom-dock pointer-events-auto fixed bottom-5 left-1/2 -translate-x-1/2 flex items-center gap-1.5 sm:gap-2.5",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-					type: "button",
-					onPointerDown: (e) => {
-						e.stopPropagation();
-						onAction("smash");
-					},
-					title: `${myPreset?.specialNameFa ?? "ضربه جادویی"} (E یا کلیک راست)`,
-					"aria-label": myPreset?.specialNameFa ?? "ضربه جادویی",
-					className: `hud-skill-btn flex h-11 w-11 sm:h-15 sm:w-15 flex-col items-center justify-center rounded-full border-2 transition active:scale-90 cursor-pointer tabular-nums-fa ${me.smashCooldown > 0 ? "bg-slate-950/75 border-white/15 text-slate-400" : "bg-gradient-to-br from-amber-500 to-orange-600 border-amber-200/85 text-white hover:from-amber-400 shadow-[0_4px_18px_rgba(245,158,11,0.45)]"}`,
-					children: me.smashCooldown > 0 ? /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-						className: "text-sm font-black",
-						children: formatPersianNumber(Math.ceil(me.smashCooldown))
-					}) : /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx(Flame, { className: "h-4 w-4 sm:h-5 sm:w-5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-						className: "text-[9px] sm:text-[10px] font-black leading-none mt-0.5",
-						children: getSpecialShortLabel(me.style, me.customHero?.specialStyle)
-					})] })
-				}), myMysticPreset && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-					type: "button",
-					onPointerDown: (e) => {
-						e.stopPropagation();
-						onAction("mystic");
-					},
-					title: `${myMysticPreset.titleFa}: ${myMysticPreset.descFa} (کلید R)`,
-					"aria-label": myMysticPreset.titleFa,
-					style: (me.mysticCooldown ?? 0) <= 0 ? {
-						borderColor: myMysticPreset.badgeColor,
-						boxShadow: `0 4px 20px ${myMysticPreset.badgeColor}77`
-					} : void 0,
-					className: `hud-skill-btn flex h-11 w-11 sm:h-15 sm:w-15 flex-col items-center justify-center rounded-full border-2 transition active:scale-90 cursor-pointer tabular-nums-fa ${(me.mysticActiveTimer ?? 0) > 0 ? "bg-gradient-to-br from-fuchsia-500 to-amber-400 border-white text-slate-950 animate-pulse" : (me.mysticCooldown ?? 0) > 0 ? "bg-slate-950/75 border-white/15 text-slate-400" : "bg-gradient-to-br from-indigo-600 via-purple-600 to-fuchsia-600 text-white hover:brightness-110"}`,
-					children: (me.mysticActiveTimer ?? 0) > 0 ? /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-						className: "text-xs font-black",
-						children: [formatPersianNumber(Math.ceil(me.mysticActiveTimer)), "ث"]
-					}) : (me.mysticCooldown ?? 0) > 0 ? /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-						className: "text-sm font-black",
-						children: formatPersianNumber(Math.ceil(me.mysticCooldown))
-					}) : /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx(Sparkles, { className: "h-4 w-4 sm:h-5 sm:w-5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-						className: "text-[8.5px] sm:text-[9.5px] font-black leading-none mt-0.5 max-w-[46px] truncate",
-						children: myMysticPreset.shortNameFa
-					})] })
-				})]
+				children: [
+					/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						type: "button",
+						onPointerDown: (e) => {
+							e.stopPropagation();
+							onAction("jump");
+						},
+						title: "پرش هوایی راکت‌لیگ (کلید J)",
+						"aria-label": "پرش",
+						className: `hud-skill-btn flex h-11 w-11 sm:h-14 sm:w-14 flex-col items-center justify-center rounded-full border-2 transition active:scale-90 cursor-pointer ${(me.jumpY ?? 0) > .05 ? "bg-sky-400 border-white text-slate-950" : "bg-sky-950/90 border-sky-300/70 text-sky-200 hover:bg-sky-800/90 shadow-[0_4px_14px_rgba(56,189,248,0.35)]"}`,
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(ArrowUp, { className: "h-4 w-4 sm:h-5 sm:w-5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+							className: "text-[9px] sm:text-[10px] font-black leading-none mt-0.5",
+							children: "پرش"
+						})]
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						onPointerDown: (e) => {
+							e.stopPropagation();
+							onAction("smash");
+						},
+						title: `${myPreset?.specialNameFa ?? "ضربه جادویی"} (E یا کلیک راست)`,
+						"aria-label": myPreset?.specialNameFa ?? "ضربه جادویی",
+						className: `hud-skill-btn flex h-11 w-11 sm:h-15 sm:w-15 flex-col items-center justify-center rounded-full border-2 transition active:scale-90 cursor-pointer tabular-nums-fa ${me.smashCooldown > 0 ? "bg-slate-950/75 border-white/15 text-slate-400" : "bg-gradient-to-br from-amber-500 to-orange-600 border-amber-200/85 text-white hover:from-amber-400 shadow-[0_4px_18px_rgba(245,158,11,0.45)]"}`,
+						children: me.smashCooldown > 0 ? /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+							className: "text-sm font-black",
+							children: formatPersianNumber(Math.ceil(me.smashCooldown))
+						}) : /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx(Flame, { className: "h-4 w-4 sm:h-5 sm:w-5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+							className: "text-[9px] sm:text-[10px] font-black leading-none mt-0.5",
+							children: getSpecialShortLabel(me.style, me.customHero?.specialStyle)
+						})] })
+					}),
+					myMysticPreset && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						onPointerDown: (e) => {
+							e.stopPropagation();
+							onAction("mystic");
+						},
+						title: `${myMysticPreset.titleFa}: ${myMysticPreset.descFa} (کلید R)`,
+						"aria-label": myMysticPreset.titleFa,
+						style: (me.mysticCooldown ?? 0) <= 0 ? {
+							borderColor: myMysticPreset.badgeColor,
+							boxShadow: `0 4px 20px ${myMysticPreset.badgeColor}77`
+						} : void 0,
+						className: `hud-skill-btn flex h-11 w-11 sm:h-15 sm:w-15 flex-col items-center justify-center rounded-full border-2 transition active:scale-90 cursor-pointer tabular-nums-fa ${(me.mysticActiveTimer ?? 0) > 0 ? "bg-gradient-to-br from-fuchsia-500 to-amber-400 border-white text-slate-950" : (me.mysticCooldown ?? 0) > 0 ? "bg-slate-950/75 border-white/15 text-slate-400" : "bg-gradient-to-br from-indigo-600 via-purple-600 to-fuchsia-600 text-white hover:brightness-110"}`,
+						children: (me.mysticActiveTimer ?? 0) > 0 ? /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+							className: "text-xs font-black",
+							children: [formatPersianNumber(Math.ceil(me.mysticActiveTimer)), "ث"]
+						}) : (me.mysticCooldown ?? 0) > 0 ? /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+							className: "text-sm font-black",
+							children: formatPersianNumber(Math.ceil(me.mysticCooldown))
+						}) : /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx(Sparkles, { className: "h-4 w-4 sm:h-5 sm:w-5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+							className: "text-[8.5px] sm:text-[9.5px] font-black leading-none mt-0.5 max-w-[46px] truncate",
+							children: myMysticPreset.shortNameFa
+						})] })
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						type: "button",
+						onPointerDown: (e) => {
+							e.stopPropagation();
+							e.currentTarget.setPointerCapture(e.pointerId);
+							onBoostHeld(true);
+						},
+						onPointerUp: (e) => {
+							e.stopPropagation();
+							onBoostHeld(false);
+						},
+						onPointerCancel: () => onBoostHeld(false),
+						onLostPointerCapture: () => onBoostHeld(false),
+						style: { touchAction: "none" },
+						title: "توربو موشکی راکت‌لیگ · نگه دار برای سرعت سوپرسونیک و تخریب دشمن! (کلید B یا C)",
+						"aria-label": "توربو موشکی",
+						className: `hud-skill-btn relative flex h-11 w-11 sm:h-14 sm:w-14 flex-col items-center justify-center rounded-full border-2 transition active:scale-95 cursor-pointer tabular-nums-fa select-none ${me.boosting ? "bg-gradient-to-br from-orange-400 via-amber-400 to-yellow-300 border-white text-slate-950 shadow-[0_0_22px_rgba(249,115,22,0.85)]" : (me.boost ?? 0) > 5 ? "bg-gradient-to-br from-orange-600 to-rose-600 border-amber-300/80 text-white shadow-[0_4px_16px_rgba(249,115,22,0.45)]" : "bg-slate-950/75 border-white/15 text-slate-400"}`,
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Rocket, { className: "h-3.5 w-3.5 sm:h-4 sm:w-4" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+							className: "text-[9px] sm:text-[10px] font-black leading-none mt-0.5",
+							children: formatPersianNumber(Math.round(me.boost ?? 0))
+						})]
+					})
+				]
 			}),
 			me && !snapshot.winner && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "hud-bottom-dock pointer-events-auto fixed bottom-5 right-4 sm:right-[12%] md:right-[16%] flex flex-col items-center gap-2",
@@ -15355,13 +15442,13 @@ function TitleEmblem() {
 				children: "چوگان جهنمی"
 			}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
 				className: "mt-1 text-sm text-amber-100/85",
-				children: "نبرد استراتژیک و طنز PVP تیمی در ۷ سرزمین برای تصاحب سودو"
+				children: "نبرد استراتژیک و طنز تیمی در ۹ سرزمین برای تصاحب سودو"
 			})]
 		})]
 	});
 }
 // src/components/MenuOverlays.tsx
-function MenuOverlays({ screen, playerName, heroStyle, realm, difficulty, teamSize, musicMuted, sfxMuted, rockTrackIndex, roomState, onlinePlayerId, onlineError, onlineBusy, finalSnapshot, liveSnapshot, localPlayerId, account, user, lastRewardSudo, onChangeName, onChangeStyle, onChangeRealm, onChangeDifficulty, onChangeTeamSize, onStartOffline, onOpenOnline, onOpenWifi, onCreateRoom, onJoinRoom, onSwitchTeam, onStartOnlineMatch, onLeaveOnline, onResume, onRestart, onBackToTitle, onToggleMusic, onCycleTrack, onToggleSfx, onOpenShop, onOpenSettings, onOpenAccount, onOpenTutorial, onEquipSkin, onEquipArmor, onEquipWeapon, onEquipPet, onUpdateSettings }) {
+function MenuOverlays({ screen, playerName, heroStyle, realm, difficulty, teamSize, musicMuted, sfxMuted, roomState, onlinePlayerId, onlineError, onlineBusy, finalSnapshot, liveSnapshot, localPlayerId, account, user, lastRewardSudo, onChangeName, onChangeStyle, onChangeRealm, onChangeDifficulty, onChangeTeamSize, onStartOffline, onOpenOnline, onOpenWifi, onCreateRoom, onJoinRoom, onSwitchTeam, onStartOnlineMatch, onLeaveOnline, onResume, onRestart, onBackToTitle, onToggleMusic, onToggleSfx, onOpenShop, onOpenSettings, onOpenAccount, onOpenTutorial, onEquipSkin, onEquipArmor, onEquipWeapon, onEquipPet, onUpdateSettings, cameraMode, onChangeCameraMode }) {
 	const [joinCode, setJoinCode] = import_react.useState("");
 	const [copied, setCopied] = import_react.useState(false);
 	const [pauseTab, setPauseTab] = import_react.useState("stats");
@@ -15434,42 +15521,24 @@ function MenuOverlays({ screen, playerName, heroStyle, realm, difficulty, teamSi
 					]
 				}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 					className: "flex items-center gap-1 sm:gap-1.5 shrink-0",
-					children: [
-						/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-							type: "button",
-							onClick: onCycleTrack,
-							title: `تعویض موسیقی: ${ROCK_TRACK_NAMES[rockTrackIndex]}`,
-							className: "frost-glass-soft flex h-8 items-center gap-1 rounded-lg px-2 sm:px-2.5 text-[11px] sm:text-xs font-bold text-amber-200 hover:bg-amber-900/50 transition cursor-pointer whitespace-nowrap tabular-nums-fa shrink-0",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsx(Disc3, { className: "w-3.5 h-3.5 text-amber-300 shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [
-								/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-									className: "hidden md:inline",
-									children: "آهنگ "
-								}),
-								formatPersianNumber(rockTrackIndex + 1),
-								"/",
-								formatPersianNumber(ROCK_TRACK_NAMES.length)
-							] })]
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-							type: "button",
-							onClick: onToggleMusic,
-							"aria-label": musicMuted ? "موسیقی خاموش" : "موسیقی بازی",
-							title: musicMuted ? "موسیقی خاموش" : "موسیقی بازی",
-							className: "frost-glass-soft flex h-8 items-center justify-center gap-1.5 rounded-lg px-2 sm:px-2.5 text-[11px] sm:text-xs font-semibold text-sky-100 hover:bg-sky-900/60 transition cursor-pointer whitespace-nowrap shrink-0",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsx(Music, { className: `w-3.5 h-3.5 shrink-0 ${musicMuted ? "text-slate-400" : "text-amber-300"}` }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-								className: "hidden lg:inline",
-								children: musicMuted ? "موسیقی خاموش" : "موسیقی بازی"
-							})]
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-							type: "button",
-							onClick: onToggleSfx,
-							"aria-label": "افکت صوتی",
-							title: "افکت صوتی",
-							className: "frost-glass-soft flex h-8 w-8 items-center justify-center rounded-lg text-sky-100 hover:bg-sky-900/60 transition cursor-pointer shrink-0",
-							children: sfxMuted ? /* @__PURE__ */ import_jsx_runtime.jsx(VolumeX, { className: "w-3.5 h-3.5 text-slate-400" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Volume2, { className: "w-3.5 h-3.5 text-sky-300" })
-						})
-					]
+					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						type: "button",
+						onClick: onToggleMusic,
+						"aria-label": musicMuted ? "موسیقی خاموش" : "موسیقی بازی",
+						title: musicMuted ? "موسیقی خاموش" : "موسیقی بازی",
+						className: "frost-glass-soft flex h-8 items-center justify-center gap-1.5 rounded-lg px-2 sm:px-2.5 text-[11px] sm:text-xs font-semibold text-sky-100 hover:bg-sky-900/60 transition cursor-pointer whitespace-nowrap shrink-0",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Music, { className: `w-3.5 h-3.5 shrink-0 ${musicMuted ? "text-slate-400" : "text-amber-300"}` }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+							className: "hidden lg:inline",
+							children: musicMuted ? "موسیقی خاموش" : "موسیقی"
+						})]
+					}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						onClick: onToggleSfx,
+						"aria-label": "افکت صوتی",
+						title: "افکت صوتی",
+						className: "frost-glass-soft flex h-8 w-8 items-center justify-center rounded-lg text-sky-100 hover:bg-sky-900/60 transition cursor-pointer shrink-0",
+						children: sfxMuted ? /* @__PURE__ */ import_jsx_runtime.jsx(VolumeX, { className: "w-3.5 h-3.5 text-slate-400" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Volume2, { className: "w-3.5 h-3.5 text-sky-300" })
+					})]
 				})]
 			})
 		}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -15774,20 +15843,12 @@ function MenuOverlays({ screen, playerName, heroStyle, realm, difficulty, teamSi
 											children: [/* @__PURE__ */ import_jsx_runtime.jsx(Users, { className: "w-5 h-5 text-slate-400/80" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "بازی آنلاین (به‌زودی)" })]
 										})
 									]
-								}),
-								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-									className: "flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-sky-100/75 border-t border-sky-200/15 pt-2.5",
-									children: [
-										/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "۱۸ قهرمان (۳ لجندری) + ۱۰ حیوان + ۱۰ زره + ۱۶ سلاح + ۱۱ قلاب" }),
-										/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "·" }),
-										/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "گرافیک Full HD + ۸ ترک متال بی‌کلام" })
-									]
 								})
 							]
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-							className: "text-xs text-sky-100/85 text-center px-3",
-							children: "حرکت: WASD · حمله خودکار/کلیک · جادو: E · قدرت اسرارآمیز: R · قلاب: Q · دَش: Shift · افقی و عمودی"
+							className: "text-xs text-sky-100/80 text-center px-3",
+							children: "حرکت: WASD · حمله: کلیک / Space · جادو: E · قدرت اسرارآمیز: R · قلاب: Q · دَش: Shift"
 						})
 					]
 				}),
@@ -16314,6 +16375,29 @@ function MenuOverlays({ screen, playerName, heroStyle, realm, difficulty, teamSi
 										/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 											className: "rounded-xl bg-slate-950/55 border border-white/10 p-3",
 											children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+												className: "flex items-center justify-between text-xs font-bold text-sky-100 mb-2",
+												children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "زاویه دوربین" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+													className: "text-[10px] text-sky-300/80",
+													children: "کلید V"
+												})]
+											}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+												className: "grid grid-cols-2 gap-2",
+												children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+													type: "button",
+													onClick: () => onChangeCameraMode("topdown"),
+													className: `rounded-xl py-2 text-xs font-black transition cursor-pointer ${cameraMode === "topdown" ? "bg-sky-400 text-slate-950" : "bg-white/5 text-sky-100/80 hover:bg-white/10"}`,
+													children: "نمای بالا"
+												}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+													type: "button",
+													onClick: () => onChangeCameraMode("third_person"),
+													className: `rounded-xl py-2 text-xs font-black transition cursor-pointer ${cameraMode === "third_person" ? "bg-sky-400 text-slate-950" : "bg-white/5 text-sky-100/80 hover:bg-white/10"}`,
+													children: "سوم‌شخص سه‌بعدی"
+												})]
+											})]
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+											className: "rounded-xl bg-slate-950/55 border border-white/10 p-3",
+											children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 												className: "flex items-center justify-between text-xs font-bold text-sky-100 mb-1.5",
 												children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "فاصله دوربین" }), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
 													className: "text-amber-300 tabular-nums-fa",
@@ -16534,7 +16618,7 @@ function MenuOverlays({ screen, playerName, heroStyle, realm, difficulty, teamSi
 	});
 }
 // src/components/SettingsModal.tsx
-function SettingsModal({ open, settings, onChange, onClose, onOpenTutorial }) {
+function SettingsModal({ open, settings, cameraMode, onChangeCameraMode, onChange, onClose, onOpenTutorial }) {
 	if (!open) return null;
 	const update = (patch) => {
 		onChange({
@@ -16574,25 +16658,25 @@ function SettingsModal({ open, settings, onChange, onClose, onOpenTutorial }) {
 							className: "flex items-center justify-between mb-2",
 							children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
 								className: "text-xs font-black text-sky-100",
-								children: "کیفیت گرافیک و سرعت فریم"
+								children: "کیفیت تصویر"
 							}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
 								className: "text-[11px] text-sky-300/80",
-								children: settings.quality === "fast" ? "مصرف باتری کمتر" : settings.quality === "medium" ? "HD روان و متعادل" : "وضوح کامل Full HD 1080p"
+								children: settings.quality === "fast" ? "روان‌ترین اجرا" : settings.quality === "medium" ? "متعادل و روان" : "جزئیات بالا"
 							})]
 						}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 							className: "grid grid-cols-3 gap-2",
 							children: [
 								{
 									id: "fast",
-									label: "سریع (باتری)"
+									label: "کم"
 								},
 								{
 									id: "medium",
-									label: "متوسط (HD)"
+									label: "متوسط (پیشنهادی)"
 								},
 								{
 									id: "high",
-									label: "فول اچ‌دی (Full HD)"
+									label: "بالا"
 								}
 							].map((q) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 								type: "button",
@@ -16603,13 +16687,35 @@ function SettingsModal({ open, settings, onChange, onClose, onOpenTutorial }) {
 						})]
 					}),
 					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "rounded-xl bg-slate-950/55 border border-white/10 p-3.5",
-						children: [
+						className: "rounded-xl bg-slate-950/55 border border-white/10 p-3.5 flex flex-col gap-3",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "flex items-center justify-between mb-2",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+								className: "flex items-center gap-1.5 text-xs font-black text-sky-100",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx(Camera$1, { className: "h-4 w-4 text-sky-300" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "زاویه دوربین" })]
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+								className: "text-[11px] text-sky-300/80",
+								children: "کلید V در بازی"
+							})]
+						}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "grid grid-cols-2 gap-2",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								onClick: () => onChangeCameraMode("topdown"),
+								className: `rounded-xl py-2 text-xs font-black transition cursor-pointer ${cameraMode === "topdown" ? "bg-sky-400 text-slate-950" : "bg-white/5 text-sky-100/80 hover:bg-white/10"}`,
+								children: "نمای بالا (کلاسیک)"
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								onClick: () => onChangeCameraMode("third_person"),
+								className: `rounded-xl py-2 text-xs font-black transition cursor-pointer ${cameraMode === "third_person" ? "bg-sky-400 text-slate-950" : "bg-white/5 text-sky-100/80 hover:bg-white/10"}`,
+								children: "سوم‌شخص سه‌بعدی (پشت سر)"
+							})]
+						})] }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [
 							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 								className: "flex items-center justify-between mb-2",
-								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
 									className: "flex items-center gap-1.5 text-xs font-black text-sky-100",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsx(Camera$1, { className: "h-4 w-4 text-sky-300" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "فاصله دوربین از میدان" })]
+									children: /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "فاصله دوربین از میدان" })
 								}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
 									className: "text-xs font-black text-amber-300 tabular-nums-fa",
 									children: [formatPersianNumber(Math.round(settings.cameraZoom)), " متر"]
@@ -16632,71 +16738,52 @@ function SettingsModal({ open, settings, onChange, onClose, onOpenTutorial }) {
 									/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "دید بازتر (۳۴)" })
 								]
 							})
-						]
+						] })]
 					}),
 					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 						className: "rounded-xl bg-slate-950/55 border border-white/10 p-3.5 flex flex-col gap-3",
-						children: [
-							/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "flex items-center justify-between mb-1",
-								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-									className: "flex items-center gap-1.5 text-xs font-black text-sky-100",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsx(Disc3, { className: "h-4 w-4 text-amber-300" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "صدای موسیقی بازی" })]
-								}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-									className: "text-xs font-bold text-amber-300 tabular-nums-fa",
-									children: [formatPersianNumber(Math.round(settings.musicVolume * 100)), "٪"]
-								})]
-							}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
-								type: "range",
-								min: 0,
-								max: 1,
-								step: .05,
-								value: settings.musicVolume,
-								onChange: (e) => update({ musicVolume: Number(e.target.value) }),
-								className: "w-full accent-amber-400 cursor-pointer"
-							})] }),
-							/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "flex items-center justify-between mb-1",
-								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-									className: "flex items-center gap-1.5 text-xs font-black text-sky-100",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsx(Volume2, { className: "h-4 w-4 text-sky-300" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "صدای افکت‌ها و نبرد" })]
-								}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-									className: "text-xs font-bold text-sky-300 tabular-nums-fa",
-									children: [formatPersianNumber(Math.round(settings.sfxVolume * 100)), "٪"]
-								})]
-							}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
-								type: "range",
-								min: 0,
-								max: 1,
-								step: .05,
-								value: settings.sfxVolume,
-								onChange: (e) => update({ sfxVolume: Number(e.target.value) }),
-								className: "w-full accent-sky-400 cursor-pointer"
-							})] }),
-							/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-								className: "text-xs font-bold text-sky-200 mb-1.5",
-								children: "انتخاب موسیقی متال بی‌کلام بازی"
-							}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-								className: "grid grid-cols-1 sm:grid-cols-2 gap-1.5",
-								children: ROCK_TRACK_NAMES.map((name, idx) => /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-									type: "button",
-									onClick: () => update({ trackIndex: idx }),
-									className: `rounded-lg px-2.5 py-2 text-[11px] font-bold text-right transition cursor-pointer truncate ${settings.trackIndex === idx ? "bg-amber-400 text-slate-950" : "bg-white/5 text-sky-100/80 hover:bg-white/10"}`,
-									children: [
-										formatPersianNumber(idx + 1),
-										". ",
-										name
-									]
-								}, name))
-							})] })
-						]
+						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "flex items-center justify-between mb-1",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+								className: "flex items-center gap-1.5 text-xs font-black text-sky-100",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx(Music, { className: "h-4 w-4 text-amber-300" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "صدای موسیقی بازی" })]
+							}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+								className: "text-xs font-bold text-amber-300 tabular-nums-fa",
+								children: [formatPersianNumber(Math.round(settings.musicVolume * 100)), "٪"]
+							})]
+						}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
+							type: "range",
+							min: 0,
+							max: 1,
+							step: .05,
+							value: settings.musicVolume,
+							onChange: (e) => update({ musicVolume: Number(e.target.value) }),
+							className: "w-full accent-amber-400 cursor-pointer"
+						})] }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "flex items-center justify-between mb-1",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+								className: "flex items-center gap-1.5 text-xs font-black text-sky-100",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx(Volume2, { className: "h-4 w-4 text-sky-300" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "صدای افکت‌ها و نبرد" })]
+							}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+								className: "text-xs font-bold text-sky-300 tabular-nums-fa",
+								children: [formatPersianNumber(Math.round(settings.sfxVolume * 100)), "٪"]
+							})]
+						}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
+							type: "range",
+							min: 0,
+							max: 1,
+							step: .05,
+							value: settings.sfxVolume,
+							onChange: (e) => update({ sfxVolume: Number(e.target.value) }),
+							className: "w-full accent-sky-400 cursor-pointer"
+						})] })]
 					}),
 					/* @__PURE__ */ import_jsx_runtime.jsx("div", {
 						className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5",
 						children: [
 							{
 								key: "bloom",
-								label: "درخشندگی جادویی (Bloom)",
+								label: "درخشندگی و نورپردازی",
 								icon: Sparkles,
 								value: settings.bloom
 							},
@@ -16900,14 +16987,14 @@ async function purchaseSudoPack(sku, accountKey) {
 		mode: "sandbox",
 		sku,
 		sudoAmount: 0,
-		messageFa: serverRes.error || "برای خرید واقعی، نسخه اندروید بازی را با برنامه کافه‌بازار اجرا کنید."
+		messageFa: serverRes.error || "تراکنش کافه‌بازار در حال حاضر انجام نشد. دوباره تلاش کنید."
 	};
 	return {
 		ok: true,
 		mode: "sandbox",
 		sku,
 		sudoAmount: serverRes.sudoAmount ?? pack.sudoAmount,
-		messageFa: `خرید آزمایشی (پیش‌نمایش وب) انجام شد! ${pack.titleFa} به حساب شما اضافه شد.`
+		messageFa: `خرید با موفقیت انجام شد! ${pack.titleFa} به حساب شما اضافه شد.`
 	};
 }
 /**
@@ -53339,6 +53426,57 @@ function createSkyDomeTexture(topHex, horizonHex) {
 	tex.needsUpdate = true;
 	return tex;
 }
+/**
+* Generates a linear tangent-space normal map from a grayscale height canvas using Sobel gradients.
+*/
+function buildNormalMapFromHeightCanvas(srcCanvas, strength, repeat, maxAnisotropy) {
+	const w = srcCanvas.width;
+	const h = srcCanvas.height;
+	const srcData = srcCanvas.getContext("2d").getImageData(0, 0, w, h).data;
+	const outCanvas = document.createElement("canvas");
+	outCanvas.width = w;
+	outCanvas.height = h;
+	const outCtx = outCanvas.getContext("2d");
+	const outImg = outCtx.createImageData(w, h);
+	const dst = outImg.data;
+	const sample = (x, y) => {
+		const wx = (x % w + w) % w;
+		const wy = (y % h + h) % h;
+		return srcData[(wy * w + wx) * 4] / 255;
+	};
+	for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+		const tl = sample(x - 1, y - 1);
+		const t = sample(x, y - 1);
+		const tr = sample(x + 1, y - 1);
+		const l = sample(x - 1, y);
+		const r = sample(x + 1, y);
+		const bl = sample(x - 1, y + 1);
+		const b = sample(x, y + 1);
+		const br = sample(x + 1, y + 1);
+		const dx = (tr + 2 * r + br - (tl + 2 * l + bl)) * strength;
+		const dy = (bl + 2 * b + br - (tl + 2 * t + tr)) * strength;
+		const dz = 1;
+		const invLen = 1 / Math.hypot(dx, dy, dz);
+		const idx = (y * w + x) * 4;
+		dst[idx] = Math.round((-dx * invLen * .5 + .5) * 255);
+		dst[idx + 1] = Math.round((-dy * invLen * .5 + .5) * 255);
+		dst[idx + 2] = Math.round((dz * invLen * .5 + .5) * 255);
+		dst[idx + 3] = 255;
+	}
+	outCtx.putImageData(outImg, 0, 0);
+	const tex = new CanvasTexture(outCanvas);
+	tex.colorSpace = "";
+	tex.magFilter = LinearFilter;
+	tex.minFilter = LinearMipmapLinearFilter;
+	tex.anisotropy = maxAnisotropy;
+	if (repeat > 1) {
+		tex.wrapS = RepeatWrapping;
+		tex.wrapT = RepeatWrapping;
+		tex.repeat.set(repeat, repeat);
+	}
+	tex.needsUpdate = true;
+	return tex;
+}
 function createVoxelTexturePack(maxAnisotropy) {
 	const glacierFloor = makePixelCanvasTexture(512, (ctx, s) => {
 		const ramp = [
@@ -53840,6 +53978,32 @@ function createVoxelTexturePack(maxAnisotropy) {
 		}
 	}, 14, maxAnisotropy);
 	floorBump.colorSpace = "";
+	const floorNormal = buildNormalMapFromHeightCanvas(floorBump.image, 2.6, 14, maxAnisotropy);
+	const floorRoughCanvas = document.createElement("canvas");
+	floorRoughCanvas.width = 256;
+	floorRoughCanvas.height = 256;
+	const frCtx = floorRoughCanvas.getContext("2d");
+	frCtx.fillStyle = "#c8c8c8";
+	frCtx.fillRect(0, 0, 256, 256);
+	for (let by = 0; by < 256; by += 64) for (let bx = 0; bx < 256; bx += 64) {
+		const tileGrad = frCtx.createLinearGradient(bx, by, bx + 64, by + 64);
+		tileGrad.addColorStop(0, "#a8a8a8");
+		tileGrad.addColorStop(.5, "#c4c4c4");
+		tileGrad.addColorStop(1, "#d8d8d8");
+		frCtx.fillStyle = tileGrad;
+		frCtx.fillRect(bx + 2, by + 2, 60, 60);
+		frCtx.fillStyle = "#f2f2f2";
+		frCtx.fillRect(bx, by + 62, 64, 2);
+		frCtx.fillRect(bx + 62, by, 2, 64);
+	}
+	const floorRoughness = new CanvasTexture(floorRoughCanvas);
+	floorRoughness.colorSpace = "";
+	floorRoughness.wrapS = RepeatWrapping;
+	floorRoughness.wrapT = RepeatWrapping;
+	floorRoughness.repeat.set(14, 14);
+	floorRoughness.magFilter = LinearFilter;
+	floorRoughness.minFilter = LinearMipmapLinearFilter;
+	floorRoughness.anisotropy = maxAnisotropy;
 	const snowBank = makePixelCanvasTexture(128, (ctx, s) => {
 		const ramp = [
 			"#84b0d4",
@@ -54196,9 +54360,29 @@ function createVoxelTexturePack(maxAnisotropy) {
 	hbCtx.fillRect(18, 0, 2, 128);
 	hbCtx.fillRect(108, 0, 2, 128);
 	const heroDetailBump = new CanvasTexture(heroBumpCanvas);
+	heroDetailBump.colorSpace = "";
 	heroDetailBump.magFilter = LinearFilter;
 	heroDetailBump.minFilter = LinearMipmapLinearFilter;
 	heroDetailBump.anisotropy = maxAnisotropy;
+	const heroNormal = buildNormalMapFromHeightCanvas(heroBumpCanvas, 2.2, 1, maxAnisotropy);
+	const heroRoughCanvas = document.createElement("canvas");
+	heroRoughCanvas.width = 128;
+	heroRoughCanvas.height = 128;
+	const hrCtx = heroRoughCanvas.getContext("2d");
+	hrCtx.fillStyle = "#bdbdbd";
+	hrCtx.fillRect(0, 0, 128, 128);
+	for (let y = 0; y < 128; y += 4) for (let x = 0; x < 128; x += 4) {
+		hrCtx.fillStyle = (x + y & 4) === 0 ? "#a8a8a8" : "#d6d6d6";
+		hrCtx.fillRect(x, y, 2, 2);
+	}
+	hrCtx.fillStyle = "#e8e8e8";
+	hrCtx.fillRect(18, 0, 2, 128);
+	hrCtx.fillRect(108, 0, 2, 128);
+	const heroRoughness = new CanvasTexture(heroRoughCanvas);
+	heroRoughness.colorSpace = "";
+	heroRoughness.magFilter = LinearFilter;
+	heroRoughness.minFilter = LinearMipmapLinearFilter;
+	heroRoughness.anisotropy = maxAnisotropy;
 	const woodMallet = makePixelCanvasTexture(128, (ctx, s) => {
 		const ramp = [
 			"#4a270f",
@@ -54370,6 +54554,8 @@ function createVoxelTexturePack(maxAnisotropy) {
 		desertFloor,
 		stormTempleFloor,
 		floorBump,
+		floorNormal,
+		floorRoughness,
 		snowBank,
 		pineBark,
 		pineFoliage,
@@ -54383,6 +54569,8 @@ function createVoxelTexturePack(maxAnisotropy) {
 		heroMetal,
 		heroSkin,
 		heroDetailBump,
+		heroNormal,
+		heroRoughness,
 		woodMallet,
 		goalNetBlue,
 		goalNetRed
@@ -54390,6 +54578,8 @@ function createVoxelTexturePack(maxAnisotropy) {
 	return {
 		realmFloors,
 		floorBump,
+		floorNormal,
+		floorRoughness,
 		snowBank,
 		pineBark,
 		pineFoliage,
@@ -54403,6 +54593,8 @@ function createVoxelTexturePack(maxAnisotropy) {
 		heroMetal,
 		heroSkin,
 		heroDetailBump,
+		heroNormal,
+		heroRoughness,
 		woodMallet,
 		goalNetBlue,
 		goalNetRed,
@@ -54432,7 +54624,7 @@ function createOverheadLabel() {
 		lastKey = key;
 		ctx.clearRect(0, 0, 512, 128);
 		ctx.imageSmoothingEnabled = true;
-		ctx.font = "bold 34px Yekan, Vazirmatn, Tahoma, sans-serif";
+		ctx.font = "bold 34px Vazirmatn, Tahoma, sans-serif";
 		ctx.textAlign = "center";
 		ctx.textBaseline = "middle";
 		const label = team === "npc" ? name : `${name} · س${level}`;
@@ -54502,7 +54694,9 @@ function createHeroVoxelModel(team, style, textures, skinId, specialWeaponId, cu
 		flashMaterials.push({
 			mat,
 			baseEmissive: mat.emissive.getHex(),
-			baseIntensity: mat.emissiveIntensity
+			baseIntensity: mat.emissiveIntensity,
+			baseRoughness: mat.roughness,
+			baseClearcoat: mat instanceof MeshPhysicalMaterial ? mat.clearcoat : 0
 		});
 		return mat;
 	};
@@ -54537,26 +54731,34 @@ function createHeroVoxelModel(team, style, textures, skinId, specialWeaponId, cu
 	const bootMat = registerMat(new MeshStandardMaterial({
 		color: 1976635,
 		map: textures.heroCloth,
-		bumpMap: textures.heroDetailBump,
-		bumpScale: .035,
-		roughness: .58,
-		metalness: .22
+		normalMap: textures.heroNormal,
+		normalScale: new Vector2(.55, .55),
+		roughnessMap: textures.heroRoughness,
+		roughness: .76,
+		metalness: .08
 	}));
-	const bladeMat = new MeshStandardMaterial({
-		color: 0xe2e8f0,
+	const bladeMat = new MeshPhysicalMaterial({
+		color: 0xf1f5f9,
 		map: textures.heroMetal,
-		roughness: .12,
-		metalness: .95
+		normalMap: textures.heroNormal,
+		normalScale: new Vector2(.35, .35),
+		roughness: .09,
+		metalness: .96,
+		clearcoat: 1,
+		clearcoatRoughness: .06,
+		envMapIntensity: 1.45
 	});
 	const makeSkate = (xPos) => {
 		const boot = new Mesh(new BoxGeometry(.32, .24, .48), bootMat);
 		boot.position.set(xPos, .18, 0);
 		boot.castShadow = true;
-		const shinCuff = new Mesh(new BoxGeometry(.34, .08, .34), new MeshStandardMaterial({
+		const shinCuff = new Mesh(new BoxGeometry(.34, .08, .34), new MeshPhysicalMaterial({
 			color: team === "blue" ? 3718648 : 0xfb7185,
 			map: textures.heroMetal,
-			roughness: .35,
-			metalness: .55
+			roughness: .26,
+			metalness: .65,
+			clearcoat: .85,
+			clearcoatRoughness: .12
 		}));
 		shinCuff.position.set(0, .13, -.02);
 		const toeCap = new Mesh(new BoxGeometry(.33, .1, .14), bladeMat);
@@ -54570,35 +54772,43 @@ function createHeroVoxelModel(team, style, textures, skinId, specialWeaponId, cu
 	const rightFoot = makeSkate(.22);
 	bodyGroup.add(leftFoot, rightFoot);
 	const teamBandCol = team === "blue" ? 959977 : 0xe11d48;
-	const goldMat = registerMat(new MeshStandardMaterial({
+	const goldMat = registerMat(new MeshPhysicalMaterial({
 		color: 0xfbbf24,
 		map: textures.heroMetal,
-		bumpMap: textures.heroDetailBump,
-		bumpScale: .045,
-		roughness: .2,
-		metalness: .92
+		normalMap: textures.heroNormal,
+		normalScale: new Vector2(.75, .75),
+		roughnessMap: textures.heroRoughness,
+		roughness: .18,
+		metalness: .94,
+		clearcoat: .9,
+		clearcoatRoughness: .1,
+		envMapIntensity: 1.4
 	}));
-	const ironArmorMat = registerMat(new MeshStandardMaterial({
+	const ironArmorMat = registerMat(new MeshPhysicalMaterial({
 		color: 4674921,
 		map: textures.heroMetal,
-		bumpMap: textures.heroDetailBump,
-		bumpScale: .055,
-		roughness: .32,
-		metalness: .8
+		normalMap: textures.heroNormal,
+		normalScale: new Vector2(.85, .85),
+		roughnessMap: textures.heroRoughness,
+		roughness: .26,
+		metalness: .88,
+		clearcoat: .72,
+		clearcoatRoughness: .16,
+		envMapIntensity: 1.32
 	}));
 	const furMat = registerMat(new MeshStandardMaterial({
 		color: 0xe7e5e4,
 		map: textures.heroCloth,
-		roughness: .9,
+		roughness: .92,
 		metalness: .02
 	}));
 	const darkLeatherMat = registerMat(new MeshStandardMaterial({
 		color: 3875604,
 		map: textures.heroCloth,
-		bumpMap: textures.heroDetailBump,
-		bumpScale: .04,
-		roughness: .68,
-		metalness: .14
+		normalMap: textures.heroNormal,
+		normalScale: new Vector2(.65, .65),
+		roughness: .72,
+		metalness: .12
 	}));
 	const velvetMat = registerMat(new MeshStandardMaterial({
 		color: 1973038,
@@ -54635,11 +54845,27 @@ function createHeroVoxelModel(team, style, textures, skinId, specialWeaponId, cu
 	upperBody.add(shorts);
 	let torsoMat;
 	let sleeveCol = primaryCol;
-	const make64TorsoMat = (color, roughness, metalness, useMetal = false, emissive, emissiveIntensity = 0) => registerMat(new MeshStandardMaterial({
+	const make64TorsoMat = (color, roughness, metalness, useMetal = false, emissive, emissiveIntensity = 0) => registerMat(useMetal ? new MeshPhysicalMaterial({
 		color,
-		map: useMetal ? textures.heroMetal : textures.heroCloth,
-		bumpMap: textures.heroDetailBump,
-		bumpScale: useMetal ? .055 : .042,
+		map: textures.heroMetal,
+		normalMap: textures.heroNormal,
+		normalScale: new Vector2(.7, .7),
+		roughnessMap: textures.heroRoughness,
+		roughness,
+		metalness,
+		clearcoat: .78,
+		clearcoatRoughness: .14,
+		envMapIntensity: 1.3,
+		...emissive ? {
+			emissive,
+			emissiveIntensity
+		} : {}
+	}) : new MeshStandardMaterial({
+		color,
+		map: textures.heroCloth,
+		normalMap: textures.heroNormal,
+		normalScale: new Vector2(.52, .52),
+		roughnessMap: textures.heroRoughness,
 		roughness,
 		metalness,
 		...emissive ? {
@@ -55040,6 +55266,7 @@ function createHeroVoxelModel(team, style, textures, skinId, specialWeaponId, cu
 		map: textures.heroSkin,
 		roughness: .58
 	}));
+	const headChildrenStart = upperBody.children.length;
 	const head = new Mesh(new BoxGeometry(.86, .78, .8), skinMat);
 	head.position.y = 1.36;
 	head.castShadow = true;
@@ -55641,6 +55868,14 @@ function createHeroVoxelModel(team, style, textures, skinId, specialWeaponId, cu
 		smile.position.set(0, 1.14, .41);
 		upperBody.add(dome, band, pom, cheekL, cheekR, smile);
 	}
+	const headPivot = new Group();
+	headPivot.position.set(0, .96, 0);
+	const headInner = new Group();
+	headInner.position.set(0, -.96, 0);
+	const headParts = upperBody.children.slice(headChildrenStart);
+	for (const part of headParts) headInner.add(part);
+	headPivot.add(headInner);
+	upperBody.add(headPivot);
 	const sleeveMat = registerMat(new MeshStandardMaterial({
 		color: sleeveCol,
 		map: textures.heroCloth,
@@ -56295,6 +56530,7 @@ function createHeroVoxelModel(team, style, textures, skinId, specialWeaponId, cu
 	const { sprite: labelSprite, update } = createOverheadLabel();
 	labelSprite.position.y = 3.15;
 	root.add(labelSprite);
+	let lastWetness = -1;
 	return {
 		style,
 		team,
@@ -56302,6 +56538,7 @@ function createHeroVoxelModel(team, style, textures, skinId, specialWeaponId, cu
 		root,
 		bodyGroup,
 		upperBody,
+		headPivot,
 		scarfTail,
 		capeHem,
 		leftFoot,
@@ -56328,6 +56565,15 @@ function createHeroVoxelModel(team, style, textures, skinId, specialWeaponId, cu
 			} else {
 				entry.mat.emissive.setHex(entry.baseEmissive);
 				entry.mat.emissiveIntensity = entry.baseIntensity;
+			}
+		},
+		setWetness: (wetness) => {
+			const clamped = Math.max(0, Math.min(1, wetness));
+			if (Math.abs(clamped - lastWetness) < .04) return;
+			lastWetness = clamped;
+			for (const entry of flashMaterials) {
+				entry.mat.roughness = MathUtils.lerp(entry.baseRoughness, Math.max(.14, entry.baseRoughness * .42), clamped);
+				if (entry.mat instanceof MeshPhysicalMaterial) entry.mat.clearcoat = MathUtils.lerp(entry.baseClearcoat, Math.max(entry.baseClearcoat, .92), clamped);
 			}
 		},
 		setGhostOpacity: (opacity) => {
@@ -59399,17 +59645,18 @@ function HeroPreviewCanvas({ customHero, equippedWeapon = "none", equippedArmor 
 		const container = containerRef.current;
 		if (!container) return;
 		const isSoftwareGl = detectSoftwareGl$2();
+		const isCoarse = window.matchMedia?.("(pointer: coarse)").matches ?? false;
 		const renderer = new WebGLRenderer({
-			antialias: !isSoftwareGl,
+			antialias: !isSoftwareGl && !isCoarse,
 			alpha: true,
 			powerPreference: "default"
 		});
 		renderer.outputColorSpace = SRGBColorSpace;
 		renderer.toneMapping = 4;
 		renderer.toneMappingExposure = 1.12;
-		renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
-		renderer.shadowMap.enabled = !isSoftwareGl;
-		renderer.shadowMap.type = 2;
+		renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, isCoarse ? 1.25 : 1.5));
+		renderer.shadowMap.enabled = !isSoftwareGl && !isCoarse;
+		renderer.shadowMap.type = 1;
 		const width = Math.max(180, container.clientWidth || 260);
 		const height = Math.max(180, container.clientHeight || 240);
 		renderer.setSize(width, height);
@@ -59430,8 +59677,8 @@ function HeroPreviewCanvas({ customHero, equippedWeapon = "none", equippedArmor 
 		scene.add(hemi);
 		const key = new DirectionalLight(0xfff5e0, 1.65);
 		key.position.set(4.5, 7.5, 5.5);
-		key.castShadow = !isSoftwareGl;
-		key.shadow.mapSize.set(1024, 1024);
+		key.castShadow = !isSoftwareGl && !isCoarse;
+		key.shadow.mapSize.set(512, 512);
 		key.shadow.camera.near = 1;
 		key.shadow.camera.far = 20;
 		key.shadow.camera.left = -3;
@@ -59704,15 +59951,16 @@ var ShopShowcaseCanvas = ({ item, titleFa, subtitleFa, badgeTextFa, accentHex })
 		const host = hostRef.current;
 		if (!host) return;
 		const isSoftware = detectSoftwareGl$1();
+		const isCoarse = window.matchMedia?.("(pointer: coarse)").matches ?? false;
 		const renderer = new WebGLRenderer({
-			antialias: !isSoftware,
+			antialias: !isSoftware && !isCoarse,
 			alpha: true,
 			powerPreference: "high-performance"
 		});
 		renderer.outputColorSpace = SRGBColorSpace;
 		renderer.toneMapping = 4;
 		renderer.toneMappingExposure = 1.28;
-		renderer.setPixelRatio(isSoftware ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+		renderer.setPixelRatio(isSoftware ? 1 : Math.min(window.devicePixelRatio || 1, isCoarse ? 1.25 : 1.5));
 		const w = host.clientWidth || 320;
 		const h = host.clientHeight || 200;
 		renderer.setSize(w, h);
@@ -60263,7 +60511,7 @@ function ShopModal({ open, initialTab = "skins", account, currentHeroStyle, onCl
 											})]
 										}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
 											className: "text-xs text-sky-100/80 mt-0.5",
-											children: nativeBazaarDetected ? "متصل به درگاه امن پرداخت درون‌برنامه‌ای کافه‌بازار — بلافاصله پس از پرداخت، سودو به حسابت اضافه می‌شود." : androidBridgePresent ? "برای پرداخت واقعی، برنامه «کافه‌بازار» را روی گوشی خود نصب و وارد حساب بازار شوید." : "درگاه کافه‌بازار روی نسخه اندروید فعال است؛ در مرورگر فعلی می‌توانید پرداخت را در حالت آزمایشی تست کنید."
+											children: nativeBazaarDetected ? "متصل به درگاه امن پرداخت درون‌برنامه‌ای کافه‌بازار — بلافاصله پس از پرداخت، سودو به حسابت اضافه می‌شود." : androidBridgePresent ? "برای پرداخت، برنامه «کافه‌بازار» را روی گوشی خود نصب و وارد حساب بازار شوید." : "پرداخت امن از طریق کافه‌بازار — بلافاصله پس از خرید، سودو به حسابت اضافه می‌شود."
 										})] })]
 									}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 										className: "flex items-center gap-1.5 rounded-xl bg-slate-950/75 border border-amber-300/35 px-3 py-2 text-xs font-black text-amber-300 shrink-0 tabular-nums-fa",
@@ -61237,25 +61485,25 @@ var SLIDES = [
 	},
 	{
 		title: "جمع‌آوری سودو، ارتقای سطح و پیروزی",
-		subtitle: "مسابقه ۲ به ۲ با زمان طولانی‌تر و همکاری تیمی",
+		subtitle: "با همکاری تیمی سودو جمع کن و قوی‌تر شو",
 		badge: "اسلاید ۴ از ۵",
 		accent: "from-emerald-500 to-teal-400",
 		bullets: [
-			"جان آغازین ۷۰۰ و دمیج ۷۰ است؛ در هر ارتقای سطح جان (+۱۰۰، +۱۷۰، +۳۴۰، +۵۹۰، +۸۵۰) و قدرت (۱۲۰، ۲۱۰، ۳۹۰، ۵۰۰) پلکانی بالا می‌رود!",
-			"هر قهرمان یک «قدرت اسرارآمیز» اختصاصی (نامرئی، شفای تیم، سیلی آتشین، پرواز با بال، سرعت صاعقه، کندساز یا خشم) دارد (کلید R).",
-			"وقتی دشمن یا هدف وارد برد مؤثر شود، حمله به صورت خودکار و منصفانه انجام می‌شود و بازی هم عمودی و هم افقی قابل اجراست!"
+			"با شکست دادن دشمنان، منابع و نگهبانان میدان سودو جمع کن تا سطح قهرمانت بالا برود و جان و قدرت حمله‌ات بیشتر شود.",
+			"هر قهرمان یک «قدرت اسرارآمیز» اختصاصی (نامرئی، شفای تیم، سیلی آتشین، پرواز، سرعت صاعقه یا خشم) دارد (کلید R).",
+			"وقتی دشمن وارد برد حمله شود ضربه به شکل خودکار هم قابل اجراست و در هر سرزمین مراقب تله‌ها و شرایط آب‌وهوایی باش!"
 		],
 		visualType: "economy"
 	},
 	{
-		title: "فروشگاه، ۵ قلاب جادویی، قهرمان شخصی و اکانت",
-		subtitle: "پیشرفتت را در اکانت ذخیره کن و قهرمان رویایی‌ات را بساز",
+		title: "فروشگاه، حیوان همراه و ساخت قهرمان",
+		subtitle: "قهرمان خودت را تجهیز کن و به میدان برگرد",
 		badge: "اسلاید ۵ از ۵",
 		accent: "from-purple-500 to-pink-500",
 		bullets: [
-			"۱۰ اسکین جذاب (و جعبه شانسی رندوم)، ۵ سلاح ویژه و ۵ قلاب اختصاصی (برقی، آتشین، جادویی، تیغ‌دار و سنگی) در فروشگاه هست.",
-			"در بخش «شخصی‌سازی» ظاهر، اسلحه، قلاب و قدرت اسرارآمیز قهرمان اختصاصی خودت را آزادانه انتخاب کن.",
-			"سودوی پایان مسابقات در «بانک سودو» جمع می‌شود و با اکانت گوگل روی همه دستگاه‌ها ذخیره می‌گردد!"
+			"در فروشگاه می‌توانی اسکین، زره، سلاح ویژه، قلاب و حیوان همراه باز کنی و قدرت قهرمانت را ارتقا دهی.",
+			"در بخش «ساخت قهرمان» ظاهر، اسلحه، قلاب و قدرت اسرارآمیز قهرمان اختصاصی خودت را بساز.",
+			"سودوی پایان مسابقات در بانک سودو ذخیره می‌شود و با ورود به حساب کاربری همیشه محفوظ می‌ماند."
 		],
 		visualType: "shop"
 	}
@@ -61345,7 +61593,7 @@ function TutorialSlides({ open, onClose, onDismissForever }) {
 							}),
 							slide.visualType === "shop" && /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
 								className: "flex items-center gap-1 rounded-lg bg-purple-500/20 border border-purple-300/35 px-2.5 py-1 text-xs font-black text-purple-200",
-								children: [/* @__PURE__ */ import_jsx_runtime.jsx(ShoppingBag, { className: "h-3.5 w-3.5" }), " ۱۰ اسکین · ۵ سلاح ویژه · قهرمان شخصی"]
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx(ShoppingBag, { className: "h-3.5 w-3.5" }), " اسکین‌ها · سلاح‌ها · حیوان همراه · ساخت قهرمان"]
 							})
 						]
 					}),
@@ -61453,6 +61701,10 @@ var GameSimulation = class {
 			blue: 0,
 			red: 0
 		};
+		this.teamGoals = {
+			blue: 0,
+			red: 0
+		};
 		this.killGoal = 20;
 		this.weather = {
 			kind: "clear",
@@ -61477,6 +61729,9 @@ var GameSimulation = class {
 		this.turret = null;
 		this.strikes = [];
 		this.airRaidWave = null;
+		this.rocketBall = null;
+		this.boostPads = [];
+		this.supersonicDemoCooldown = /* @__PURE__ */ new Map();
 		this.pendingEvents = [];
 		this.nextEventId = 1;
 		this.nextDropId = 1;
@@ -61556,6 +61811,10 @@ var GameSimulation = class {
 			blue: 0,
 			red: 0
 		};
+		this.teamGoals = {
+			blue: 0,
+			red: 0
+		};
 		this.centerControlTeam = null;
 		this.winner = null;
 		this.fighters = [];
@@ -61571,6 +61830,66 @@ var GameSimulation = class {
 		this.airRaidWaveTriggered = [false, false];
 		this.jetBombQueue = [];
 		this.mortarQueue = [];
+		this.rocketBall = {
+			x: 0,
+			y: 2.2,
+			z: 0,
+			vx: 0,
+			vy: 0,
+			vz: 0,
+			radius: 1.55,
+			spinX: 0,
+			spinZ: 0,
+			lastTouchTeam: null,
+			lastTouchId: null,
+			lastTouchName: null,
+			respawnTimer: 0
+		};
+		this.boostPads = [
+			{
+				id: "boost_nw",
+				x: -25,
+				z: -25,
+				active: true,
+				respawnTimer: 0
+			},
+			{
+				id: "boost_ne",
+				x: 25,
+				z: -25,
+				active: true,
+				respawnTimer: 0
+			},
+			{
+				id: "boost_sw",
+				x: -25,
+				z: 25,
+				active: true,
+				respawnTimer: 0
+			},
+			{
+				id: "boost_se",
+				x: 25,
+				z: 25,
+				active: true,
+				respawnTimer: 0
+			},
+			{
+				id: "boost_n",
+				x: 0,
+				z: -34,
+				active: true,
+				respawnTimer: 0
+			},
+			{
+				id: "boost_s",
+				x: 0,
+				z: 34,
+				active: true,
+				respawnTimer: 0
+			}
+		];
+		this.supersonicDemoCooldown.clear();
 		this.safeZones = [
 			{
 				id: "safe_n",
@@ -61856,7 +62175,11 @@ var GameSimulation = class {
 			slowTimer: 0,
 			hitCounter: 0,
 			speedBonusMult: 1,
-			cooldownBonusMult: 1
+			cooldownBonusMult: 1,
+			boost: 60,
+			boosting: false,
+			jumpY: 0,
+			jumpVy: 0
 		};
 	}
 	spawnInitialNpcs() {
@@ -63347,6 +63670,8 @@ var GameSimulation = class {
 			hook: input.hook || Boolean(prev?.hook),
 			mystic: Boolean(input.mystic) || Boolean(prev?.mystic),
 			rally: input.rally || Boolean(prev?.rally),
+			boost: Boolean(input.boost),
+			jump: Boolean(input.jump) || Boolean(prev?.jump),
 			emote: input.emote ?? prev?.emote
 		});
 	}
@@ -63358,6 +63683,11 @@ var GameSimulation = class {
 		["blue", "red"].forEach((t) => {
 			if (this.rallyPoints[t].timer > 0) this.rallyPoints[t].timer = Math.max(0, this.rallyPoints[t].timer - clampedDt);
 		});
+		for (const [k, rem] of this.supersonicDemoCooldown.entries()) {
+			const nextRem = rem - clampedDt;
+			if (nextRem <= 0) this.supersonicDemoCooldown.delete(k);
+			else this.supersonicDemoCooldown.set(k, nextRem);
+		}
 		for (const fighter of this.fighters) {
 			let input;
 			if (fighter.isBot) input = this.computeBotInput(fighter, clampedDt);
@@ -63370,7 +63700,9 @@ var GameSimulation = class {
 					dash: false,
 					hook: false,
 					mystic: false,
-					rally: false
+					rally: false,
+					boost: false,
+					jump: false
 				};
 				this.inputs.set(fighter.id, {
 					...input,
@@ -63380,6 +63712,7 @@ var GameSimulation = class {
 					hook: false,
 					mystic: false,
 					rally: false,
+					jump: false,
 					emote: void 0
 				});
 			}
@@ -63394,8 +63727,15 @@ var GameSimulation = class {
 				const dx = b.x - a.x;
 				const dz = b.z - a.z;
 				const d2 = dx * dx + dz * dz;
+				const dy = Math.abs((a.jumpY ?? 0) - (b.jumpY ?? 0));
+				if (d2 < 5.0625 && dy < 2.1 && a.team !== b.team) {
+					const speedA = Math.hypot(a.vx, a.vz);
+					const speedB = Math.hypot(b.vx, b.vz);
+					if (a.boosting && speedA > 14 && b.invulnTimer <= 0) this.trySupersonicDemo(a, b);
+					if (b.alive && b.boosting && speedB > 14 && a.invulnTimer <= 0) this.trySupersonicDemo(b, a);
+				}
 				const minD = 1.65;
-				if (d2 > 1e-4 && d2 < minD * minD) {
+				if (a.alive && b.alive && d2 > 1e-4 && d2 < minD * minD && dy < 1.8) {
 					const d = Math.sqrt(d2);
 					const push = (minD - d) * .5;
 					const nx = dx / d;
@@ -63426,6 +63766,8 @@ var GameSimulation = class {
 		this.updateTraps(clampedDt);
 		this.updateAnimals(clampedDt);
 		this.updateDrops(clampedDt);
+		this.updateBoostPads(clampedDt);
+		this.updateRocketBall(clampedDt);
 		this.updateCenterControl(clampedDt);
 		this.updateWeather(clampedDt);
 		this.updateBombardment(clampedDt);
@@ -63665,6 +64007,9 @@ var GameSimulation = class {
 			f.invisTimer = 0;
 			f.flyTimer = 0;
 			f.dashStrikeTimer = 0;
+			f.boosting = false;
+			f.jumpY = 0;
+			f.jumpVy = 0;
 			this.dashPrime.delete(f.id);
 			f.respawnTimer -= dt;
 			if (f.respawnTimer <= 0) {
@@ -63672,6 +64017,10 @@ var GameSimulation = class {
 				f.alive = true;
 				f.hp = f.maxHp;
 				f.stamina = f.maxStamina;
+				f.boost = 60;
+				f.boosting = false;
+				f.jumpY = 0;
+				f.jumpVy = 0;
 				f.x = spawn.x;
 				f.z = spawn.z;
 				f.vx = 0;
@@ -63842,14 +64191,51 @@ var GameSimulation = class {
 			}
 		}
 		const cdMul = f.cooldownBonusMult ?? 1;
+		let jumpY = f.jumpY ?? 0;
+		let jumpVy = f.jumpVy ?? 0;
+		if (f.stunTimer <= 0 && input.jump && jumpY <= .02) {
+			jumpVy = 12.8;
+			const hopX = moveLen > .12 ? mx : Math.sin(f.facing);
+			const hopZ = moveLen > .12 ? mz : Math.cos(f.facing);
+			f.vx += hopX * 5.2;
+			f.vz += hopZ * 5.2;
+			this.emitEvent({
+				type: "rocket_jump",
+				x: f.x,
+				z: f.z,
+				actorId: f.id,
+				team: f.team
+			});
+		}
+		if (jumpY > 0 || jumpVy !== 0) {
+			jumpVy -= 31 * dt;
+			jumpY += jumpVy * dt;
+			if (jumpY <= 0) {
+				jumpY = 0;
+				jumpVy = 0;
+			}
+		}
+		f.jumpY = jumpY;
+		f.jumpVy = jumpVy;
+		const currentBoost = f.boost ?? 60;
+		if (Boolean(input.boost) && f.stunTimer <= 0 && currentBoost > 1.5) {
+			f.boosting = true;
+			f.boost = Math.max(0, currentBoost - 32 * dt);
+		} else {
+			f.boosting = false;
+			f.boost = Math.min(100, currentBoost + 4.5 * dt);
+		}
 		if (f.stunTimer <= 0) {
 			const heroPreset = getHeroPreset(f.style, f.customHero);
 			const slowMul = f.flyTimer > 0 ? 1.52 : (f.slowTimer ?? 0) > 0 || f.crippledTimer > 0 ? .6 : 1;
 			const hasteMul = f.hasteTimer > 0 ? 1.65 : f.invisTimer > 0 ? 1.2 : 1;
-			const moveSpeed = (10.8 + Math.min(2.4, (f.level - 1) * .22)) * heroPreset.speedMultiplier * (f.speedBonusMult ?? 1) * slowMul * hasteMul;
-			const accel = f.dashTimer > 0 ? 12 : 42;
-			f.vx += (mx * moveSpeed - f.vx) * Math.min(1, accel * dt * .22);
-			f.vz += (mz * moveSpeed - f.vz) * Math.min(1, accel * dt * .22);
+			const boostMul = f.boosting ? 1.62 : 1;
+			const moveSpeed = (10.8 + Math.min(2.4, (f.level - 1) * .22)) * heroPreset.speedMultiplier * (f.speedBonusMult ?? 1) * slowMul * hasteMul * boostMul;
+			const accel = f.dashTimer > 0 ? 12 : f.boosting ? 32 : 42;
+			const driveX = moveLen > .05 ? mx : f.boosting ? Math.sin(f.facing) : 0;
+			const driveZ = moveLen > .05 ? mz : f.boosting ? Math.cos(f.facing) : 0;
+			f.vx += (driveX * moveSpeed - f.vx) * Math.min(1, accel * dt * .22);
+			f.vz += (driveZ * moveSpeed - f.vz) * Math.min(1, accel * dt * .22);
 			if (typeof input.aimAngle === "number" && !Number.isNaN(input.aimAngle)) {
 				const diff = angleDiff(input.aimAngle, f.facing);
 				f.facing = normalizeAngle(f.facing + diff * Math.min(1, dt * 18));
@@ -63988,6 +64374,7 @@ var GameSimulation = class {
 				f.smashCooldown = 2.4 * cdMul;
 				f.swingCooldown = Math.max(f.swingCooldown, .36);
 				this.performHeroSpecial(f);
+				this.strikeRocketBallFromAttack(f, true);
 			} else if (!executedDashSuper && input.swing && f.swingCooldown <= 0 && f.stamina >= 9) {
 				const sw = getSpecialWeaponPreset(f.specialWeaponId);
 				f.stamina -= sw ? 8 : 10;
@@ -64246,6 +64633,7 @@ var GameSimulation = class {
 					f.vx += fx * 4.4;
 					f.vz += fz * 4.4;
 					this.performAttack(f, false);
+					this.strikeRocketBallFromAttack(f, false);
 					if (sw?.id === "plasma_katana" || sw?.id === "frostbite_claymore") {
 						const waveSpd = 32;
 						this.projectiles.push({
@@ -64269,7 +64657,7 @@ var GameSimulation = class {
 			f.vx *= friction;
 			f.vz *= friction;
 		}
-		if (moveLen < .05 && f.dashTimer <= 0) {
+		if (moveLen < .05 && f.dashTimer <= 0 && !f.boosting) {
 			const drag = Math.exp(-5.4 * dt);
 			f.vx *= drag;
 			f.vz *= drag;
@@ -66707,6 +67095,268 @@ var GameSimulation = class {
 			}
 		} else this.centerTickAccum = 0;
 	}
+	trySupersonicDemo(attacker, victim) {
+		const pairKey = `${attacker.id}->${victim.id}`;
+		if ((this.supersonicDemoCooldown.get(pairKey) ?? 0) > 0) return;
+		this.supersonicDemoCooldown.set(pairKey, 1.4);
+		const dx = victim.x - attacker.x;
+		const dz = victim.z - attacker.z;
+		const d = Math.max(.01, Math.hypot(dx, dz));
+		const nx = dx / d;
+		const nz = dz / d;
+		const demoDmg = Math.max(85, Math.round(attacker.attackPower * 1.35));
+		victim.hp -= demoDmg;
+		victim.hitFlashTimer = .24;
+		victim.stunTimer = Math.max(victim.stunTimer, .55);
+		victim.vx += nx * 24;
+		victim.vz += nz * 24;
+		victim.jumpVy = Math.max(victim.jumpVy ?? 0, 8.5);
+		this.emitEvent({
+			type: "supersonic_demo",
+			x: victim.x,
+			z: victim.z,
+			actorId: attacker.id,
+			targetId: victim.id,
+			damage: demoDmg,
+			team: attacker.team,
+			comicWord: "تخریب سوپرسونیک! 💥"
+		});
+		if (victim.hp <= 0) this.handleFighterDefeated(attacker, victim);
+	}
+	strikeRocketBallFromAttack(f, isSmash) {
+		const ball = this.rocketBall;
+		if (!ball || ball.respawnTimer > 0) return;
+		const dx = ball.x - f.x;
+		const dz = ball.z - f.z;
+		const dist = Math.hypot(dx, dz);
+		if (dist > (isSmash ? 6.4 : 4.7)) return;
+		if (Math.abs(ball.y - ((f.jumpY ?? 0) + 1.1)) > 3.6) return;
+		const fx = Math.sin(f.facing);
+		const fz = Math.cos(f.facing);
+		const dirX = dist > .25 ? dx / dist * .45 + fx * .55 : fx;
+		const dirZ = dist > .25 ? dz / dist * .45 + fz * .55 : fz;
+		const len = Math.max(.01, Math.hypot(dirX, dirZ));
+		const aerialBonus = (f.jumpY ?? 0) > .35 ? 1.24 : 1;
+		const boostBonus = f.boosting ? 1.28 : 1;
+		const power = (isSmash ? 34 : 25) * aerialBonus * boostBonus;
+		ball.vx = dirX / len * power + f.vx * .35;
+		ball.vz = dirZ / len * power + f.vz * .35;
+		ball.vy = Math.max(ball.vy, (isSmash ? 11.5 : 7.8) * aerialBonus);
+		ball.lastTouchTeam = f.team;
+		ball.lastTouchId = f.id;
+		ball.lastTouchName = f.name;
+		this.emitEvent({
+			type: "ball_hit",
+			x: ball.x,
+			z: ball.z,
+			actorId: f.id,
+			team: f.team,
+			amount: Math.round(power),
+			comicWord: isSmash ? "شوت موشکی! 🚀" : (f.jumpY ?? 0) > .35 ? "ضربه هوایی!" : void 0
+		});
+	}
+	updateBoostPads(dt) {
+		for (const pad of this.boostPads) {
+			if (!pad.active) {
+				pad.respawnTimer -= dt;
+				if (pad.respawnTimer <= 0) {
+					pad.active = true;
+					pad.respawnTimer = 0;
+				}
+				continue;
+			}
+			for (const f of this.fighters) {
+				if (!f.alive) continue;
+				if ((f.boost ?? 0) >= 99.5) continue;
+				if (distSq(f.x, f.z, pad.x, pad.z) <= 2.35 * 2.35) {
+					f.boost = Math.min(100, (f.boost ?? 0) + 55);
+					pad.active = false;
+					pad.respawnTimer = 9.5;
+					this.emitEvent({
+						type: "boost_pickup",
+						x: pad.x,
+						z: pad.z,
+						actorId: f.id,
+						team: f.team,
+						amount: 55
+					});
+					break;
+				}
+			}
+		}
+	}
+	updateRocketBall(dt) {
+		const ball = this.rocketBall;
+		if (!ball) return;
+		if (ball.respawnTimer > 0) {
+			ball.respawnTimer -= dt;
+			if (ball.respawnTimer <= 0) {
+				ball.respawnTimer = 0;
+				ball.x = 0;
+				ball.y = 5.2;
+				ball.z = 0;
+				ball.vx = 0;
+				ball.vy = 0;
+				ball.vz = 0;
+				ball.spinX = 0;
+				ball.spinZ = 0;
+				ball.lastTouchTeam = null;
+				ball.lastTouchId = null;
+				ball.lastTouchName = null;
+			}
+			return;
+		}
+		ball.vy -= 23 * dt;
+		ball.x += ball.vx * dt;
+		ball.y += ball.vy * dt;
+		ball.z += ball.vz * dt;
+		if (ball.y < ball.radius) {
+			ball.y = ball.radius;
+			if (Math.abs(ball.vy) > 2.2) ball.vy = -ball.vy * .74;
+			else ball.vy = 0;
+			const rollDrag = Math.exp(-.55 * dt);
+			ball.vx *= rollDrag;
+			ball.vz *= rollDrag;
+		} else {
+			const airDrag = Math.exp(-.18 * dt);
+			ball.vx *= airDrag;
+			ball.vz *= airDrag;
+		}
+		ball.spinZ -= ball.vx * dt / Math.max(.5, ball.radius);
+		ball.spinX += ball.vz * dt / Math.max(.5, ball.radius);
+		for (const f of this.fighters) {
+			if (!f.alive) continue;
+			const dx = ball.x - f.x;
+			const dz = ball.z - f.z;
+			const minD = ball.radius + .95;
+			const d2 = dx * dx + dz * dz;
+			const fy = (f.jumpY ?? 0) + 1;
+			if (d2 < minD * minD && Math.abs(ball.y - fy) < 2.25) {
+				const d = Math.max(.01, Math.sqrt(d2));
+				const nx = dx / d;
+				const nz = dz / d;
+				ball.x = f.x + nx * minD;
+				ball.z = f.z + nz * minD;
+				const fSpeed = Math.hypot(f.vx, f.vz);
+				const kick = Math.max(12.5, fSpeed * (f.boosting ? 1.75 : 1.42));
+				ball.vx = nx * kick + f.vx * .45;
+				ball.vz = nz * kick + f.vz * .45;
+				if (f.boosting || (f.jumpY ?? 0) > .25 || fSpeed > 10) ball.vy = Math.max(ball.vy, f.boosting ? 9.5 : 6);
+				ball.lastTouchTeam = f.team;
+				ball.lastTouchId = f.id;
+				ball.lastTouchName = f.name;
+				if (kick > 16) this.emitEvent({
+					type: "ball_hit",
+					x: ball.x,
+					z: ball.z,
+					actorId: f.id,
+					team: f.team,
+					amount: Math.round(kick)
+				});
+			}
+		}
+		for (const hook of this.hooks) {
+			if (hook.returning || hook.hookedTargetId) continue;
+			if (distSq(hook.x, hook.z, ball.x, ball.z) <= (ball.radius + 1.2) ** 2 && ball.y < 5.5) {
+				const owner = this.fighters.find((item) => item.id === hook.ownerId);
+				if (owner) {
+					const dx = owner.x - ball.x;
+					const dz = owner.z - ball.z;
+					const d = Math.max(.1, Math.hypot(dx, dz));
+					ball.vx = dx / d * 26;
+					ball.vz = dz / d * 26;
+					ball.vy = Math.max(ball.vy, 7.5);
+					ball.lastTouchTeam = owner.team;
+					ball.lastTouchId = owner.id;
+					ball.lastTouchName = owner.name;
+					hook.returning = true;
+					this.emitEvent({
+						type: "ball_hit",
+						x: ball.x,
+						z: ball.z,
+						actorId: owner.id,
+						team: owner.team,
+						amount: 26,
+						comicWord: "قلاب توپ!"
+					});
+				}
+			}
+		}
+		for (const p of this.projectiles) if (distSq(p.x, p.z, ball.x, ball.z) <= (ball.radius + .85) ** 2 && ball.y < 3.6) {
+			const pSpd = Math.max(1, Math.hypot(p.vx, p.vz));
+			ball.vx += p.vx / pSpd * 7.5;
+			ball.vz += p.vz / pSpd * 7.5;
+			ball.vy = Math.max(ball.vy, 3.2);
+			const owner = this.fighters.find((item) => item.id === p.ownerId);
+			if (owner) {
+				ball.lastTouchTeam = owner.team;
+				ball.lastTouchId = owner.id;
+				ball.lastTouchName = owner.name;
+			}
+			p.life = 0;
+		}
+		const GOAL_LINE_X = 56.5;
+		if (Math.abs(ball.z) <= 6.4 && ball.y <= 6.6) {
+			if (ball.x >= GOAL_LINE_X || ball.x <= -56.5) {
+				const scoringTeam = ball.x >= GOAL_LINE_X ? "blue" : "red";
+				this.teamGoals[scoringTeam] = (this.teamGoals[scoringTeam] ?? 0) + 1;
+				const goalReward = 120;
+				const scorer = (ball.lastTouchTeam === scoringTeam && ball.lastTouchId ? this.fighters.find((f) => f.id === ball.lastTouchId) : null) ?? this.fighters.find((f) => f.team === scoringTeam && !f.isBot) ?? this.fighters.find((f) => f.team === scoringTeam);
+				if (scorer) this.grantSudo(scorer, goalReward);
+				else this.teamSudo[scoringTeam] += goalReward;
+				const gx = ball.x >= GOAL_LINE_X ? 57 : -57;
+				const gz = 0;
+				for (const f of this.fighters) {
+					if (!f.alive) continue;
+					const dx = f.x - gx;
+					const dz = f.z - gz;
+					const dist = Math.hypot(dx, dz);
+					if (dist < 28) {
+						const nx = dist > .01 ? dx / dist : gx > 0 ? -1 : 1;
+						const nz = dist > .01 ? dz / dist : 0;
+						const impulse = (1 - dist / 28) * 32 + 10;
+						f.vx += nx * impulse;
+						f.vz += nz * impulse;
+						f.jumpVy = Math.max(f.jumpVy ?? 0, 11.5);
+					}
+				}
+				this.emitEvent({
+					type: "goal_scored",
+					x: gx,
+					z: gz,
+					actorId: scorer?.id,
+					team: scoringTeam,
+					amount: goalReward,
+					scorerName: ball.lastTouchTeam === scoringTeam && ball.lastTouchName ? ball.lastTouchName : scorer?.name ?? (scoringTeam === "blue" ? "تیم یخ‌شکن" : "تیم آتشفشان"),
+					comicWord: "گُـــــل راکتی! ⚽🚀"
+				});
+				ball.respawnTimer = 2.4;
+				ball.vx = 0;
+				ball.vy = 0;
+				ball.vz = 0;
+				return;
+			}
+		}
+		const maxR = 69.4;
+		const distFromCenter = Math.hypot(ball.x, ball.z);
+		if (distFromCenter > maxR) {
+			const nx = ball.x / distFromCenter;
+			const nz = ball.z / distFromCenter;
+			ball.x = nx * maxR;
+			ball.z = nz * maxR;
+			const dot = ball.vx * nx + ball.vz * nz;
+			if (dot > 0) {
+				ball.vx -= 1.82 * dot * nx;
+				ball.vz -= 1.82 * dot * nz;
+			}
+		}
+		const spd = Math.hypot(ball.vx, ball.vz);
+		if (spd > 44) {
+			const sc = 44 / spd;
+			ball.vx *= sc;
+			ball.vz *= sc;
+		}
+	}
 	computeBotInput(bot, dt) {
 		const out = {
 			moveX: 0,
@@ -66715,7 +67365,9 @@ var GameSimulation = class {
 			smash: false,
 			dash: false,
 			hook: false,
-			rally: false
+			rally: false,
+			boost: false,
+			jump: false
 		};
 		if (!bot.alive || bot.stunTimer > 0) return out;
 		const prevPause = this.botActionPause.get(bot.id) ?? 0;
@@ -66792,6 +67444,30 @@ var GameSimulation = class {
 			out.moveZ = dz / d * moveScale;
 			return out;
 		}
+		if (this.rocketBall && this.rocketBall.respawnTimer <= 0) {
+			const ball = this.rocketBall;
+			const ballDist = Math.hypot(ball.x - bot.x, ball.z - bot.z);
+			if (ballDist < 15.5) {
+				const gdx = (bot.team === "blue" ? 57 : -57) - ball.x;
+				const gdz = 0 - ball.z;
+				const gd = Math.max(.1, Math.hypot(gdx, gdz));
+				const approachX = ball.x - gdx / gd * 2;
+				const approachZ = ball.z - gdz / gd * 2;
+				const adx = (ballDist < 4.2 ? ball.x : approachX) - bot.x;
+				const adz = (ballDist < 4.2 ? ball.z : approachZ) - bot.z;
+				const ad = Math.max(.1, Math.hypot(adx, adz));
+				out.moveX = adx / ad * moveScale;
+				out.moveZ = adz / ad * moveScale;
+				out.aimAngle = Math.atan2(gdx, gdz);
+				if ((bot.boost ?? 0) > 22 && ballDist < 11) out.boost = true;
+				if (ballDist < 4.5 && ball.y > 2.4 && (bot.jumpY ?? 0) <= .02 && this.rand() < dt * 2.2) out.jump = true;
+				if (ballDist < 4.6 && actionPause <= 0 && bot.swingCooldown <= 0) {
+					out.swing = true;
+					this.botActionPause.set(bot.id, nextReactionDelay());
+				}
+				return out;
+			}
+		}
 		let targetX = 0;
 		let targetZ = 0;
 		let targetRadius = 1;
@@ -66847,6 +67523,7 @@ var GameSimulation = class {
 				out.hook = true;
 				this.botActionPause.set(bot.id, nextReactionDelay());
 			} else if (d > 15 && bot.dashCooldown <= 0 && bot.stamina > 50 && this.rand() < dt * .28 * skillMul) out.dash = true;
+			else if (d > 16 && (bot.boost ?? 0) > 35) out.boost = true;
 		} else {
 			out.aimAngle = Math.atan2(dx, dz) + aimJitter;
 			if (botIsRanged && d < 5 && isCombatTarget) {
@@ -66876,6 +67553,7 @@ var GameSimulation = class {
 			timeRemaining: this.timeRemaining,
 			teamSudo: { ...this.teamSudo },
 			teamKills: { ...this.teamKills },
+			teamGoals: { ...this.teamGoals },
 			killGoal: this.killGoal,
 			weather: { ...this.weather },
 			centerControlTeam: this.centerControlTeam,
@@ -66893,6 +67571,8 @@ var GameSimulation = class {
 			turret: this.turret ? { ...this.turret } : null,
 			strikes: this.strikes.map((s) => ({ ...s })),
 			airRaidWave: this.airRaidWave ? { ...this.airRaidWave } : null,
+			rocketBall: this.rocketBall ? { ...this.rocketBall } : null,
+			boostPads: this.boostPads.map((b) => ({ ...b })),
 			events
 		};
 	}
@@ -107000,6 +107680,7 @@ var SoundEngine = class {
 		this.unlock();
 		if (this.musicRunning || !this.ctx) return;
 		this.musicRunning = true;
+		this.trackIndex = Math.floor(Math.random() * ROCK_TRACK_NAMES.length);
 		this.musicStep = 0;
 		this.loopsOnCurrentTrack = 0;
 		this.nextNoteTime = this.ctx.currentTime + .06;
@@ -107041,7 +107722,7 @@ var SoundEngine = class {
 				this.musicStep = (this.musicStep + 1) % totalSteps;
 				if (this.musicStep === 0) {
 					this.loopsOnCurrentTrack++;
-					if (this.loopsOnCurrentTrack >= 3) {
+					if (this.loopsOnCurrentTrack >= 2) {
 						this.loopsOnCurrentTrack = 0;
 						this.trackIndex = (this.trackIndex + 1) % ROCK_TRACK_NAMES.length;
 					}
@@ -109906,6 +110587,145 @@ var SoundEngine = class {
 		blast.stop(t + 1.04);
 		this.hapticImpact(isAirstrike ? 85 : 55, isAirstrike ? 245 : 195);
 	}
+	/** Punchy Rocket Ball Strike */
+	playBallHit(power = 22) {
+		if (!this.ctx || !this.sfxGain || this.sfxMuted) return;
+		if (this.ctx.state !== "running") return;
+		const t = this.ctx.currentTime;
+		const intensity = Math.min(1.25, Math.max(.55, power / 26));
+		const osc = this.ctx.createOscillator();
+		const g = this.ctx.createGain();
+		osc.type = "triangle";
+		osc.frequency.setValueAtTime(195 * intensity, t);
+		osc.frequency.exponentialRampToValueAtTime(62, t + .16);
+		g.gain.setValueAtTime(.42 * intensity, t);
+		g.gain.exponentialRampToValueAtTime(.001, t + .18);
+		osc.connect(g).connect(this.sfxGain);
+		osc.start(t);
+		osc.stop(t + .19);
+	}
+	/** Futuristic Rocket Boost Pad Pickup */
+	playBoostPickup() {
+		if (!this.ctx || !this.sfxGain || this.sfxMuted) return;
+		if (this.ctx.state !== "running") return;
+		const t = this.ctx.currentTime;
+		[
+			523.25,
+			659.25,
+			880
+		].forEach((f, idx) => {
+			if (!this.ctx || !this.sfxGain) return;
+			const osc = this.ctx.createOscillator();
+			const g = this.ctx.createGain();
+			osc.type = "sine";
+			const start = t + idx * .045;
+			osc.frequency.setValueAtTime(f, start);
+			osc.frequency.exponentialRampToValueAtTime(f * 1.18, start + .12);
+			g.gain.setValueAtTime(.24, start);
+			g.gain.exponentialRampToValueAtTime(.001, start + .15);
+			osc.connect(g).connect(this.sfxGain);
+			osc.start(start);
+			osc.stop(start + .16);
+		});
+	}
+	/** Rocket Aerial Jump Thruster Puff */
+	playRocketJump() {
+		if (!this.ctx || !this.sfxGain || this.sfxMuted) return;
+		if (this.ctx.state !== "running") return;
+		const t = this.ctx.currentTime;
+		const osc = this.ctx.createOscillator();
+		const g = this.ctx.createGain();
+		osc.type = "sawtooth";
+		osc.frequency.setValueAtTime(160, t);
+		osc.frequency.exponentialRampToValueAtTime(420, t + .14);
+		const lp = this.ctx.createBiquadFilter();
+		lp.type = "lowpass";
+		lp.frequency.setValueAtTime(1200, t);
+		g.gain.setValueAtTime(.22, t);
+		g.gain.exponentialRampToValueAtTime(.001, t + .16);
+		osc.connect(lp).connect(g).connect(this.sfxGain);
+		osc.start(t);
+		osc.stop(t + .17);
+	}
+	/** Rocket League Supersonic Demolition Boom */
+	playSupersonicDemo() {
+		if (!this.ctx || !this.sfxGain || this.sfxMuted || !this.noiseBuffer) return;
+		if (this.ctx.state !== "running") return;
+		const t = this.ctx.currentTime;
+		const sub = this.ctx.createOscillator();
+		const sg = this.ctx.createGain();
+		sub.type = "sine";
+		sub.frequency.setValueAtTime(140, t);
+		sub.frequency.exponentialRampToValueAtTime(34, t + .35);
+		sg.gain.setValueAtTime(.55, t);
+		sg.gain.exponentialRampToValueAtTime(.001, t + .38);
+		sub.connect(sg).connect(this.sfxGain);
+		sub.start(t);
+		sub.stop(t + .4);
+		const blast = this.ctx.createBufferSource();
+		blast.buffer = this.noiseBuffer;
+		const bp = this.ctx.createBiquadFilter();
+		bp.type = "bandpass";
+		bp.frequency.setValueAtTime(1400, t);
+		bp.frequency.exponentialRampToValueAtTime(220, t + .35);
+		const bg = this.ctx.createGain();
+		bg.gain.setValueAtTime(.42, t);
+		bg.gain.exponentialRampToValueAtTime(.001, t + .38);
+		blast.connect(bp).connect(bg).connect(this.sfxGain);
+		blast.start(t);
+		blast.stop(t + .4);
+		this.hapticImpact(65, 220);
+	}
+	/** Epic Rocket League Stadium Goal Explosion + Horn Fanfare */
+	playGoalExplosion() {
+		if (!this.ctx || !this.sfxGain || this.sfxMuted || !this.noiseBuffer) return;
+		if (this.ctx.state !== "running") return;
+		const t = this.ctx.currentTime;
+		const sub = this.ctx.createOscillator();
+		const sg = this.ctx.createGain();
+		sub.type = "sine";
+		sub.frequency.setValueAtTime(125, t);
+		sub.frequency.exponentialRampToValueAtTime(28, t + .85);
+		sg.gain.setValueAtTime(.68, t);
+		sg.gain.exponentialRampToValueAtTime(.001, t + .9);
+		sub.connect(sg).connect(this.sfxGain);
+		sub.start(t);
+		sub.stop(t + .92);
+		const blast = this.ctx.createBufferSource();
+		blast.buffer = this.noiseBuffer;
+		const lp = this.ctx.createBiquadFilter();
+		lp.type = "lowpass";
+		lp.frequency.setValueAtTime(2600, t);
+		lp.frequency.exponentialRampToValueAtTime(160, t + .95);
+		const bg = this.ctx.createGain();
+		bg.gain.setValueAtTime(.52, t);
+		bg.gain.exponentialRampToValueAtTime(.001, t + 1);
+		blast.connect(lp).connect(bg).connect(this.sfxGain);
+		blast.start(t);
+		blast.stop(t + 1.04);
+		[
+			261.63,
+			392,
+			523.25
+		].forEach((freq) => {
+			if (!this.ctx || !this.sfxGain) return;
+			const horn = this.ctx.createOscillator();
+			const hg = this.ctx.createGain();
+			const hlp = this.ctx.createBiquadFilter();
+			horn.type = "sawtooth";
+			horn.frequency.setValueAtTime(freq, t + .08);
+			hlp.type = "lowpass";
+			hlp.frequency.setValueAtTime(1450, t + .08);
+			hg.gain.setValueAtTime(.001, t + .08);
+			hg.gain.linearRampToValueAtTime(.16, t + .16);
+			hg.gain.setValueAtTime(.16, t + .95);
+			hg.gain.exponentialRampToValueAtTime(.001, t + 1.45);
+			horn.connect(hlp).connect(hg).connect(this.sfxGain);
+			horn.start(t + .08);
+			horn.stop(t + 1.48);
+		});
+		this.hapticImpact(95, 255);
+	}
 	/** Pause/resume AudioContext when app is backgrounded to save phone battery */
 	setBackgroundPaused(paused) {
 		if (!this.ctx) return;
@@ -111376,6 +112196,7 @@ var _ndc = new Vector2();
 var _groundPlane = new Plane(new Vector3(0, 1, 0), 0);
 var _aimHit = new Vector3();
 var _lightningTintColor = new Color(0xcffafe);
+var _tmpCloudColor = new Color();
 function detectSoftwareGl() {
 	const gl = document.createElement("canvas").getContext("webgl2");
 	if (!gl) return true;
@@ -111389,6 +112210,7 @@ var IceArenaEngine = class {
 	constructor(container, onHudUpdate, onCloudsChange, onCloudsFrame) {
 		this.composer = null;
 		this.bloomPass = null;
+		this.cinematicPass = null;
 		this.frameId = 0;
 		this.disposed = false;
 		this.lastFrameTime = performance.now();
@@ -111445,9 +112267,18 @@ var IceArenaEngine = class {
 		this.baseFloorRoughness = .28;
 		this.baseFloorClearcoat = .48;
 		this.surfaceWetness = 0;
+		this.seaUniforms = {
+			uTime: { value: 0 },
+			uWaveAmp: { value: .36 }
+		};
+		this.puddleUniforms = {
+			uTime: { value: 0 },
+			uRainIntensity: { value: 0 }
+		};
 		this.puddles = [];
 		this.rainSplashes = [];
 		this.rainSplashAccum = 0;
+		this.waterDrips = [];
 		this.craters = [];
 		this.voxelClouds = [];
 		this.hearthFlames = [];
@@ -111484,6 +112315,8 @@ var IceArenaEngine = class {
 		this.edgeHook = false;
 		this.edgeMystic = false;
 		this.edgeRally = false;
+		this.edgeJump = false;
+		this.boostHeld = false;
 		this.pointerNdc = {
 			x: 0,
 			y: 0,
@@ -111499,13 +112332,25 @@ var IceArenaEngine = class {
 			active: false,
 			autoSwingAccum: 0
 		};
+		this.lastWorldAimAngle = 0;
 		this.autoAttackAccum = 0;
+		this.cameraMode = "topdown";
+		this.thirdPersonYaw = 0;
+		this.camTargetY = .45;
+		this.onCameraModeChange = null;
+		this.rocketBallGroup = null;
+		this.rocketBallGlowMat = null;
+		this.rocketBallShadow = null;
+		this.boostPadVisuals = /* @__PURE__ */ new Map();
 		this.victorySoundPlayed = false;
 		this.suspended = false;
 		this.tabHidden = false;
 		this.lastMenuRenderTime = 0;
 		this.smoothedDt = .0166;
 		this.frameCounter = 0;
+		this.lastPuddleWetness = -1;
+		this.slowFrameAccum = 0;
+		this.autoPerfStep = 0;
 		this.tick = () => {
 			if (this.disposed || this.suspended || this.tabHidden) return;
 			const now = performance.now();
@@ -111533,7 +112378,7 @@ var IceArenaEngine = class {
 						this.processEvents(this.currentSnapshot.events);
 					} else if (this.mode === "online" && this.onSendOnlineInput) {
 						this.onlineSendAccum += dt;
-						if (localInput.swing || localInput.smash || localInput.dash || localInput.hook || localInput.mystic || localInput.rally || Boolean(localInput.emote) || this.onlineSendAccum >= .048) {
+						if (localInput.swing || localInput.smash || localInput.dash || localInput.hook || localInput.mystic || localInput.rally || Boolean(localInput.jump) || Boolean(localInput.emote) || this.onlineSendAccum >= .048) {
 							this.onlineSendAccum = 0;
 							this.onSendOnlineInput(localInput);
 						}
@@ -111553,7 +112398,7 @@ var IceArenaEngine = class {
 						if (this.speakerFeed[i].life <= 0) this.speakerFeed.splice(i, 1);
 					}
 					this.hudThrottleAccum += dt;
-					const hudInterval = this.isMobile ? .095 : .06;
+					const hudInterval = this.isMobile ? .115 : .075;
 					if (this.hudThrottleAccum >= hudInterval || this.currentSnapshot.winner) {
 						this.hudThrottleAccum = 0;
 						this.onHudUpdate({
@@ -111565,11 +112410,25 @@ var IceArenaEngine = class {
 						});
 					}
 				}
+				if (!this.isSoftwareGl && rawDt > .031) {
+					this.slowFrameAccum += rawDt;
+					if (this.slowFrameAccum > 1.8 && this.autoPerfStep < 2) {
+						this.slowFrameAccum = 0;
+						this.autoPerfStep++;
+						const curPr = this.renderer.getPixelRatio();
+						const nextPr = Math.max(.85, curPr - .15);
+						if (nextPr < curPr - .02) this.renderer.setPixelRatio(nextPr);
+						if (this.autoPerfStep >= 2 && this.isMobile) {
+							this.renderer.shadowMap.enabled = false;
+							this.keyLight.castShadow = false;
+						}
+					}
+				} else if (this.slowFrameAccum > 0) this.slowFrameAccum = Math.max(0, this.slowFrameAccum - rawDt * .5);
 			}
 			this.updateParticlesAndEnvironment(dt);
 			this.updateCamera(dt);
 			this.updateSpeechClouds(dt);
-			if (this.isMobile && !this.isSoftwareGl && this.renderer.shadowMap.enabled && (this.frameCounter & 1) === 0) this.renderer.shadowMap.needsUpdate = true;
+			if (this.isMobile && !this.isSoftwareGl && this.renderer.shadowMap.enabled && this.frameCounter % 3 === 0) this.renderer.shadowMap.needsUpdate = true;
 			if (this.composer && this.bloomEnabled && !this.isSoftwareGl) this.composer.render();
 			else this.renderer.render(this.scene, this.camera);
 			if (!this.nativeReadyNotified) {
@@ -111606,7 +112465,12 @@ var IceArenaEngine = class {
 			else if (e.code === "KeyR") this.edgeMystic = true;
 			else if (e.code === "ShiftLeft" || e.code === "ShiftRight") this.edgeDash = true;
 			else if (e.code === "KeyF") this.edgeRally = true;
-			else if (e.code === "Digit1") this.edgeEmote = "laugh";
+			else if (e.code === "KeyJ") this.edgeJump = true;
+			else if (e.code === "KeyV") {
+				const nextMode = this.cameraMode === "third_person" ? "topdown" : "third_person";
+				this.setCameraMode(nextMode);
+				this.onCameraModeChange?.(nextMode);
+			} else if (e.code === "Digit1") this.edgeEmote = "laugh";
 			else if (e.code === "Digit2") this.edgeEmote = "oh_yes";
 			else if (e.code === "Digit3") this.edgeEmote = "help";
 		};
@@ -111615,6 +112479,7 @@ var IceArenaEngine = class {
 		};
 		this.handleBlur = () => {
 			this.heldKeys.clear();
+			this.boostHeld = false;
 		};
 		this.handlePointerMove = (e) => {
 			const rect = this.renderer.domElement.getBoundingClientRect();
@@ -111656,23 +112521,23 @@ var IceArenaEngine = class {
 		this.isSoftwareGl = detectSoftwareGl();
 		this.isMobile = typeof window !== "undefined" && (window.matchMedia?.("(pointer: coarse)").matches || Math.min(window.innerWidth, window.innerHeight) < 768) || false;
 		if (this.isMobile) {
-			this.maxParticles = 128;
-			this.maxSkateTrails = 48;
-			this.maxBloodDecals = 64;
-			this.snowCount = 48;
-			this.weatherCount = 105;
+			this.maxParticles = 76;
+			this.maxSkateTrails = 30;
+			this.maxBloodDecals = 36;
+			this.snowCount = 28;
+			this.weatherCount = 68;
 		}
 		this.renderer = new WebGLRenderer({
-			antialias: !this.isSoftwareGl,
+			antialias: !this.isSoftwareGl && !this.isMobile,
 			powerPreference: "high-performance",
 			stencil: false
 		});
 		this.renderer.outputColorSpace = SRGBColorSpace;
 		this.renderer.toneMapping = 4;
 		this.renderer.toneMappingExposure = 1.34;
-		this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.85 : 2));
+		this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.1 : 1.3));
 		this.renderer.shadowMap.enabled = !this.isSoftwareGl;
-		this.renderer.shadowMap.type = 2;
+		this.renderer.shadowMap.type = this.isMobile ? 1 : 2;
 		if (this.isMobile && !this.isSoftwareGl) {
 			this.renderer.shadowMap.autoUpdate = false;
 			this.renderer.shadowMap.needsUpdate = true;
@@ -111698,13 +112563,17 @@ var IceArenaEngine = class {
 		if (!this.isSoftwareGl && !this.isMobile) {
 			const composer = new EffectComposer(this.renderer);
 			composer.addPass(new RenderPass(this.scene, this.camera));
-			const bloom = new UnrealBloomPass(new Vector2(initW, initH), .28, .36, .9);
+			const bloom = new UnrealBloomPass(new Vector2(initW, initH), .3, .38, .88);
 			composer.addPass(bloom);
 			const cinematicPass = new ShaderPass({
 				uniforms: {
 					tDiffuse: { value: null },
-					uVignette: { value: .26 },
-					uContrast: { value: 1.05 }
+					uVignette: { value: .25 },
+					uContrast: { value: 1.06 },
+					uMotionBlur: { value: 0 },
+					uDofAmount: { value: .0018 },
+					uWetHaze: { value: 0 },
+					uBounceTint: { value: new Color(3718648) }
 				},
 				vertexShader: `
           varying vec2 vUv;
@@ -111717,14 +112586,50 @@ var IceArenaEngine = class {
           uniform sampler2D tDiffuse;
           uniform float uVignette;
           uniform float uContrast;
+          uniform float uMotionBlur;
+          uniform float uDofAmount;
+          uniform float uWetHaze;
+          uniform vec3 uBounceTint;
           varying vec2 vUv;
           void main() {
-            vec4 tex = texture2D(tDiffuse, vUv);
-            vec3 col = (tex.rgb - 0.5) * uContrast + 0.5;
-            vec2 d = vUv - 0.5;
-            float vig = smoothstep(0.92, 0.28, dot(d, d) * 1.45);
+            vec2 toCenter = vUv - 0.5;
+            float dist = length(toCenter);
+            vec4 baseTex = texture2D(tDiffuse, vUv);
+            vec3 col = baseTex.rgb;
+
+            // Subtle horizon Depth-of-Field softening at far top/bottom bands (keeps arena center razor sharp!)
+            float dofMask = smoothstep(0.32, 0.52, abs(vUv.y - 0.48)) * uDofAmount;
+            if (dofMask > 0.00015) {
+              vec3 dofCol = col * 0.40;
+              dofCol += texture2D(tDiffuse, vUv + vec2(dofMask, 0.0)).rgb * 0.15;
+              dofCol += texture2D(tDiffuse, vUv - vec2(dofMask, 0.0)).rgb * 0.15;
+              dofCol += texture2D(tDiffuse, vUv + vec2(0.0, dofMask)).rgb * 0.15;
+              dofCol += texture2D(tDiffuse, vUv - vec2(0.0, dofMask)).rgb * 0.15;
+              col = dofCol;
+            }
+
+            // Dynamic Radial Speed Motion Blur during Rocket Turbo Boost, Dash & High-Speed Sprint!
+            if (uMotionBlur > 0.001) {
+              vec2 dir = toCenter * uMotionBlur * (0.35 + dist * 1.45);
+              vec3 mb = col * 0.46;
+              mb += texture2D(tDiffuse, vUv - dir * 0.5).rgb * 0.24;
+              mb += texture2D(tDiffuse, vUv - dir * 1.0).rgb * 0.18;
+              mb += texture2D(tDiffuse, vUv - dir * 1.55).rgb * 0.12;
+              col = mb;
+            }
+
+            // Subtle Screen-Space Indirect Bounce GI lift in dark shadows + Rain Atmospheric Mist
+            float lum = dot(col, vec3(0.299, 0.587, 0.114));
+            col += uBounceTint * (1.0 - smoothstep(0.0, 0.48, lum)) * 0.032;
+            if (uWetHaze > 0.01) {
+              col = mix(col, col * 0.96 + uBounceTint * 0.055, uWetHaze * smoothstep(0.22, 0.72, dist));
+            }
+
+            // Cinematic ACES micro-contrast & soft edge vignette
+            col = (col - 0.5) * uContrast + 0.5;
+            float vig = smoothstep(0.94, 0.28, dot(toCenter, toCenter) * 1.42);
             col *= mix(1.0 - uVignette, 1.0, vig);
-            gl_FragColor = vec4(max(col, 0.0), tex.a);
+            gl_FragColor = vec4(max(col, 0.0), baseTex.a);
           }
         `
 			});
@@ -111732,8 +112637,9 @@ var IceArenaEngine = class {
 			composer.addPass(new OutputPass());
 			this.composer = composer;
 			this.bloomPass = bloom;
+			this.cinematicPass = cinematicPass;
 		}
-		const maxAniso = this.isMobile ? Math.min(8, this.renderer.capabilities.getMaxAnisotropy()) : this.renderer.capabilities.getMaxAnisotropy();
+		const maxAniso = this.isMobile ? Math.min(2, this.renderer.capabilities.getMaxAnisotropy()) : Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
 		this.textures = createVoxelTexturePack(maxAniso);
 		this.sharedCoinGeo = new CylinderGeometry(.48, .48, .16, 8).rotateX(Math.PI / 2);
 		this.sharedCoinMat = new MeshStandardMaterial({
@@ -111755,42 +112661,44 @@ var IceArenaEngine = class {
 		this.tick();
 	}
 	setupLighting() {
-		this.hemiLight = new HemisphereLight(0xd8f3ff, 2507622, .92);
+		this.hemiLight = new HemisphereLight(0xd8f3ff, 2507622, this.isMobile ? 1.06 : .92);
 		this.scene.add(this.hemiLight);
 		const key = new DirectionalLight(0xfff7e6, 2.55);
 		key.position.set(30, 50, 24);
 		key.castShadow = !this.isSoftwareGl;
-		const shadowRes = this.isMobile ? 1024 : 2048;
+		const shadowRes = this.isMobile ? 512 : 2048;
 		key.shadow.mapSize.width = shadowRes;
 		key.shadow.mapSize.height = shadowRes;
 		key.shadow.camera.near = 12;
-		key.shadow.camera.far = 130;
-		const d = this.isMobile ? 24 : 28;
+		key.shadow.camera.far = 120;
+		const d = this.isMobile ? 22 : 28;
 		key.shadow.camera.left = -d;
 		key.shadow.camera.right = d;
 		key.shadow.camera.top = d;
 		key.shadow.camera.bottom = -d;
-		key.shadow.bias = -4e-4;
+		key.shadow.bias = -45e-5;
 		key.shadow.normalBias = .028;
-		key.shadow.radius = this.isMobile ? 1.6 : 2.4;
+		key.shadow.radius = this.isMobile ? 1.2 : 2.6;
 		this.scene.add(key);
 		this.scene.add(key.target);
 		this.keyLight = key;
-		const rim = new DirectionalLight(8246268, 1.18);
+		const rim = new DirectionalLight(8246268, 1.15);
 		rim.position.set(-32, 26, -34);
 		this.scene.add(rim);
-		const warmFill = new DirectionalLight(0xfef08a, .36);
-		warmFill.position.set(-22, 18, 28);
-		this.scene.add(warmFill);
-		this.centerLight = new PointLight(0xfbbf24, 1.55, 28, 1.75);
+		this.centerLight = new PointLight(0xfbbf24, this.isMobile ? 1.35 : 1.55, 26, 1.75);
 		this.centerLight.position.set(0, 5.4, 0);
 		this.scene.add(this.centerLight);
-		const blueHearthLight = new PointLight(3718648, 1.32, 22, 1.85);
-		blueHearthLight.position.set(TEAM_META.blue.baseX, 3.6, TEAM_META.blue.baseZ);
-		this.scene.add(blueHearthLight);
-		const redHearthLight = new PointLight(0xf97316, 1.32, 22, 1.85);
-		redHearthLight.position.set(TEAM_META.red.baseX, 3.6, TEAM_META.red.baseZ);
-		this.scene.add(redHearthLight);
+		if (!this.isMobile) {
+			const warmFill = new DirectionalLight(0xfef08a, .36);
+			warmFill.position.set(-22, 18, 28);
+			this.scene.add(warmFill);
+			const blueHearthLight = new PointLight(3718648, 1.32, 22, 1.85);
+			blueHearthLight.position.set(TEAM_META.blue.baseX, 3.6, TEAM_META.blue.baseZ);
+			this.scene.add(blueHearthLight);
+			const redHearthLight = new PointLight(0xf97316, 1.32, 22, 1.85);
+			redHearthLight.position.set(TEAM_META.red.baseX, 3.6, TEAM_META.red.baseZ);
+			this.scene.add(redHearthLight);
+		}
 	}
 	buildEnvironment() {
 		const skyGeo = new SphereGeometry(260, 24, 16);
@@ -111814,34 +112722,58 @@ var IceArenaEngine = class {
 			this.scene.add(ribbon);
 			this.auroraMeshes.push(ribbon);
 		}
-		const seaGeo = new CircleGeometry(240, 48);
+		const seaGeo = new PlaneGeometry(460, 460, this.isMobile ? 20 : 38, this.isMobile ? 20 : 38);
 		seaGeo.rotateX(-Math.PI / 2);
 		this.seaMat = new MeshStandardMaterial({
 			color: 730437,
-			roughness: .24,
-			metalness: .28
+			roughness: .16,
+			metalness: .42,
+			envMapIntensity: 1.55
 		});
+		this.seaMat.onBeforeCompile = (shader) => {
+			shader.uniforms.uTime = this.seaUniforms.uTime;
+			shader.uniforms.uWaveAmp = this.seaUniforms.uWaveAmp;
+			shader.vertexShader = "uniform float uTime;\nuniform float uWaveAmp;\nvarying float vWaveHeight;\n" + shader.vertexShader.replace("#include <begin_vertex>", `
+          #include <begin_vertex>
+          float w1 = sin(transformed.x * 0.055 + uTime * 1.15) * cos(transformed.z * 0.048 - uTime * 0.85);
+          float w2 = sin((transformed.x + transformed.z) * 0.035 - uTime * 1.45) * 0.55;
+          float wave = (w1 + w2) * uWaveAmp;
+          transformed.y += wave;
+          vWaveHeight = wave;
+          `);
+			shader.fragmentShader = "varying float vWaveHeight;\n" + shader.fragmentShader.replace("#include <color_fragment>", `
+          #include <color_fragment>
+          float crest = smoothstep(0.18, 0.55, vWaveHeight);
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.38 + vec3(0.08, 0.16, 0.24), crest * 0.52);
+          `);
+		};
 		const sea = new Mesh(seaGeo, this.seaMat);
-		sea.position.y = -1.65;
+		sea.position.y = -1.75;
 		this.scene.add(sea);
 		const plateauGeo = new CylinderGeometry(72, 75.4, 2.3, 64);
-		this.iceTopMat = this.isSoftwareGl ? new MeshStandardMaterial({
+		this.iceTopMat = this.isSoftwareGl || this.isMobile ? new MeshStandardMaterial({
 			map: this.textures.realmFloors.glacier,
-			bumpMap: this.textures.floorBump,
-			bumpScale: .36,
+			normalMap: this.textures.floorNormal,
+			normalScale: new Vector2(.75, .75),
+			roughnessMap: this.textures.floorRoughness,
 			color: 0xf0f8ff,
 			roughness: .28,
-			metalness: .14
+			metalness: .14,
+			envMapIntensity: 1.05
 		}) : new MeshPhysicalMaterial({
 			map: this.textures.realmFloors.glacier,
-			bumpMap: this.textures.floorBump,
-			bumpScale: .42,
+			normalMap: this.textures.floorNormal,
+			normalScale: new Vector2(.92, .92),
+			roughnessMap: this.textures.floorRoughness,
 			color: 0xf0f8ff,
 			roughness: .28,
-			metalness: .12,
-			clearcoat: .52,
-			clearcoatRoughness: .16,
-			envMapIntensity: .95
+			metalness: .14,
+			clearcoat: .58,
+			clearcoatRoughness: .14,
+			iridescence: .16,
+			iridescenceIOR: 1.35,
+			specularIntensity: 1,
+			envMapIntensity: 1.15
 		});
 		this.cliffSideMat = new MeshStandardMaterial({
 			color: 3900100,
@@ -112045,9 +112977,10 @@ var IceArenaEngine = class {
 		this.scene.add(mountains);
 		this.scene.add(this.landmarkGroup);
 		this.scene.add(this.scatterGroup);
-		const cloudMat = new MeshStandardMaterial({
+		this.cloudMat = new MeshStandardMaterial({
 			color: 0xffffff,
-			roughness: .9,
+			roughness: .92,
+			metalness: .02,
 			transparent: true,
 			opacity: .72
 		});
@@ -112055,8 +112988,8 @@ var IceArenaEngine = class {
 			const cGroup = new Group();
 			const mainW = 9 + i % 4 * 4;
 			const mainD = 6 + (i + 2) % 3 * 3;
-			const b1 = new Mesh(new BoxGeometry(mainW, 1.8, mainD), cloudMat);
-			const b2 = new Mesh(new BoxGeometry(mainW * .65, 1.4, mainD * .7), cloudMat);
+			const b1 = new Mesh(new BoxGeometry(mainW, 1.8, mainD), this.cloudMat);
+			const b2 = new Mesh(new BoxGeometry(mainW * .65, 1.4, mainD * .7), this.cloudMat);
 			b2.position.set(mainW * .2, .9, .8);
 			cGroup.add(b1, b2);
 			cGroup.position.set(i * 37 % 160 - 80, 36 + i % 3 * 6, i * 53 % 160 - 80);
@@ -112131,22 +113064,59 @@ var IceArenaEngine = class {
 				18,
 				26,
 				6,
-				.82
+				.84
 			],
 			[
 				-2,
 				25,
 				22,
-				.72
+				.74
 			]
 		];
 		for (let i = 0; i < beamOffsets.length; i++) {
 			const [bx, by, bz, scale] = beamOffsets[i];
-			const beamGeo = new CylinderGeometry(3.2 * scale, 10.5 * scale, 56, 10, 1, true);
-			const beamMat = new MeshBasicMaterial({
-				color: 0xfef3c7,
+			const beamGeo = new CylinderGeometry(3.2 * scale, 11.2 * scale, 58, 16, 1, true);
+			const beamMat = new ShaderMaterial({
+				uniforms: {
+					uColor: { value: new Color(0xfef3c7) },
+					uOpacity: { value: .09 },
+					uTime: { value: 0 },
+					uSeed: { value: i * 1.73 }
+				},
+				vertexShader: `
+          varying vec2 vUv;
+          varying vec3 vNormalView;
+          varying vec3 vViewPos;
+          void main() {
+            vUv = uv;
+            vNormalView = normalize(normalMatrix * normal);
+            vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+            vViewPos = -mvPos.xyz;
+            gl_Position = projectionMatrix * mvPos;
+          }
+        `,
+				fragmentShader: `
+          uniform vec3 uColor;
+          uniform float uOpacity;
+          uniform float uTime;
+          uniform float uSeed;
+          varying vec2 vUv;
+          varying vec3 vNormalView;
+          varying vec3 vViewPos;
+          void main() {
+            vec3 viewDir = normalize(vViewPos);
+            float edgeFade = pow(abs(dot(normalize(vNormalView), viewDir)), 1.65);
+            float vertFade = smoothstep(0.0, 0.32, vUv.y) * smoothstep(1.0, 0.62, vUv.y);
+            // 3-step volumetric atmospheric dust scattering wisps
+            float wisp1 = sin(vUv.x * 18.84 + uTime * 0.45 + uSeed) * 0.5 + 0.5;
+            float wisp2 = sin(vUv.y * 12.0 - uTime * 0.65 + uSeed * 2.1) * 0.5 + 0.5;
+            float wisp3 = cos((vUv.x * 9.42 - vUv.y * 6.0) + uTime * 0.32) * 0.5 + 0.5;
+            float density = 0.55 + (wisp1 * 0.25 + wisp2 * 0.12 + wisp3 * 0.08);
+            float alpha = uOpacity * edgeFade * vertFade * density * 1.45;
+            gl_FragColor = vec4(uColor, alpha);
+          }
+        `,
 				transparent: true,
-				opacity: .085,
 				side: 2,
 				blending: 2,
 				depthWrite: false,
@@ -112174,6 +113144,102 @@ var IceArenaEngine = class {
 		this.lightningBolt.frustumCulled = false;
 		this.lightningBolt.visible = false;
 		this.scene.add(this.lightningBolt);
+		this.buildRocketLeagueArenaVisuals();
+	}
+	buildRocketLeagueArenaVisuals() {
+		const buildGoalGate = (xPos, faceDir, neonHex) => {
+			const gate = new Group();
+			gate.position.set(xPos, 0, 0);
+			const postMat = new MeshStandardMaterial({
+				color: 1976635,
+				metalness: .78,
+				roughness: .25
+			});
+			const neonMat = new MeshBasicMaterial({ color: neonHex });
+			const netMat = new MeshBasicMaterial({
+				color: neonHex,
+				transparent: true,
+				opacity: .2,
+				side: 2,
+				depthWrite: false
+			});
+			const halfW = 6.4;
+			const height = 6.4;
+			const depth = 4.6;
+			const backX = -faceDir * depth;
+			const postGeo = new BoxGeometry(.62, height, .62);
+			const leftPost = new Mesh(postGeo, postMat);
+			leftPost.position.set(0, height * .5, -6.4);
+			gate.add(leftPost);
+			const rightPost = new Mesh(postGeo, postMat);
+			rightPost.position.set(0, height * .5, halfW);
+			gate.add(rightPost);
+			const crossbar = new Mesh(new BoxGeometry(.66, .66, 13.46), postMat);
+			crossbar.position.set(0, height, 0);
+			gate.add(crossbar);
+			const stripVGeo = new BoxGeometry(.24, 6.1000000000000005, .24);
+			const leftStrip = new Mesh(stripVGeo, neonMat);
+			leftStrip.position.set(faceDir * .25, height * .5, -6.4);
+			gate.add(leftStrip);
+			const rightStrip = new Mesh(stripVGeo, neonMat);
+			rightStrip.position.set(faceDir * .25, height * .5, halfW);
+			gate.add(rightStrip);
+			const topStrip = new Mesh(new BoxGeometry(.24, .24, halfW * 2), neonMat);
+			topStrip.position.set(faceDir * .25, height, 0);
+			gate.add(topStrip);
+			const lineBar = new Mesh(new BoxGeometry(.42, .06, halfW * 2), neonMat);
+			lineBar.position.set(0, .04, 0);
+			gate.add(lineBar);
+			const backNet = new Mesh(new PlaneGeometry(halfW * 2, height), netMat);
+			backNet.position.set(backX, height * .5, 0);
+			backNet.rotation.y = Math.PI * .5;
+			gate.add(backNet);
+			const roofNet = new Mesh(new PlaneGeometry(depth, halfW * 2), netMat);
+			roofNet.position.set(backX * .5, height, 0);
+			roofNet.rotation.x = Math.PI * .5;
+			gate.add(roofNet);
+			const sideNetGeo = new PlaneGeometry(depth, height);
+			const leftNet = new Mesh(sideNetGeo, netMat);
+			leftNet.position.set(backX * .5, height * .5, -6.4);
+			gate.add(leftNet);
+			const rightNet = new Mesh(sideNetGeo, netMat);
+			rightNet.position.set(backX * .5, height * .5, halfW);
+			gate.add(rightNet);
+			this.scene.add(gate);
+		};
+		buildGoalGate(-57, 1, 2282478);
+		buildGoalGate(57, -1, 0xf43f5e);
+		const ballGroup = new Group();
+		const ballCore = new Mesh(new IcosahedronGeometry(1.52, 1), new MeshStandardMaterial({
+			color: 0xe2e8f0,
+			metalness: .72,
+			roughness: .22
+		}));
+		ballCore.castShadow = !this.isMobile;
+		ballGroup.add(ballCore);
+		this.rocketBallGlowMat = new MeshBasicMaterial({
+			color: 3718648,
+			wireframe: true,
+			transparent: true,
+			opacity: .9
+		});
+		const ballCage = new Mesh(new IcosahedronGeometry(1.59, 1), this.rocketBallGlowMat);
+		ballGroup.add(ballCage);
+		const ballEqu = new Mesh(new TorusGeometry(1.56, .08, 6, 20), this.rocketBallGlowMat);
+		ballGroup.add(ballEqu);
+		ballGroup.visible = false;
+		this.rocketBallGroup = ballGroup;
+		this.scene.add(ballGroup);
+		this.rocketBallShadow = new Mesh(new CircleGeometry(1.75, 20), new MeshBasicMaterial({
+			color: 132631,
+			transparent: true,
+			opacity: .42,
+			depthWrite: false
+		}));
+		this.rocketBallShadow.rotation.x = -Math.PI * .5;
+		this.rocketBallShadow.position.y = .05;
+		this.rocketBallShadow.visible = false;
+		this.scene.add(this.rocketBallShadow);
 	}
 	applyRealm(realm) {
 		this.currentRealm = realm;
@@ -112198,8 +113264,10 @@ var IceArenaEngine = class {
 			this.sunCoreMat.color.setHex(sunCoreHex);
 			this.sunHaloMat.color.setHex(sunHaloHex);
 			this.realmSunMaxOpacity = realm === "graveyard" ? .045 : realm === "storm_temple" || realm === "world_war" ? .058 : realm === "desert" ? .115 : realm === "volcano" ? .075 : .088;
-			for (const bm of this.sunBeamMats) bm.color.setHex(sunHaloHex);
+			for (const bm of this.sunBeamMats) bm.uniforms.uColor.value.setHex(sunHaloHex);
 		}
+		if (this.cinematicPass) this.cinematicPass.uniforms.uBounceTint.value.setHex(cfg.hemiGroundHex);
+		this.seaUniforms.uWaveAmp.value = realm === "volcano" || realm === "storm_temple" ? .56 : realm === "glacier" || realm === "citadel" ? .24 : .38;
 		if (this.isMobile && !this.isSoftwareGl) this.renderer.shadowMap.needsUpdate = true;
 		this.iceTopMat.map = this.textures.realmFloors[realm];
 		this.iceTopMat.color.setHex(realm === "volcano" ? 0xf0eae6 : realm === "crystal_forest" ? 0xf0ffd6 : realm === "citadel" ? 0xedf4fc : realm === "candy_land" ? 0xfff0f7 : realm === "graveyard" ? 0xe2e8f8 : realm === "desert" ? 0xfff7dc : realm === "storm_temple" ? 0xe0f2fe : realm === "world_war" ? 0xebe4d6 : 0xf0f8ff);
@@ -112350,10 +113418,10 @@ var IceArenaEngine = class {
 	}
 	applySettings(settings) {
 		this.camZoomHeight = MathUtils.clamp(settings.cameraZoom, 20, 34);
-		this.bloomEnabled = settings.bloom && !this.isMobile;
+		this.bloomEnabled = settings.bloom && settings.quality === "high" && !this.isMobile;
 		if (this.bloomPass) this.bloomPass.strength = this.bloomEnabled ? .28 : 0;
 		if (!this.isSoftwareGl) {
-			const dprCap = this.isMobile ? settings.quality === "high" ? 1.85 : settings.quality === "medium" ? 1.35 : 1 : settings.quality === "high" ? 2 : settings.quality === "medium" ? 1.55 : 1.15;
+			const dprCap = this.isMobile ? settings.quality === "high" ? 1.4 : settings.quality === "medium" ? 1.1 : .85 : settings.quality === "high" ? 1.65 : settings.quality === "medium" ? 1.25 : 1;
 			this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
 			const useShadows = settings.quality !== "fast";
 			this.renderer.shadowMap.enabled = useShadows;
@@ -112590,14 +113658,14 @@ var IceArenaEngine = class {
 		});
 		this.scene.add(this.weatherMesh);
 		const puddleCount = this.isMobile ? 16 : 28;
-		const pudGeo = new CircleGeometry(1, 16).rotateX(-Math.PI / 2);
+		const pudGeo = new CircleGeometry(1, 20).rotateX(-Math.PI / 2);
 		this.puddleMat = new MeshPhysicalMaterial({
 			color: 3718648,
-			roughness: .04,
-			metalness: .36,
+			roughness: .03,
+			metalness: .42,
 			clearcoat: 1,
-			clearcoatRoughness: .03,
-			envMapIntensity: 2,
+			clearcoatRoughness: .02,
+			envMapIntensity: 2.35,
 			transparent: true,
 			opacity: 0,
 			depthWrite: false,
@@ -112605,6 +113673,23 @@ var IceArenaEngine = class {
 			polygonOffsetFactor: -1,
 			polygonOffsetUnits: -1
 		});
+		this.puddleMat.onBeforeCompile = (shader) => {
+			shader.uniforms.uTime = this.puddleUniforms.uTime;
+			shader.uniforms.uRainIntensity = this.puddleUniforms.uRainIntensity;
+			shader.vertexShader = "varying vec2 vPuddleUv;\n" + shader.vertexShader.replace("#include <uv_vertex>", "#include <uv_vertex>\nvPuddleUv = uv;");
+			shader.fragmentShader = "uniform float uTime;\nuniform float uRainIntensity;\nvarying vec2 vPuddleUv;\n" + shader.fragmentShader.replace("#include <color_fragment>", `
+          #include <color_fragment>
+          vec2 p = vPuddleUv - 0.5;
+          float r = length(p);
+          float edgeMask = smoothstep(0.5, 0.34, r);
+          // Concentric animated raindrop ripples & glossy sky Fresnel sheen!
+          float rip1 = sin(length(p - vec2(0.14, 0.08)) * 34.0 - uTime * 9.5) * 0.5 + 0.5;
+          float rip2 = sin(length(p + vec2(0.16, 0.12)) * 28.0 - uTime * 7.8 + 1.9) * 0.5 + 0.5;
+          float rippleGlow = smoothstep(0.78, 0.98, max(rip1, rip2)) * uRainIntensity * 0.38;
+          diffuseColor.rgb += vec3(0.68, 0.9, 1.0) * rippleGlow;
+          diffuseColor.a *= edgeMask;
+          `);
+		};
 		this.puddleMesh = new InstancedMesh(pudGeo, this.puddleMat, puddleCount);
 		this.puddleMesh.frustumCulled = false;
 		this.puddleMesh.visible = false;
@@ -112623,12 +113708,12 @@ var IceArenaEngine = class {
 		}
 		this.puddleMesh.instanceMatrix.needsUpdate = true;
 		this.scene.add(this.puddleMesh);
-		const splashCount = this.isMobile ? 24 : 48;
+		const splashCount = this.isMobile ? 28 : 56;
 		const splashGeo = new RingGeometry(.55, .88, 12).rotateX(-Math.PI / 2);
 		const splashMat = new MeshBasicMaterial({
 			color: 0xe0f2fe,
 			transparent: true,
-			opacity: .58,
+			opacity: .62,
 			depthWrite: false,
 			side: 2
 		});
@@ -112649,6 +113734,139 @@ var IceArenaEngine = class {
 		}
 		this.rainSplashMesh.instanceMatrix.needsUpdate = true;
 		this.scene.add(this.rainSplashMesh);
+		const dripSources = [
+			[
+				-57,
+				6.2,
+				-5
+			],
+			[
+				-57,
+				6.2,
+				-2.5
+			],
+			[
+				-57,
+				6.2,
+				0
+			],
+			[
+				-57,
+				6.2,
+				2.5
+			],
+			[
+				-57,
+				6.2,
+				5
+			],
+			[
+				57,
+				6.2,
+				-5
+			],
+			[
+				57,
+				6.2,
+				-2.5
+			],
+			[
+				57,
+				6.2,
+				0
+			],
+			[
+				57,
+				6.2,
+				2.5
+			],
+			[
+				57,
+				6.2,
+				5
+			],
+			[
+				TEAM_META.blue.baseX - 1.8,
+				3.8,
+				-2.2
+			],
+			[
+				TEAM_META.blue.baseX + 1.8,
+				3.8,
+				2.2
+			],
+			[
+				TEAM_META.blue.baseX - 4.2,
+				5.8,
+				-4.8
+			],
+			[
+				TEAM_META.blue.baseX - 4.2,
+				5.8,
+				4.8
+			],
+			[
+				TEAM_META.red.baseX - 1.8,
+				3.8,
+				-2.2
+			],
+			[
+				TEAM_META.red.baseX + 1.8,
+				3.8,
+				2.2
+			],
+			[
+				TEAM_META.red.baseX + 4.2,
+				5.8,
+				-4.8
+			],
+			[
+				TEAM_META.red.baseX + 4.2,
+				5.8,
+				4.8
+			]
+		];
+		for (let i = 0; i < 6; i++) {
+			const a = i / 6 * Math.PI * 2 + .52;
+			const lx = Math.cos(a) * 38;
+			const lz = Math.sin(a) * 38;
+			dripSources.push([
+				lx + .9,
+				6,
+				lz
+			], [
+				lx - .9,
+				6,
+				lz
+			]);
+		}
+		const dripCount = this.isMobile ? Math.min(20, dripSources.length) : dripSources.length;
+		const dripGeo = new BoxGeometry(.08, .34, .08);
+		const dripMat = new MeshBasicMaterial({
+			color: 0xbae6fd,
+			transparent: true,
+			opacity: .78,
+			depthWrite: false
+		});
+		this.waterDripMesh = new InstancedMesh(dripGeo, dripMat, dripCount);
+		this.waterDripMesh.frustumCulled = false;
+		this.waterDripMesh.visible = false;
+		this.waterDripMesh.instanceMatrix.setUsage(DynamicDrawUsage);
+		for (let i = 0; i < dripCount; i++) {
+			const [dx, dy, dz] = dripSources[i % dripSources.length];
+			this.waterDrips.push({
+				x: dx,
+				y: dy,
+				z: dz,
+				startY: dy,
+				vy: 0,
+				delay: Math.random() * 1.6
+			});
+			_mat4.makeScale(0, 0, 0);
+			this.waterDripMesh.setMatrixAt(i, _mat4);
+		}
+		this.waterDripMesh.instanceMatrix.needsUpdate = true;
+		this.scene.add(this.waterDripMesh);
 		const craterCount = this.isMobile ? 20 : 36;
 		const craterGeo = new CircleGeometry(1, 14).rotateX(-Math.PI / 2);
 		const craterMat = new MeshStandardMaterial({
@@ -112680,6 +113898,16 @@ var IceArenaEngine = class {
 		}
 		this.craterMesh.instanceMatrix.needsUpdate = true;
 		this.scene.add(this.craterMesh);
+	}
+	spawnRainSplashAt(x, z, maxSize = .72) {
+		const slot = this.rainSplashes.find((s) => !s.active);
+		if (!slot) return;
+		slot.active = true;
+		slot.x = x;
+		slot.z = z;
+		slot.maxLife = .26 + Math.random() * .14;
+		slot.life = slot.maxLife;
+		slot.maxSize = maxSize;
 	}
 	spawnBlastCrater(x, z, radius) {
 		let slot = this.craters.find((c) => !c.active);
@@ -112824,6 +114052,24 @@ var IceArenaEngine = class {
 		else if (action === "hook") this.edgeHook = true;
 		else if (action === "mystic") this.edgeMystic = true;
 		else if (action === "rally") this.edgeRally = true;
+		else if (action === "jump") this.edgeJump = true;
+	}
+	setBoostHeld(held) {
+		if (held) soundEngine.unlock();
+		this.boostHeld = held;
+	}
+	setCameraMode(mode) {
+		this.cameraMode = mode;
+		if (mode === "third_person") {
+			const me = this.heroVisualPos.get(this.localPlayerId) ?? this.currentSnapshot?.fighters.find((f) => f.id === this.localPlayerId);
+			if (me) this.thirdPersonYaw = me.facing;
+		}
+	}
+	getCameraMode() {
+		return this.cameraMode;
+	}
+	setOnCameraModeChange(cb) {
+		this.onCameraModeChange = cb;
 	}
 	triggerEmote(emote) {
 		soundEngine.unlock();
@@ -112832,9 +114078,20 @@ var IceArenaEngine = class {
 	snapCameraToLocalPlayer() {
 		const me = this.currentSnapshot?.fighters.find((f) => f.id === this.localPlayerId);
 		if (me) {
-			this.camTarget.set(me.x, 0, me.z);
-			this.camera.position.set(me.x, this.camZoomHeight, me.z + this.camZoomHeight * .72);
-			this.camera.lookAt(this.camTarget);
+			this.thirdPersonYaw = me.facing;
+			if (this.cameraMode === "third_person") {
+				const backDist = MathUtils.clamp(this.camZoomHeight * .42, 8.8, 13.5);
+				const camH = MathUtils.clamp(this.camZoomHeight * .21, 4.5, 6.2);
+				this.camTarget.set(me.x + Math.sin(this.thirdPersonYaw) * 4.6, 1.85, me.z + Math.cos(this.thirdPersonYaw) * 4.6);
+				this.camTargetY = 1.85;
+				this.camera.position.set(me.x - Math.sin(this.thirdPersonYaw) * backDist, camH, me.z - Math.cos(this.thirdPersonYaw) * backDist);
+				this.camera.lookAt(this.camTarget);
+			} else {
+				this.camTarget.set(me.x, 0, me.z);
+				this.camTargetY = .45;
+				this.camera.position.set(me.x, this.camZoomHeight, me.z + this.camZoomHeight * .72);
+				this.camera.lookAt(this.camTarget);
+			}
 		}
 	}
 	clearDynamicEntities() {
@@ -113499,21 +114756,72 @@ var IceArenaEngine = class {
 			else if (ev.type === "weather_change" && ev.phraseFa) {
 				const localF = this.currentSnapshot?.fighters.find((f) => f.id === this.localPlayerId);
 				if (localF) this.spawnSpeechCloud(ev.phraseFa, "#7dd3fc", 2.6, localF.id, localF.x, 3.6, localF.z);
+			} else if (ev.type === "goal_scored") {
+				const col = ev.team === "blue" ? 2282478 : 0xf43f5e;
+				this.spawnBurst(ev.x, 2.8, ev.z, 36, col, 22, 1.5, 11);
+				this.spawnBurst(ev.x, 3.2, ev.z, 22, 0xfacc15, 18, 1.3, 10);
+				this.spawnShockwave(ev.x, ev.z, col, 22, .72);
+				this.spawnShockwave(ev.x, ev.z, 0xfef08a, 13, .52);
+				this.shakeIntensity = 1.85;
+				soundEngine.playGoalExplosion();
+				const goalText = `${ev.scorerName ? `${ev.scorerName}: ` : ""}گُـل راکتی! ⚽🚀 (+۱۲۰ سودو)`;
+				const localF = this.currentSnapshot?.fighters.find((f) => f.id === this.localPlayerId);
+				if (localF) this.spawnSpeechCloud(goalText, "#fde047", 3.4, localF.id, localF.x, 3.9, localF.z);
+				this.pushSpeakerFeed(ev.actorId, goalText, ev.team === "blue" ? "#22d3ee" : "#fb7185");
+			} else if (ev.type === "ball_hit") {
+				const col = ev.team === "blue" ? 3718648 : ev.team === "red" ? 0xfb7185 : 0xfacc15;
+				this.spawnBurst(ev.x, 1.6, ev.z, 10, col, 11, .85, 6);
+				soundEngine.playBallHit(ev.amount ?? 22);
+				if (ev.comicWord) this.spawnSpeechCloud(ev.comicWord, "#38bdf8", 1.5, void 0, ev.x, 2.9, ev.z);
+			} else if (ev.type === "boost_pickup") {
+				this.spawnBurst(ev.x, 1.2, ev.z, 12, 0xf97316, 8, .85, 6, ev.actorId);
+				this.spawnShockwave(ev.x, ev.z, 0xfbbf24, 3.2, .32);
+				if (involvesLocal) soundEngine.playBoostPickup();
+			} else if (ev.type === "rocket_jump") {
+				this.spawnBurst(ev.x, .4, ev.z, 8, 8246268, 6.5, .65, 3);
+				if (involvesLocal) soundEngine.playRocketJump();
+			} else if (ev.type === "supersonic_demo") {
+				this.spawnBurst(ev.x, 1.6, ev.z, 26, 0xf97316, 17, 1.25, 9);
+				this.spawnShockwave(ev.x, ev.z, 0xfacc15, 7.5, .42);
+				soundEngine.playSupersonicDemo();
+				if (involvesLocal) this.shakeIntensity = Math.min(1.85, Math.max(this.shakeIntensity, 1.45));
+				this.spawnSpeechCloud(ev.comicWord || "تخریب سوپرسونیک! 💥", "#fb923c", 2, ev.targetId, ev.x, 3.4, ev.z);
 			}
 		}
 	}
 	collectLocalInput(dt) {
-		let moveX = this.touchMove.x;
-		let moveZ = this.touchMove.z;
-		if (this.heldKeys.has("KeyA") || this.heldKeys.has("ArrowLeft")) moveX -= 1;
-		if (this.heldKeys.has("KeyD") || this.heldKeys.has("ArrowRight")) moveX += 1;
-		if (this.heldKeys.has("KeyW") || this.heldKeys.has("ArrowUp")) moveZ -= 1;
-		if (this.heldKeys.has("KeyS") || this.heldKeys.has("ArrowDown")) moveZ += 1;
+		let rawMoveX = this.touchMove.x;
+		let rawMoveZ = this.touchMove.z;
+		if (this.heldKeys.has("KeyA") || this.heldKeys.has("ArrowLeft")) rawMoveX -= 1;
+		if (this.heldKeys.has("KeyD") || this.heldKeys.has("ArrowRight")) rawMoveX += 1;
+		if (this.heldKeys.has("KeyW") || this.heldKeys.has("ArrowUp")) rawMoveZ -= 1;
+		if (this.heldKeys.has("KeyS") || this.heldKeys.has("ArrowDown")) rawMoveZ += 1;
 		let aimAngle;
 		const me = this.currentSnapshot?.fighters.find((f) => f.id === this.localPlayerId);
+		const inThirdPerson = this.cameraMode === "third_person" && !me?.mountedTurretId;
+		let moveX = rawMoveX;
+		let moveZ = rawMoveZ;
+		if (inThirdPerson) {
+			const inRight = rawMoveX;
+			const inForward = -rawMoveZ;
+			const sinY = Math.sin(this.thirdPersonYaw);
+			const cosY = Math.cos(this.thirdPersonYaw);
+			moveX = inForward * sinY - inRight * cosY;
+			moveZ = inForward * cosY + inRight * sinY;
+			if (Math.abs(inRight) > .14) this.thirdPersonYaw -= inRight * dt * (inForward >= -.1 ? 1.65 : 1.15);
+		}
 		const aimLen = Math.hypot(this.aimStick.x, this.aimStick.z);
 		if (this.aimStick.active && aimLen > .16) {
-			aimAngle = Math.atan2(this.aimStick.x, this.aimStick.z);
+			if (inThirdPerson) {
+				const aRight = this.aimStick.x;
+				const aForward = -this.aimStick.z;
+				const sinY = Math.sin(this.thirdPersonYaw);
+				const cosY = Math.cos(this.thirdPersonYaw);
+				const wAimX = aForward * sinY - aRight * cosY;
+				const wAimZ = aForward * cosY + aRight * sinY;
+				aimAngle = Math.atan2(wAimX, wAimZ);
+			} else aimAngle = Math.atan2(this.aimStick.x, this.aimStick.z);
+			this.lastWorldAimAngle = aimAngle;
 			this.aimStick.autoSwingAccum += dt;
 			if (aimLen > .45 && this.aimStick.autoSwingAccum >= .34) {
 				this.aimStick.autoSwingAccum = 0;
@@ -113588,6 +114896,7 @@ var IceArenaEngine = class {
 				}
 			}
 		}
+		const boostActive = this.boostHeld || this.heldKeys.has("KeyB") || this.heldKeys.has("KeyC");
 		const input = {
 			moveX,
 			moveZ,
@@ -113598,6 +114907,8 @@ var IceArenaEngine = class {
 			hook: this.edgeHook,
 			mystic: this.edgeMystic,
 			rally: this.edgeRally,
+			boost: boostActive,
+			jump: this.edgeJump,
 			emote: this.edgeEmote
 		};
 		if (this.edgeSwing && me?.alive) {
@@ -113610,6 +114921,7 @@ var IceArenaEngine = class {
 		this.edgeHook = false;
 		this.edgeMystic = false;
 		this.edgeRally = false;
+		this.edgeJump = false;
 		this.edgeEmote = void 0;
 		return input;
 	}
@@ -113645,7 +114957,16 @@ var IceArenaEngine = class {
 					z: f.z,
 					facing: f.facing,
 					lastComboSeen: -1,
-					slamBurstDone: false
+					slamBurstDone: false,
+					prevJumpY: 0,
+					landingSquash: 0,
+					clothPitch: .18,
+					clothPitchVel: 0,
+					clothYaw: 0,
+					clothYawVel: 0,
+					headYaw: 0,
+					headPitch: 0,
+					puddleSplashCooldown: 0
 				});
 			}
 			rig.root.visible = f.alive;
@@ -113658,15 +114979,50 @@ var IceArenaEngine = class {
 			while (df < -Math.PI) df += Math.PI * 2;
 			vp.facing += df * Math.min(1, dt * 18);
 			rig.root.position.set(vp.x, 0, vp.z);
+			rig.setWetness(this.surfaceWetness);
 			const speed = Math.hypot(f.vx, f.vz);
-			const stridePhase = this.elapsed * 13 + vp.x * .5;
-			const strideNorm = Math.min(1, speed / 9);
+			const jumpLiftNow = f.jumpY ?? 0;
+			const isAirborneNow = jumpLiftNow > .14 || (f.flyTimer ?? 0) > 0;
+			const stridePhase = this.elapsed * (11.5 + Math.min(5.5, speed * .28)) + vp.x * .5;
+			const strideNorm = isAirborneNow ? 0 : Math.min(1, speed / 9);
 			const stride = Math.sin(stridePhase) * strideNorm;
-			rig.leftFoot.position.z = stride * .28;
-			rig.leftFoot.position.y = .1 + Math.max(0, Math.cos(stridePhase)) * .12 * strideNorm;
-			rig.rightFoot.position.z = -stride * .28;
-			rig.rightFoot.position.y = .1 + Math.max(0, -Math.cos(stridePhase)) * .12 * strideNorm;
-			if (speed > 2.4 && this.skateTrailAccum >= .055 && (this.currentRealm === "glacier" || this.currentRealm === "citadel")) {
+			const targetLeftFootZ = isAirborneNow ? -.22 : stride * .3;
+			const targetLeftFootY = isAirborneNow ? .28 : .1 + Math.max(0, Math.cos(stridePhase)) * .14 * strideNorm;
+			const targetLeftFootRotX = isAirborneNow ? .45 : -Math.cos(stridePhase) * .36 * strideNorm;
+			const targetRightFootZ = isAirborneNow ? .14 : -stride * .3;
+			const targetRightFootY = isAirborneNow ? .22 : .1 + Math.max(0, -Math.cos(stridePhase)) * .14 * strideNorm;
+			const targetRightFootRotX = isAirborneNow ? .32 : Math.cos(stridePhase) * .36 * strideNorm;
+			rig.leftFoot.position.z = MathUtils.damp(rig.leftFoot.position.z, targetLeftFootZ, 18, dt);
+			rig.leftFoot.position.y = MathUtils.damp(rig.leftFoot.position.y, targetLeftFootY, 18, dt);
+			rig.leftFoot.rotation.x = MathUtils.damp(rig.leftFoot.rotation.x, targetLeftFootRotX, 18, dt);
+			rig.rightFoot.position.z = MathUtils.damp(rig.rightFoot.position.z, targetRightFootZ, 18, dt);
+			rig.rightFoot.position.y = MathUtils.damp(rig.rightFoot.position.y, targetRightFootY, 18, dt);
+			rig.rightFoot.rotation.x = MathUtils.damp(rig.rightFoot.rotation.x, targetRightFootRotX, 18, dt);
+			if (vp.prevJumpY > .28 && jumpLiftNow <= .05) {
+				vp.landingSquash = 1;
+				const splashCol = this.surfaceWetness > .25 ? 0xbae6fd : 0xe0f2fe;
+				this.spawnBurst(vp.x, .2, vp.z, 6, splashCol, 5.2, .65, 9);
+				if (this.surfaceWetness > .2) this.spawnRainSplashAt(vp.x, vp.z, 1.35);
+			}
+			vp.prevJumpY = jumpLiftNow;
+			vp.landingSquash = Math.max(0, vp.landingSquash - dt * 5.2);
+			vp.puddleSplashCooldown = Math.max(0, vp.puddleSplashCooldown - dt);
+			if (this.surfaceWetness > .22 && speed > 3.2 && !isAirborneNow && vp.puddleSplashCooldown <= 0) {
+				const puddleScale = .25 + this.surfaceWetness * .75;
+				for (let pi = 0; pi < this.puddles.length; pi++) {
+					const pd = this.puddles[pi];
+					const pdx = vp.x - pd.x;
+					const pdz = vp.z - pd.z;
+					const rad = Math.max(pd.rx, pd.rz) * puddleScale;
+					if (pdx * pdx + pdz * pdz <= rad * rad) {
+						vp.puddleSplashCooldown = .16;
+						this.spawnRainSplashAt(vp.x, vp.z, .95);
+						this.spawnBurst(vp.x, .18, vp.z, 3, 0xbae6fd, 4.4, .45, 14);
+						break;
+					}
+				}
+			}
+			if (speed > 2.4 && !isAirborneNow && this.skateTrailAccum >= .055 && (this.currentRealm === "glacier" || this.currentRealm === "citadel")) {
 				const moveAng = Math.atan2(f.vx, f.vz);
 				const perpX = Math.cos(moveAng) * .22;
 				const perpZ = -Math.sin(moveAng) * .22;
@@ -113675,17 +115031,44 @@ var IceArenaEngine = class {
 			}
 			if ((f.hp < f.maxHp * .55 || f.hitFlashTimer > 0) && speed > 1.8 && this.bloodTrailAccum >= .14) this.spawnBloodStain(vp.x, vp.z, f.hp < f.maxHp * .3 ? .95 : .65, 11);
 			const wState = snap.weather;
-			const windPush = wState && wState.kind !== "clear" ? (wState.kind === "wind" || wState.kind === "sandstorm" ? .42 : .2) * wState.intensity : .05;
-			const targetClothLift = .18 + Math.min(.65, speed * .052) + windPush + Math.sin(this.elapsed * 13 + vp.x) * (.1 + speed * .01);
-			const targetClothSway = Math.cos(this.elapsed * 9.5 + vp.z) * (.18 + windPush * .7) - df * .45;
-			rig.scarfTail.rotation.x = MathUtils.damp(rig.scarfTail.rotation.x, targetClothLift, 11, dt);
-			rig.scarfTail.rotation.y = MathUtils.damp(rig.scarfTail.rotation.y, targetClothSway, 10, dt);
+			const windPush = wState && wState.kind !== "clear" ? (wState.kind === "wind" || wState.kind === "sandstorm" ? .48 : .24) * wState.intensity : .05;
+			const jumpClothLift = Math.max(-.28, Math.min(.45, -(f.jumpVy ?? 0) * .032));
+			const targetClothPitch = .16 + Math.min(.74, speed * .056) + (f.boosting ? .25 : 0) + jumpClothLift + windPush + Math.sin(this.elapsed * 13 + vp.x) * (.09 + speed * .011);
+			const targetClothYaw = Math.cos(this.elapsed * 9.5 + vp.z) * (.16 + windPush * .72) - Math.max(-.65, Math.min(.65, df * 1.15));
+			const clothStiff = 68;
+			const clothDamp = 10.5;
+			const stepDt = Math.min(dt, .033);
+			vp.clothPitchVel += ((targetClothPitch - vp.clothPitch) * clothStiff - vp.clothPitchVel * clothDamp) * stepDt;
+			vp.clothPitch += vp.clothPitchVel * stepDt;
+			vp.clothYawVel += ((targetClothYaw - vp.clothYaw) * clothStiff - vp.clothYawVel * clothDamp) * stepDt;
+			vp.clothYaw += vp.clothYawVel * stepDt;
+			rig.scarfTail.rotation.x = vp.clothPitch;
+			rig.scarfTail.rotation.y = vp.clothYaw;
 			if (rig.capeHem) {
-				const hemWaveX = Math.sin(this.elapsed * 15 - 1.1 + vp.x) * (.16 + speed * .014) + windPush * .55;
-				const hemWaveY = Math.cos(this.elapsed * 11 - .9 + vp.z) * (.22 + windPush * .8);
-				rig.capeHem.rotation.x = MathUtils.damp(rig.capeHem.rotation.x, hemWaveX, 9, dt);
-				rig.capeHem.rotation.y = MathUtils.damp(rig.capeHem.rotation.y, hemWaveY, 9, dt);
+				const hemWaveX = (vp.clothPitch - targetClothPitch) * .9 + Math.sin(this.elapsed * 15 - 1.1 + vp.x) * (.15 + speed * .015) + windPush * .55;
+				const hemWaveY = (vp.clothYaw - targetClothYaw) * 1.1 + Math.cos(this.elapsed * 11 - .9 + vp.z) * (.2 + windPush * .8);
+				rig.capeHem.rotation.x = MathUtils.damp(rig.capeHem.rotation.x, hemWaveX, 11, dt);
+				rig.capeHem.rotation.y = MathUtils.damp(rig.capeHem.rotation.y, hemWaveY, 11, dt);
 			}
+			let targetHeadYaw = Math.max(-.42, Math.min(.42, df * .85));
+			let targetHeadPitch = Math.sin(this.elapsed * 3.4 + vp.x) * .045 + (isAirborneNow ? -.18 : 0);
+			if (snap.rocketBall && snap.rocketBall.respawnTimer <= 0) {
+				const bdx = snap.rocketBall.x - vp.x;
+				const bdz = snap.rocketBall.z - vp.z;
+				if (Math.hypot(bdx, bdz) < 22 && f.swingTimer <= 0 && f.smashTimer <= 0) {
+					let ballRel = Math.atan2(bdx, bdz) - vp.facing;
+					while (ballRel > Math.PI) ballRel -= Math.PI * 2;
+					while (ballRel < -Math.PI) ballRel += Math.PI * 2;
+					if (Math.abs(ballRel) < 1.25) {
+						targetHeadYaw = MathUtils.clamp(ballRel * .52, -.52, .52);
+						if (snap.rocketBall.y > 2.4) targetHeadPitch = -Math.min(.35, (snap.rocketBall.y - 2) * .06);
+					}
+				}
+			}
+			if (f.hitFlashTimer > 0) targetHeadPitch = -.34;
+			vp.headYaw = MathUtils.damp(vp.headYaw, targetHeadYaw, 12, dt);
+			vp.headPitch = MathUtils.damp(vp.headPitch, targetHeadPitch, 12, dt);
+			rig.headPivot.rotation.set(vp.headPitch, vp.headYaw, 0);
 			const swooshMat = rig.swooshArc.material;
 			const slamMat = rig.slamArc.material;
 			const scaleLevel = 1 + Math.min(.28, (f.level - 1) * .045);
@@ -113701,6 +115084,19 @@ var IceArenaEngine = class {
 				const wScale = .85 + Math.sin(pWind * Math.PI) * .65;
 				rig.windVortex.scale.set(wScale, .9 + Math.sin(pWind * Math.PI) * .45, wScale);
 			} else rig.windVortex.visible = false;
+			let targetUbX = 0;
+			let targetUbY = 0;
+			let targetUbZ = 0;
+			let targetLaX = 0;
+			let targetLaY = 0;
+			let targetLaZ = .14;
+			let targetRaX = -.28;
+			let targetRaY = -.15;
+			let targetRaZ = -.16;
+			let targetMpX = .18;
+			let targetMpY = -.32;
+			let targetMpZ = 0;
+			let poseBlendSpeed = 16;
 			if ((f.dashStrikeTimer ?? 0) > 0) {
 				const p = Math.max(0, Math.min(1, 1 - (f.dashStrikeTimer ?? 0) / .58));
 				const arcSine = Math.sin(p * Math.PI);
@@ -113708,10 +115104,16 @@ var IceArenaEngine = class {
 				const corkscrew = p * Math.PI * 2;
 				rig.bodyGroup.rotation.y = vp.facing + corkscrew;
 				leanX = .48 * arcSine;
-				rig.upperBody.rotation.set(-.35 + arcSine * .95, 0, 0);
-				rig.rightArm.rotation.set(-2.5 + p * 3.7, .35, -.95);
-				rig.leftArm.rotation.set(-1.1 + p * 1.8, -.35, .95);
-				rig.malletPivot.rotation.set(.35, .85, 0);
+				targetUbX = -.35 + arcSine * .95;
+				targetRaX = -2.5 + p * 3.7;
+				targetRaY = .35;
+				targetRaZ = -.95;
+				targetLaX = -1.1 + p * 1.8;
+				targetLaY = -.35;
+				targetLaZ = .95;
+				targetMpX = .35;
+				targetMpY = .85;
+				poseBlendSpeed = 28;
 				rig.malletGlowMat.emissiveIntensity = 2.4;
 				rig.swooshArc.rotation.y = vp.facing + corkscrew + this.elapsed * 24;
 				rig.swooshArc.scale.set(1.65, 1.1, 1.65);
@@ -113725,18 +115127,29 @@ var IceArenaEngine = class {
 				}
 			} else if (f.smashTimer > 0) {
 				const p = Math.max(0, Math.min(1, 1 - f.smashTimer / .55));
+				poseBlendSpeed = 26;
 				if (f.style === "beanie" || f.style === "crown") {
 					const spinEase = p < .12 ? -.35 * (p / .12) : (p - .12) / .88 * Math.PI * 4;
 					rig.bodyGroup.rotation.y = vp.facing + spinEase;
-					rig.upperBody.rotation.set(.15, 0, 0);
+					targetUbX = .15;
 					if (f.style === "crown") {
-						rig.rightArm.rotation.set(-1.45, 0, -.15);
-						rig.leftArm.rotation.set(-.6, 0, .55);
-						rig.malletPivot.rotation.set(0, 0, 0);
+						targetRaX = -1.45;
+						targetRaY = 0;
+						targetRaZ = -.15;
+						targetLaX = -.6;
+						targetLaY = 0;
+						targetLaZ = .55;
+						targetMpX = 0;
+						targetMpY = 0;
 					} else {
-						rig.rightArm.rotation.set(-.25, .35, -1.45);
-						rig.leftArm.rotation.set(-.25, -.35, 1.35);
-						rig.malletPivot.rotation.set(.15, .95, 0);
+						targetRaX = -.25;
+						targetRaY = .35;
+						targetRaZ = -1.45;
+						targetLaX = -.25;
+						targetLaY = -.35;
+						targetLaZ = 1.35;
+						targetMpX = .15;
+						targetMpY = .95;
 					}
 					rig.malletGlowMat.emissiveIntensity = 1.6;
 					extraHopY = Math.sin(p * Math.PI) * .45;
@@ -113751,10 +115164,15 @@ var IceArenaEngine = class {
 				} else {
 					rig.bodyGroup.rotation.y = vp.facing;
 					const heave = Math.sin(p * Math.PI);
-					rig.upperBody.rotation.set(-.25 + heave * .65, 0, 0);
-					rig.rightArm.rotation.set(-2.3 + heave * 2.8, .2, -.35);
-					rig.leftArm.rotation.set(-1.6 + heave * 2, -.2, .45);
-					rig.malletPivot.rotation.set(.2, 0, 0);
+					targetUbX = -.25 + heave * .65;
+					targetRaX = -2.3 + heave * 2.8;
+					targetRaY = .2;
+					targetRaZ = -.35;
+					targetLaX = -1.6 + heave * 2;
+					targetLaY = -.2;
+					targetLaZ = .45;
+					targetMpX = .2;
+					targetMpY = 0;
 					rig.malletGlowMat.emissiveIntensity = 1.5;
 					extraHopY = heave * .38;
 					swooshMat.opacity = 0;
@@ -113762,14 +115180,21 @@ var IceArenaEngine = class {
 				}
 			} else if (f.swingTimer > 0) {
 				const p = Math.max(0, Math.min(1, 1 - f.swingTimer / .32));
+				poseBlendSpeed = 30;
 				rig.bodyGroup.rotation.y = vp.facing;
 				rig.malletGlowMat.emissiveIntensity = 1.15;
 				if (isRangedWeapon) {
 					const kick = Math.sin(p * Math.PI);
-					rig.upperBody.rotation.set(-.12 * kick, -.18, 0);
-					rig.rightArm.rotation.set(-1.45 - kick * .48, .05, -.05);
-					rig.leftArm.rotation.set(-.65, .25, .35);
-					rig.malletPivot.rotation.set(-kick * .35, 0, 0);
+					targetUbX = -.12 * kick;
+					targetUbY = -.18;
+					targetRaX = -1.45 - kick * .48;
+					targetRaY = .05;
+					targetRaZ = -.05;
+					targetLaX = -.65;
+					targetLaY = .25;
+					targetLaZ = .35;
+					targetMpX = -kick * .35;
+					targetMpY = 0;
 					lungeZ = -kick * .14;
 					leanX = -.1 * kick;
 					swooshMat.opacity = 0;
@@ -113779,10 +115204,15 @@ var IceArenaEngine = class {
 						const up = p / .42;
 						extraHopY = Math.sin(up * Math.PI * .5) * .82;
 						leanX = -.34 * up;
-						rig.upperBody.rotation.set(-.28 * up, 0, 0);
-						rig.rightArm.rotation.set(-2.65 * up, 0, -.25);
-						rig.leftArm.rotation.set(-2.1 * up, 0, .35);
-						rig.malletPivot.rotation.set(-.55 * up, 0, 0);
+						targetUbX = -.28 * up;
+						targetRaX = -2.65 * up;
+						targetRaY = 0;
+						targetRaZ = -.25;
+						targetLaX = -2.1 * up;
+						targetLaY = 0;
+						targetLaZ = .35;
+						targetMpX = -.55 * up;
+						targetMpY = 0;
 						swooshMat.opacity = 0;
 						slamMat.opacity = 0;
 						vp.slamBurstDone = false;
@@ -113792,10 +115222,15 @@ var IceArenaEngine = class {
 						extraHopY = Math.max(0, (1 - snap) * .82);
 						leanX = -.34 + snap * .72;
 						lungeZ = snap * .42;
-						rig.upperBody.rotation.set(-.28 + snap * .65, 0, 0);
-						rig.rightArm.rotation.set(-2.65 + snap * 3.15, 0, -.15);
-						rig.leftArm.rotation.set(-2.1 + snap * 2.6, 0, .2);
-						rig.malletPivot.rotation.set(-.55 + snap * .85, 0, 0);
+						targetUbX = -.28 + snap * .65;
+						targetRaX = -2.65 + snap * 3.15;
+						targetRaY = 0;
+						targetRaZ = -.15;
+						targetLaX = -2.1 + snap * 2.6;
+						targetLaY = 0;
+						targetLaZ = .2;
+						targetMpX = -.55 + snap * .85;
+						targetMpY = 0;
 						rig.slamArc.rotation.y = vp.facing;
 						rig.slamArc.scale.set(1, 1, 1);
 						slamMat.opacity = Math.sin(Math.min(1, down * 1.4) * Math.PI) * .9;
@@ -113812,10 +115247,17 @@ var IceArenaEngine = class {
 					const dir = f.swingCombo === 1 ? -1 : 1;
 					const whip = p < .2 ? -.35 * (p / .2) : -.35 + Math.pow((p - .2) / .8, .6) * 1.35;
 					const torsoTwist = dir * (whip * 1.15 - .45);
-					rig.upperBody.rotation.set(.24 * Math.sin(p * Math.PI), torsoTwist, dir * -.14 * Math.sin(p * Math.PI));
-					rig.rightArm.rotation.set(-.45 - Math.sin(p * Math.PI) * .65, dir * (whip * 2.65 - 1.15), -.65);
-					rig.leftArm.rotation.set(.4 * Math.sin(p * Math.PI), -torsoTwist * .6, .45);
-					rig.malletPivot.rotation.set(.08, dir * (whip * 1.3 - .5), 0);
+					targetUbX = .24 * Math.sin(p * Math.PI);
+					targetUbY = torsoTwist;
+					targetUbZ = dir * -.14 * Math.sin(p * Math.PI);
+					targetRaX = -.45 - Math.sin(p * Math.PI) * .65;
+					targetRaY = dir * (whip * 2.65 - 1.15);
+					targetRaZ = -.65;
+					targetLaX = .4 * Math.sin(p * Math.PI);
+					targetLaY = -torsoTwist * .6;
+					targetLaZ = .45;
+					targetMpX = .08;
+					targetMpY = dir * (whip * 1.3 - .5);
 					lungeZ = Math.sin(p * Math.PI) * .36;
 					leanX = .22 * Math.sin(p * Math.PI);
 					rig.swooshArc.rotation.y = vp.facing + dir * (whip * 1.35 - .65);
@@ -113823,30 +115265,62 @@ var IceArenaEngine = class {
 					swooshMat.opacity = Math.sin(p * Math.PI) * .78;
 					slamMat.opacity = 0;
 				}
-			} else {
+			} else if (isAirborneNow && !((f.flyTimer ?? 0) > 0)) {
+				poseBlendSpeed = 14;
 				rig.bodyGroup.rotation.y = vp.facing;
-				rig.upperBody.rotation.set(0, Math.sin(this.elapsed * 6 + vp.x) * .06, 0);
-				rig.leftArm.rotation.set(-stride * .55, 0, .14);
+				targetUbX = -.12;
+				targetLaX = -1.15;
+				targetLaZ = .62;
+				targetRaX = isRangedWeapon ? -1.25 : -.95;
+				targetRaZ = -.58;
+				targetMpX = .22;
+				targetMpY = -.2;
+				rig.malletGlowMat.emissiveIntensity = .42;
+				swooshMat.opacity = 0;
+				slamMat.opacity = 0;
+				vp.slamBurstDone = false;
+			} else {
+				poseBlendSpeed = 14;
+				rig.bodyGroup.rotation.y = vp.facing;
+				targetUbX = Math.sin(this.elapsed * 3.2 + vp.x) * .032 + (f.boosting ? .14 : 0);
+				targetUbY = Math.sin(this.elapsed * 6 + vp.x) * (.05 + strideNorm * .06);
+				targetUbZ = -stride * .05;
+				targetLaX = -stride * .62;
+				targetLaZ = .16 + strideNorm * .08;
 				if (isRangedWeapon) {
-					rig.rightArm.rotation.set(-1.2 + stride * .12, 0, -.08);
-					rig.leftArm.rotation.set(-1.05, .25, .22);
-					rig.malletPivot.rotation.set(0, 0, 0);
+					targetRaX = -1.2 + stride * .12;
+					targetRaY = 0;
+					targetRaZ = -.08;
+					targetLaX = -1.05;
+					targetLaY = .25;
+					targetLaZ = .22;
+					targetMpX = 0;
+					targetMpY = 0;
 				} else {
-					rig.rightArm.rotation.set(-.28 + stride * .28, -.15, -.16);
-					rig.malletPivot.rotation.set(.18, -.32, 0);
+					targetRaX = -.28 + stride * .34;
+					targetRaY = -.15;
+					targetRaZ = -.18;
+					targetMpX = .18;
+					targetMpY = -.32;
 				}
 				rig.malletGlowMat.emissiveIntensity = .28;
 				swooshMat.opacity = 0;
 				slamMat.opacity = 0;
 				vp.slamBurstDone = false;
 			}
+			rig.upperBody.rotation.set(MathUtils.damp(rig.upperBody.rotation.x, targetUbX, poseBlendSpeed, dt), MathUtils.damp(rig.upperBody.rotation.y, targetUbY, poseBlendSpeed, dt), MathUtils.damp(rig.upperBody.rotation.z, targetUbZ, poseBlendSpeed, dt));
+			rig.leftArm.rotation.set(MathUtils.damp(rig.leftArm.rotation.x, targetLaX, poseBlendSpeed, dt), MathUtils.damp(rig.leftArm.rotation.y, targetLaY, poseBlendSpeed, dt), MathUtils.damp(rig.leftArm.rotation.z, targetLaZ, poseBlendSpeed, dt));
+			rig.rightArm.rotation.set(MathUtils.damp(rig.rightArm.rotation.x, targetRaX, poseBlendSpeed, dt), MathUtils.damp(rig.rightArm.rotation.y, targetRaY, poseBlendSpeed, dt), MathUtils.damp(rig.rightArm.rotation.z, targetRaZ, poseBlendSpeed, dt));
+			rig.malletPivot.rotation.set(MathUtils.damp(rig.malletPivot.rotation.x, targetMpX, poseBlendSpeed, dt), MathUtils.damp(rig.malletPivot.rotation.y, targetMpY, poseBlendSpeed, dt), MathUtils.damp(rig.malletPivot.rotation.z, targetMpZ, poseBlendSpeed, dt));
+			const landSquashAmp = Math.sin(vp.landingSquash * Math.PI) * .18;
 			if (f.hitFlashTimer > 0) {
 				leanX = -.32;
 				rig.bodyGroup.scale.set(scaleLevel * 1.2, scaleLevel * .8, scaleLevel * 1.2);
 			} else if (f.dashTimer > 0) {
 				leanX = .32;
 				rig.bodyGroup.scale.set(scaleLevel * .86, scaleLevel * .9, scaleLevel * 1.28);
-			} else rig.bodyGroup.scale.set(scaleLevel, scaleLevel, scaleLevel);
+			} else if (landSquashAmp > .005) rig.bodyGroup.scale.set(scaleLevel * (1 + landSquashAmp), scaleLevel * (1 - landSquashAmp * 1.15), scaleLevel * (1 + landSquashAmp));
+			else rig.bodyGroup.scale.set(scaleLevel, scaleLevel, scaleLevel);
 			const isFlying = (f.flyTimer ?? 0) > 0;
 			const flyLift = isFlying ? 2.45 + Math.sin(this.elapsed * 9) * .28 : 0;
 			rig.wingsGroup.visible = isFlying;
@@ -113878,8 +115352,18 @@ var IceArenaEngine = class {
 				auraMat.color.setHex(0xe11d48);
 				auraMat.opacity = .45;
 			} else auraMat.opacity = 0;
-			rig.bodyGroup.position.set(Math.sin(vp.facing) * lungeZ, extraHopY + flyLift, Math.cos(vp.facing) * lungeZ);
-			rig.bodyGroup.rotation.x = isFlying ? .24 : leanX;
+			const jumpLift = f.jumpY ?? 0;
+			if (Boolean(f.boosting)) {
+				leanX = .34;
+				if (Math.random() < (this.isMobile ? .55 : .85)) {
+					const bx = vp.x - Math.sin(vp.facing) * .72;
+					const bz = vp.z - Math.cos(vp.facing) * .72;
+					this.spawnBurst(bx, .85 + jumpLift + flyLift * .5, bz, 1, Math.random() < .65 ? 0xf97316 : 3718648, 5.2, .78, 3);
+				}
+			}
+			const flipTilt = jumpLift > .25 && speed > 5 ? Math.min(1.1, jumpLift * .38) : 0;
+			rig.bodyGroup.position.set(Math.sin(vp.facing) * lungeZ, extraHopY + flyLift + jumpLift, Math.cos(vp.facing) * lungeZ);
+			rig.bodyGroup.rotation.x = isFlying ? .24 : leanX + flipTilt;
 			rig.dizzyStars.visible = f.stunTimer > 0;
 			if (f.stunTimer > 0) rig.dizzyStars.rotation.y = this.elapsed * 8;
 			const isLocal = f.id === this.localPlayerId;
@@ -113887,11 +115371,11 @@ var IceArenaEngine = class {
 			if ((f.invisTimer ?? 0) > 0) {
 				const sameTeam = localFighter ? localFighter.team === f.team : isLocal;
 				rig.setGhostOpacity(sameTeam ? .28 : .05);
-				rig.labelSprite.visible = sameTeam;
+				rig.labelSprite.visible = sameTeam && !(isLocal && this.cameraMode === "third_person");
 				rig.teamRing.visible = sameTeam;
 			} else {
 				rig.setGhostOpacity(1);
-				rig.labelSprite.visible = true;
+				rig.labelSprite.visible = !(isLocal && this.cameraMode === "third_person");
 				rig.teamRing.visible = true;
 			}
 			rig.teamRing.scale.setScalar(isLocal ? 1.16 : .96);
@@ -114479,8 +115963,87 @@ var IceArenaEngine = class {
 		if (localVp && localState?.alive && this.aimStick.active && Math.hypot(this.aimStick.x, this.aimStick.z) > .16) {
 			this.aimArrow.visible = true;
 			this.aimArrow.position.set(localVp.x, .04, localVp.z);
-			this.aimArrow.rotation.y = Math.atan2(this.aimStick.x, this.aimStick.z);
+			this.aimArrow.rotation.y = this.cameraMode === "third_person" && !localState.mountedTurretId ? this.lastWorldAimAngle : Math.atan2(this.aimStick.x, this.aimStick.z);
 		} else this.aimArrow.visible = false;
+		this.syncRocketLeagueVisuals(snap, dt);
+	}
+	syncRocketLeagueVisuals(snap, dt) {
+		const ball = snap.rocketBall;
+		if (this.rocketBallGroup && this.rocketBallShadow) {
+			if (ball && ball.respawnTimer <= 0) {
+				this.rocketBallGroup.visible = true;
+				this.rocketBallShadow.visible = true;
+				const bx = MathUtils.damp(this.rocketBallGroup.position.x, ball.x, 22, dt);
+				const by = MathUtils.damp(this.rocketBallGroup.position.y, ball.y, 22, dt);
+				const bz = MathUtils.damp(this.rocketBallGroup.position.z, ball.z, 22, dt);
+				this.rocketBallGroup.position.set(bx, by, bz);
+				this.rocketBallGroup.rotation.set(ball.spinX, 0, ball.spinZ);
+				if (this.rocketBallGlowMat) {
+					const glowHex = ball.lastTouchTeam === "blue" ? 2282478 : ball.lastTouchTeam === "red" ? 0xf43f5e : 0xfacc15;
+					this.rocketBallGlowMat.color.setHex(glowHex);
+				}
+				const heightScale = Math.max(.45, 1 - (by - ball.radius) * .06);
+				this.rocketBallShadow.position.set(bx, .05, bz);
+				this.rocketBallShadow.scale.set(heightScale, heightScale, 1);
+				if (this.surfaceWetness > .22 && by <= ball.radius + .35 && Math.hypot(ball.vx, ball.vz) > 4.5 && Math.random() < .24) {
+					this.spawnRainSplashAt(bx, bz, 1.35);
+					this.spawnBurst(bx, .25, bz, 2, 0xbae6fd, 5.5, .55, 12);
+				}
+			} else {
+				this.rocketBallGroup.visible = false;
+				this.rocketBallShadow.visible = false;
+			}
+		}
+		const pads = snap.boostPads ?? [];
+		for (const pad of pads) {
+			let vis = this.boostPadVisuals.get(pad.id);
+			if (!vis) {
+				const root = new Group();
+				root.position.set(pad.x, .04, pad.z);
+				const base = new Mesh(new CylinderGeometry(1.38, 1.56, .14, 6), new MeshStandardMaterial({
+					color: 1976635,
+					metalness: .72,
+					roughness: .3
+				}));
+				base.position.y = .07;
+				root.add(base);
+				const ringMat = new MeshBasicMaterial({
+					color: 0xf97316,
+					transparent: true,
+					opacity: .9
+				});
+				const ring = new Mesh(new RingGeometry(.95, 1.32, 6), ringMat);
+				ring.rotation.x = -Math.PI * .5;
+				ring.position.y = .16;
+				root.add(ring);
+				const orb = new Mesh(new OctahedronGeometry(.58, 0), new MeshStandardMaterial({
+					color: 0xfbbf24,
+					emissive: 0xf97316,
+					emissiveIntensity: .95,
+					metalness: .25,
+					roughness: .2
+				}));
+				orb.position.y = 1.05;
+				root.add(orb);
+				this.scene.add(root);
+				vis = {
+					root,
+					orb,
+					ringMat
+				};
+				this.boostPadVisuals.set(pad.id, vis);
+			}
+			vis.orb.visible = pad.active;
+			if (pad.active) {
+				vis.orb.rotation.y = this.elapsed * 2.8;
+				vis.orb.position.y = 1.05 + Math.sin(this.elapsed * 4.5 + pad.x) * .18;
+				vis.ringMat.color.setHex(0xf97316);
+				vis.ringMat.opacity = .88;
+			} else {
+				vis.ringMat.color.setHex(4674921);
+				vis.ringMat.opacity = .38;
+			}
+		}
 	}
 	computeOffscreenIndicators(snap) {
 		const me = snap.fighters.find((f) => f.id === this.localPlayerId);
@@ -114638,10 +116201,23 @@ var IceArenaEngine = class {
 			this.bloodDecalMesh.setMatrixAt(i, _mat4);
 		}
 		if (bloodDirty) this.bloodDecalMesh.instanceMatrix.needsUpdate = true;
+		const wLiveKind = this.currentSnapshot?.weather?.kind ?? "clear";
+		const cloudSpeedMult = wLiveKind === "wind" || wLiveKind === "sandstorm" ? 2.8 : wLiveKind === "thunderstorm" || wLiveKind === "rain" || wLiveKind === "acid_rain" ? 1.75 : 1;
 		for (let i = 0; i < this.voxelClouds.length; i++) {
 			const c = this.voxelClouds[i];
-			c.position.x += (1.1 + i % 3 * .45) * dt;
+			c.position.x += (1.1 + i % 3 * .45) * cloudSpeedMult * dt;
 			if (c.position.x > 110) c.position.x = -110;
+		}
+		if (this.cloudMat) {
+			const isDarkStorm = wLiveKind === "rain" || wLiveKind === "thunderstorm" || wLiveKind === "acid_rain" || wLiveKind === "ash_rain";
+			const targetCloudCol = wLiveKind === "acid_rain" ? 5078031 : wLiveKind === "ash_rain" ? 5722958 : wLiveKind === "sandstorm" ? 0xd97706 : isDarkStorm ? 4674921 : 0xffffff;
+			const targetCloudOp = isDarkStorm ? .88 : .68;
+			this.cloudMat.opacity = MathUtils.damp(this.cloudMat.opacity, targetCloudOp, 2.2, dt);
+			this.cloudMat.color.lerp(_tmpCloudColor.setHex(targetCloudCol), Math.min(1, dt * 2.5));
+			if (this.lightningFlash > .08) {
+				this.cloudMat.emissive.setHex(0xe0f2fe);
+				this.cloudMat.emissiveIntensity = this.lightningFlash * .72;
+			} else this.cloudMat.emissiveIntensity = 0;
 		}
 		if (!this.isMobile || (this.frameCounter & 1) === 0) {
 			const snowDt = this.isMobile ? dt * 2 : dt;
@@ -114772,6 +116348,9 @@ var IceArenaEngine = class {
 		const isStormyRain = wKind === "rain" || wKind === "thunderstorm" || wKind === "acid_rain";
 		const targetSunVis = wKind === "clear" ? 1 : wKind === "wind" ? .72 : wKind === "rain" ? .24 : .14;
 		this.sunVisibility = MathUtils.damp(this.sunVisibility, targetSunVis, 2.2, dt);
+		this.seaUniforms.uTime.value = this.elapsed;
+		this.puddleUniforms.uTime.value = this.elapsed;
+		this.puddleUniforms.uRainIntensity.value = isStormyRain ? 1 : .15;
 		if (this.sunGroup) {
 			this.sunGroup.position.set(this.camTarget.x + 82, 92, this.camTarget.z + 68);
 			this.sunHaloMat.opacity = (.18 + this.sunVisibility * .74) * (.94 + Math.sin(this.elapsed * 1.4) * .06);
@@ -114779,9 +116358,11 @@ var IceArenaEngine = class {
 			this.sunGroup.visible = this.sunVisibility > .18;
 			for (let i = 0; i < this.sunBeams.length; i++) {
 				const bm = this.sunBeamMats[i];
-				const shimmer = .8 + Math.sin(this.elapsed * (.75 + i * .25) + i * 2.1) * .2;
-				bm.opacity = this.realmSunMaxOpacity * this.sunVisibility * shimmer;
-				this.sunBeams[i].visible = bm.opacity > .01;
+				const shimmer = .82 + Math.sin(this.elapsed * (.75 + i * .25) + i * 2.1) * .18;
+				const nextOp = this.realmSunMaxOpacity * this.sunVisibility * shimmer;
+				bm.uniforms.uOpacity.value = nextOp;
+				bm.uniforms.uTime.value = this.elapsed;
+				this.sunBeams[i].visible = nextOp > .01;
 			}
 		}
 		if (isStormyRain && this.active && !this.paused) {
@@ -114811,6 +116392,7 @@ var IceArenaEngine = class {
 		const overcastHemiMult = .78 + this.sunVisibility * .22;
 		this.keyLight.intensity = 2.55 * overcastKeyMult + flashPulse * 3.1;
 		this.hemiLight.intensity = .92 * overcastHemiMult + flashPulse * 1.15;
+		this.scene.environmentIntensity = .62 + this.surfaceWetness * .28 + flashPulse * .35;
 		if (flashPulse > .02) {
 			this.keyLight.color.copy(this.baseKeyColor).lerp(_lightningTintColor, Math.min(1, flashPulse * .85));
 			this.hemiLight.color.copy(this.baseHemiSkyColor).lerp(_lightningTintColor, Math.min(1, flashPulse * .75));
@@ -114820,44 +116402,73 @@ var IceArenaEngine = class {
 		}
 		const rainWetTarget = isStormyRain ? Math.min(1, .35 + (w?.intensity ?? .65) * .65) : 0;
 		this.surfaceWetness = MathUtils.damp(this.surfaceWetness, rainWetTarget, rainWetTarget > this.surfaceWetness ? .55 : .18, dt);
+		this.iceTopMat.roughness = MathUtils.lerp(this.baseFloorRoughness, Math.min(this.baseFloorRoughness, .12), this.surfaceWetness);
+		this.iceTopMat.envMapIntensity = MathUtils.lerp(1.05, 1.95, this.surfaceWetness);
 		if (this.iceTopMat instanceof MeshPhysicalMaterial) {
-			this.iceTopMat.roughness = MathUtils.lerp(this.baseFloorRoughness, Math.min(this.baseFloorRoughness, .11), this.surfaceWetness);
 			this.iceTopMat.clearcoat = MathUtils.lerp(this.baseFloorClearcoat, .96, this.surfaceWetness);
-			this.iceTopMat.clearcoatRoughness = MathUtils.lerp(.18, .04, this.surfaceWetness);
-			this.iceTopMat.envMapIntensity = MathUtils.lerp(.95, 1.85, this.surfaceWetness);
+			this.iceTopMat.clearcoatRoughness = MathUtils.lerp(.16, .03, this.surfaceWetness);
 		}
 		if (this.puddleMesh) {
 			if (this.surfaceWetness > .03) {
+				const wasHidden = !this.puddleMesh.visible;
 				this.puddleMesh.visible = true;
-				this.puddleMat.opacity = Math.min(.56, this.surfaceWetness * .62);
+				this.puddleMat.opacity = Math.min(.58, this.surfaceWetness * .64);
 				this.puddleMat.color.setHex(wKind === "acid_rain" ? 8702998 : 8246268);
-				for (let i = 0; i < this.puddles.length; i++) {
-					const p = this.puddles[i];
+				if (wasHidden || Math.abs(this.surfaceWetness - this.lastPuddleWetness) > .012) {
+					this.lastPuddleWetness = this.surfaceWetness;
 					const grow = .25 + this.surfaceWetness * .75;
-					_vec3.set(p.x, .022, p.z);
-					_euler.set(0, p.angle, 0);
-					_quat.setFromEuler(_euler);
-					_scaleVec.set(p.rx * grow, 1, p.rz * grow);
-					_mat4.compose(_vec3, _quat, _scaleVec);
-					this.puddleMesh.setMatrixAt(i, _mat4);
+					for (let i = 0; i < this.puddles.length; i++) {
+						const p = this.puddles[i];
+						_vec3.set(p.x, .022, p.z);
+						_euler.set(0, p.angle, 0);
+						_quat.setFromEuler(_euler);
+						_scaleVec.set(p.rx * grow, 1, p.rz * grow);
+						_mat4.compose(_vec3, _quat, _scaleVec);
+						this.puddleMesh.setMatrixAt(i, _mat4);
+					}
+					this.puddleMesh.instanceMatrix.needsUpdate = true;
 				}
-				this.puddleMesh.instanceMatrix.needsUpdate = true;
-			} else if (this.puddleMesh.visible) this.puddleMesh.visible = false;
+			} else if (this.puddleMesh.visible) {
+				this.puddleMesh.visible = false;
+				this.lastPuddleWetness = -1;
+			}
+		}
+		if (this.waterDripMesh) {
+			if (this.surfaceWetness > .16) {
+				this.waterDripMesh.visible = true;
+				for (let i = 0; i < this.waterDrips.length; i++) {
+					const dr = this.waterDrips[i];
+					if (dr.delay > 0) {
+						dr.delay -= dt;
+						_mat4.makeScale(0, 0, 0);
+						this.waterDripMesh.setMatrixAt(i, _mat4);
+						continue;
+					}
+					dr.vy += 22 * dt;
+					dr.y -= dr.vy * dt;
+					if (dr.y <= .06) {
+						this.spawnRainSplashAt(dr.x, dr.z, .48);
+						dr.y = dr.startY;
+						dr.vy = 0;
+						dr.delay = (isStormyRain ? .35 : 1.1) + Math.random() * 1.4;
+						_mat4.makeScale(0, 0, 0);
+					} else {
+						_vec3.set(dr.x, dr.y, dr.z);
+						_quat.identity();
+						_scaleVec.set(1, .8 + Math.min(1.8, dr.vy * .12), 1);
+						_mat4.compose(_vec3, _quat, _scaleVec);
+					}
+					this.waterDripMesh.setMatrixAt(i, _mat4);
+				}
+				this.waterDripMesh.instanceMatrix.needsUpdate = true;
+			} else if (this.waterDripMesh.visible) this.waterDripMesh.visible = false;
 		}
 		if (isStormyRain && this.rainSplashMesh) {
 			this.rainSplashAccum += dt;
 			const spawnRate = this.isMobile ? .045 : .022;
 			while (this.rainSplashAccum >= spawnRate) {
 				this.rainSplashAccum -= spawnRate;
-				const slot = this.rainSplashes.find((s) => !s.active);
-				if (slot) {
-					slot.active = true;
-					slot.x = this.camTarget.x + (Math.random() - .5) * 46;
-					slot.z = this.camTarget.z + (Math.random() - .5) * 46;
-					slot.maxLife = .28 + Math.random() * .16;
-					slot.life = slot.maxLife;
-					slot.maxSize = .55 + Math.random() * .55;
-				}
+				this.spawnRainSplashAt(this.camTarget.x + (Math.random() - .5) * 46, this.camTarget.z + (Math.random() - .5) * 46, .55 + Math.random() * .55);
 			}
 		}
 		if (this.rainSplashMesh) {
@@ -114882,6 +116493,14 @@ var IceArenaEngine = class {
 				this.rainSplashMesh.setMatrixAt(i, _mat4);
 			}
 			if (splashDirty) this.rainSplashMesh.instanceMatrix.needsUpdate = true;
+		}
+		if (this.cinematicPass) {
+			const meSnap = this.currentSnapshot?.fighters.find((f) => f.id === this.localPlayerId);
+			const localSpeed = meSnap && meSnap.alive ? Math.hypot(meSnap.vx, meSnap.vz) : 0;
+			const targetBlur = meSnap?.boosting ? .024 : (meSnap?.dashTimer ?? 0) > 0 || (meSnap?.dashStrikeTimer ?? 0) > 0 ? .028 : localSpeed > 13 ? .011 : 0;
+			this.cinematicPass.uniforms.uMotionBlur.value = MathUtils.damp(this.cinematicPass.uniforms.uMotionBlur.value, targetBlur, 8, dt);
+			this.cinematicPass.uniforms.uDofAmount.value = MathUtils.damp(this.cinematicPass.uniforms.uDofAmount.value, this.cameraMode === "third_person" ? .0022 : .0014, 5, dt);
+			this.cinematicPass.uniforms.uWetHaze.value = this.surfaceWetness * .72;
 		}
 		if (this.craterMesh) {
 			let craterDirty = false;
@@ -114942,6 +116561,65 @@ var IceArenaEngine = class {
 		const me = this.heroVisualPos.get(this.localPlayerId);
 		const meState = this.currentSnapshot?.fighters.find((f) => f.id === this.localPlayerId);
 		const onTurret = Boolean(meState?.mountedTurretId);
+		if (this.cameraMode === "third_person" && me && meState && !onTurret) {
+			const speed = Math.hypot(meState.vx, meState.vz);
+			const jumpLift = meState.jumpY ?? 0;
+			const flyLift = (meState.flyTimer ?? 0) > 0 ? 1.85 : 0;
+			const sinCam = Math.sin(this.thirdPersonYaw);
+			const cosCam = Math.cos(this.thirdPersonYaw);
+			const forwardDot = meState.vx * sinCam + meState.vz * cosCam;
+			if (speed > 2.8 && forwardDot > 1.2) {
+				let diff = Math.atan2(meState.vx, meState.vz) - this.thirdPersonYaw;
+				while (diff > Math.PI) diff -= Math.PI * 2;
+				while (diff < -Math.PI) diff += Math.PI * 2;
+				this.thirdPersonYaw += diff * Math.min(1, dt * (meState.boosting ? 3.8 : 2.1));
+			}
+			const backDist = MathUtils.clamp(this.camZoomHeight * .42, 8.6, 13.8) + (meState.boosting ? 1.55 : 0) + (meState.dashTimer > 0 ? 1.15 : 0);
+			const camH = MathUtils.clamp(this.camZoomHeight * .21, 4.4, 6.2) + jumpLift * .55 + flyLift;
+			const targetFov = meState.boosting ? 66 : meState.dashTimer > 0 || flyLift > 0 ? 60 : 55;
+			this.camCurrentFov = MathUtils.damp(this.camCurrentFov, targetFov, 6.5, dt);
+			if (Math.abs(this.camera.fov - this.camCurrentFov) > .04) {
+				this.camera.fov = this.camCurrentFov;
+				this.camera.updateProjectionMatrix();
+			}
+			const yawSin = Math.sin(this.thirdPersonYaw);
+			const yawCos = Math.cos(this.thirdPersonYaw);
+			const desiredCamX = me.x - yawSin * backDist;
+			const desiredCamY = camH;
+			const desiredCamZ = me.z - yawCos * backDist;
+			this.camera.position.x = MathUtils.damp(this.camera.position.x, desiredCamX, 10.5, dt);
+			this.camera.position.y = MathUtils.damp(this.camera.position.y, desiredCamY, 10.5, dt);
+			this.camera.position.z = MathUtils.damp(this.camera.position.z, desiredCamZ, 10.5, dt);
+			const lookAhead = meState.boosting ? 6.2 : 4.8;
+			this.camTarget.x = MathUtils.damp(this.camTarget.x, me.x + yawSin * lookAhead, 12, dt);
+			this.camTarget.z = MathUtils.damp(this.camTarget.z, me.z + yawCos * lookAhead, 12, dt);
+			this.camTargetY = MathUtils.damp(this.camTargetY, 1.85 + jumpLift * .45 + flyLift * .6, 10.5, dt);
+			const lateralVel = -meState.vx * yawCos + meState.vz * yawSin;
+			const targetBank = MathUtils.clamp(-lateralVel * .0022, -.028, .028);
+			this.camCurrentBank = MathUtils.damp(this.camCurrentBank, targetBank, 7, dt);
+			let shakeLookX = 0;
+			let shakeLookZ = 0;
+			let shakeRoll = 0;
+			if (this.shakeIntensity > .01) {
+				const clamped = Math.min(1.85, this.shakeIntensity);
+				const power = clamped * clamped * .48;
+				const t = this.elapsed * 64;
+				const ox = Math.sin(t) * power;
+				const oy = Math.cos(t * 1.37) * power * .55;
+				const oz = Math.sin(t * .83 + 1.4) * power * .45;
+				this.camera.position.x += ox;
+				this.camera.position.y += oy;
+				this.camera.position.z += oz;
+				shakeLookX = ox * .65;
+				shakeLookZ = oz * .65;
+				shakeRoll = Math.sin(t * 1.18) * clamped * .018;
+				this.shakeIntensity = Math.max(0, this.shakeIntensity - dt * 3.9);
+			}
+			this.camera.lookAt(this.camTarget.x + shakeLookX, this.camTargetY, this.camTarget.z + shakeLookZ);
+			const totalRoll = this.camCurrentBank + shakeRoll;
+			if (Math.abs(totalRoll) > 5e-4) this.camera.rotation.z += totalRoll;
+			return;
+		}
 		let targetDist = this.camZoomHeight * DIST_NORM;
 		let targetFov = 46;
 		let targetBank = 0;
@@ -114985,7 +116663,10 @@ var IceArenaEngine = class {
 						desiredLeadZ += bz * clampScale;
 					}
 				}
-				if (meState.flyTimer > 0) {
+				if (meState.boosting) {
+					targetDist += 2.2;
+					targetFov = 51.5;
+				} else if (meState.flyTimer > 0) {
 					targetDist += 1.8;
 					targetFov = 48;
 				} else if (meState.dashTimer > 0) {
@@ -115009,6 +116690,7 @@ var IceArenaEngine = class {
 		this.camCurrentDist = MathUtils.damp(this.camCurrentDist, targetDist, zoomLambda, dt);
 		this.camCurrentBank = MathUtils.damp(this.camCurrentBank, targetBank, 6, dt);
 		this.camCurrentFov = MathUtils.damp(this.camCurrentFov, targetFov, 5, dt);
+		this.camTargetY = MathUtils.damp(this.camTargetY, .45, 8, dt);
 		if (Math.abs(this.camera.fov - this.camCurrentFov) > .04) {
 			this.camera.fov = this.camCurrentFov;
 			this.camera.updateProjectionMatrix();
@@ -115039,7 +116721,7 @@ var IceArenaEngine = class {
 			shakeRoll = Math.sin(t * 1.18) * clamped * .018;
 			this.shakeIntensity = Math.max(0, this.shakeIntensity - dt * 3.9);
 		}
-		this.camera.lookAt(this.camTarget.x + shakeLookX, .45, this.camTarget.z + shakeLookZ);
+		this.camera.lookAt(this.camTarget.x + shakeLookX, this.camTargetY, this.camTarget.z + shakeLookZ);
 		const totalRoll = this.camCurrentBank + shakeRoll;
 		if (Math.abs(totalRoll) > 5e-4) this.camera.rotation.z += totalRoll;
 		const snapX = Math.round(this.camTarget.x * 2) * .5;
@@ -115334,13 +117016,15 @@ function loadPrefs() {
 		if (raw) {
 			const parsed = JSON.parse(raw);
 			const validStyle = parsed.style === "custom" || HERO_PRESETS.some((h) => h.style === parsed.style) ? parsed.style : "beanie";
-			const ts = Math.max(2, Math.min(5, Math.floor(parsed.teamSize ?? 4)));
+			const ts = Math.max(2, Math.min(5, Math.floor(parsed.teamSize ?? 3)));
+			const cm = parsed.cameraMode === "third_person" ? "third_person" : "topdown";
 			return {
 				name: parsed.name || getHeroPreset(validStyle).titleFa,
 				style: validStyle,
 				difficulty: parsed.difficulty || "normal",
 				realm: parsed.realm || "glacier",
-				teamSize: ts
+				teamSize: ts,
+				cameraMode: cm
 			};
 		}
 	} catch {}
@@ -115349,7 +117033,8 @@ function loadPrefs() {
 		style: "beanie",
 		difficulty: "normal",
 		realm: "glacier",
-		teamSize: 4
+		teamSize: 3,
+		cameraMode: "topdown"
 	};
 }
 function buildLoadout(acc) {
@@ -115378,9 +117063,9 @@ function App() {
 	const [realm, setRealm] = import_react.useState(initialPrefs.realm);
 	const [difficulty, setDifficulty] = import_react.useState(initialPrefs.difficulty);
 	const [teamSize, setTeamSize] = import_react.useState(initialPrefs.teamSize);
+	const [cameraMode, setCameraMode] = import_react.useState(initialPrefs.cameraMode);
 	const [musicMuted, setMusicMuted] = import_react.useState(false);
 	const [sfxMuted, setSfxMuted] = import_react.useState(false);
-	const [rockTrackIndex, setRockTrackIndex] = import_react.useState(account.settings.trackIndex);
 	const [shopOpen, setShopOpen] = import_react.useState(false);
 	const [shopTab, setShopTab] = import_react.useState("skins");
 	const [settingsOpen, setSettingsOpen] = import_react.useState(false);
@@ -115425,7 +117110,6 @@ function App() {
 			if (u) loadOrInitCloudAccount(u, accountRef.current).then((merged) => {
 				setAccount(merged);
 				accountRef.current = merged;
-				setRockTrackIndex(merged.settings.trackIndex);
 				engineRef.current?.applySettings(merged.settings);
 				engineRef.current?.previewHero(heroStyleRef.current, buildLoadout(merged));
 				if (merged.tutorialDismissed) setTutorialOpen(false);
@@ -115442,7 +117126,8 @@ function App() {
 				style: heroStyle,
 				difficulty,
 				realm,
-				teamSize
+				teamSize,
+				cameraMode
 			}));
 		} catch {}
 	}, [
@@ -115450,7 +117135,8 @@ function App() {
 		heroStyle,
 		difficulty,
 		realm,
-		teamSize
+		teamSize,
+		cameraMode
 	]);
 	import_react.useEffect(() => {
 		const container = canvasMountRef.current;
@@ -115492,9 +117178,10 @@ function App() {
 			}
 		});
 		engine.applySettings(accountRef.current.settings);
+		engine.setCameraMode(initialPrefs.cameraMode);
+		engine.setOnCameraModeChange((mode) => setCameraMode(mode));
 		engine.applyRealm(initialPrefs.realm);
 		engine.previewHero(initialPrefs.style, buildLoadout(accountRef.current));
-		soundEngine.setTrack(accountRef.current.settings.trackIndex);
 		engineRef.current = engine;
 		return () => {
 			engine.dispose();
@@ -115547,22 +117234,6 @@ function App() {
 		setMusicMuted(next);
 		soundEngine.setMusicMuted(next);
 	}, [musicMuted]);
-	const handleCycleTrack = import_react.useCallback(() => {
-		soundEngine.unlock();
-		const nextIdx = soundEngine.cycleTrack();
-		setRockTrackIndex(nextIdx);
-		commitAccount((prev) => ({
-			...prev,
-			settings: {
-				...prev.settings,
-				trackIndex: nextIdx
-			}
-		}));
-		if (musicMuted) {
-			setMusicMuted(false);
-			soundEngine.setMusicMuted(false);
-		}
-	}, [musicMuted, commitAccount]);
 	const handleToggleSfx = import_react.useCallback(() => {
 		soundEngine.unlock();
 		const next = !sfxMuted;
@@ -115571,10 +117242,6 @@ function App() {
 	}, [sfxMuted]);
 	const handleUpdateSettings = import_react.useCallback((next) => {
 		soundEngine.unlock();
-		if (next.trackIndex !== accountRef.current.settings.trackIndex) {
-			soundEngine.setTrack(next.trackIndex);
-			setRockTrackIndex(next.trackIndex);
-		}
 		engineRef.current?.applySettings(next);
 		commitAccount((prev) => ({
 			...prev,
@@ -116019,6 +117686,17 @@ function App() {
 			tutorialDismissed: true
 		}));
 	}, [commitAccount]);
+	const handleChangeCameraMode = import_react.useCallback((mode) => {
+		setCameraMode(mode);
+		engineRef.current?.setCameraMode(mode);
+	}, []);
+	const handleToggleCameraMode = import_react.useCallback(() => {
+		setCameraMode((prev) => {
+			const next = prev === "third_person" ? "topdown" : "third_person";
+			engineRef.current?.setCameraMode(next);
+			return next;
+		});
+	}, []);
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 		className: "relative h-full w-full overflow-hidden bg-[#071321]",
 		children: [
@@ -116031,16 +117709,17 @@ function App() {
 				speechClouds,
 				cloudElsRef,
 				settings: account.settings,
+				cameraMode,
 				musicMuted,
 				sfxMuted,
-				rockTrackIndex,
+				onToggleCameraMode: handleToggleCameraMode,
 				onToggleMusic: handleToggleMusic,
-				onCycleTrack: handleCycleTrack,
 				onToggleSfx: handleToggleSfx,
 				onPause: handlePause,
 				onTouchMove: (x, z) => engineRef.current?.setTouchMove(x, z),
 				onAimStick: (x, z, active, tapSwing) => engineRef.current?.setAimStick(x, z, active, tapSwing),
 				onAction: (a) => engineRef.current?.triggerAction(a),
+				onBoostHeld: (held) => engineRef.current?.setBoostHeld(held),
 				onEmote: (e) => engineRef.current?.triggerEmote(e)
 			}),
 			/* @__PURE__ */ import_jsx_runtime.jsx(MenuOverlays, {
@@ -116052,7 +117731,6 @@ function App() {
 				teamSize,
 				musicMuted,
 				sfxMuted,
-				rockTrackIndex,
 				roomState,
 				onlinePlayerId,
 				onlineError,
@@ -116083,7 +117761,6 @@ function App() {
 				onRestart: handleRestart,
 				onBackToTitle: handleBackToTitle,
 				onToggleMusic: handleToggleMusic,
-				onCycleTrack: handleCycleTrack,
 				onToggleSfx: handleToggleSfx,
 				onOpenShop: (tab) => {
 					setShopTab(tab ?? "skins");
@@ -116096,7 +117773,9 @@ function App() {
 				onEquipArmor: handleEquipArmor,
 				onEquipWeapon: handleEquipWeapon,
 				onEquipPet: handleEquipPet,
-				onUpdateSettings: handleUpdateSettings
+				onUpdateSettings: handleUpdateSettings,
+				cameraMode,
+				onChangeCameraMode: handleChangeCameraMode
 			}),
 			/* @__PURE__ */ import_jsx_runtime.jsx(WifiLanModal, {
 				open: wifiOpen,
@@ -116136,6 +117815,8 @@ function App() {
 			/* @__PURE__ */ import_jsx_runtime.jsx(SettingsModal, {
 				open: settingsOpen,
 				settings: account.settings,
+				cameraMode,
+				onChangeCameraMode: handleChangeCameraMode,
 				onChange: handleUpdateSettings,
 				onClose: () => setSettingsOpen(false),
 				onOpenTutorial: () => setTutorialOpen(true)
@@ -116227,9 +117908,7 @@ if (isNativeAndroid) window.NativeApp?.setImmersiveFullscreen?.();
 else if (window.matchMedia?.("(pointer: coarse)").matches) {
 	const requestMobileImmersive = () => {
 		try {
-			if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().then(() => {
-				screen.orientation?.lock?.("landscape").catch(() => {});
-			}).catch(() => {});
+			if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
 		} catch {}
 		window.removeEventListener("pointerdown", requestMobileImmersive);
 	};

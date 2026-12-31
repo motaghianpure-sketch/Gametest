@@ -1,16 +1,18 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Anchor,
+  ArrowUp,
+  Camera,
   CloudRain,
   Coins,
   Crosshair,
-  Disc3,
   Flame,
   Heart,
   LifeBuoy,
   Maximize2,
   Music,
   Pause,
+  Rocket,
   ShieldCheck,
   Skull,
   Smile,
@@ -24,9 +26,9 @@ import {
 import { HudUpdatePayload, TrackedSpeechCloud } from '../game/IceArenaEngine.ts';
 import {
   ARENA_RADIUS,
+  CameraMode,
   GameSettings,
   HeroStyle,
-  ROCK_TRACK_NAMES,
   SUDO_PER_LEVEL,
   TEAM_META,
   WIN_SUDO_GOAL,
@@ -43,16 +45,17 @@ interface GameHudProps {
   speechClouds: TrackedSpeechCloud[];
   cloudElsRef: React.MutableRefObject<Map<number, HTMLDivElement>>;
   settings: GameSettings;
+  cameraMode: CameraMode;
   musicMuted: boolean;
   sfxMuted: boolean;
-  rockTrackIndex: number;
+  onToggleCameraMode: () => void;
   onToggleMusic: () => void;
-  onCycleTrack: () => void;
   onToggleSfx: () => void;
   onPause: () => void;
   onTouchMove: (x: number, z: number) => void;
   onAimStick: (x: number, z: number, active: boolean, tapSwing?: boolean) => void;
-  onAction: (action: 'swing' | 'smash' | 'dash' | 'hook' | 'mystic' | 'rally') => void;
+  onAction: (action: 'swing' | 'smash' | 'dash' | 'hook' | 'mystic' | 'rally' | 'jump') => void;
+  onBoostHeld: (held: boolean) => void;
   onEmote: (emote: VoiceEmote) => void;
 }
 
@@ -90,16 +93,17 @@ export function GameHud({
   speechClouds,
   cloudElsRef,
   settings,
+  cameraMode,
   musicMuted,
   sfxMuted,
-  rockTrackIndex,
+  onToggleCameraMode,
   onToggleMusic,
-  onCycleTrack,
   onToggleSfx,
   onPause,
   onTouchMove,
   onAimStick,
   onAction,
+  onBoostHeld,
   onEmote,
 }: GameHudProps) {
   const { snapshot, localPlayerId, heartPulse, indicators, speakerFeed = [] } = hud;
@@ -117,19 +121,16 @@ export function GameHud({
     (window as unknown as { NativeApp?: { isNativeAndroid?: () => boolean } }).NativeApp?.isNativeAndroid?.()
   );
 
-  const handleToggleLandscapeFullscreen = () => {
+  const handleToggleFullscreen = () => {
     try {
       const docEl = document.documentElement;
       if (!document.fullscreenElement) {
-        void docEl.requestFullscreen?.().then(() => {
-          const orient = screen.orientation as unknown as { lock?: (o: string) => Promise<void> };
-          orient?.lock?.('landscape').catch(() => {});
-        }).catch(() => {});
+        void docEl.requestFullscreen?.().catch(() => {});
       } else {
         void document.exitFullscreen?.().catch(() => {});
       }
     } catch {
-      // Orientation lock is optional on desktop/iOS
+      // Optional on desktop/iOS
     }
   };
 
@@ -443,19 +444,6 @@ export function GameHud({
             </button>
             <button
               type="button"
-              onClick={onCycleTrack}
-              aria-label="تعویض موسیقی بازی"
-              title={`تعویض موسیقی بازی: ${ROCK_TRACK_NAMES[rockTrackIndex]}`}
-              className="flex h-8 items-center gap-1 rounded-full bg-slate-950/65 border border-amber-300/30 px-2 sm:px-2.5 text-[10px] font-black text-amber-200 hover:bg-amber-900/60 transition cursor-pointer tabular-nums-fa whitespace-nowrap"
-            >
-              <Disc3 className="h-3.5 w-3.5 text-amber-300 shrink-0" />
-              <span>
-                <span className="hidden sm:inline">آهنگ </span>
-                {formatPersianNumber(rockTrackIndex + 1)}/{formatPersianNumber(ROCK_TRACK_NAMES.length)}
-              </span>
-            </button>
-            <button
-              type="button"
               onClick={onToggleSfx}
               aria-label="افکت صوتی"
               className={`flex h-8 w-8 items-center justify-center rounded-full bg-slate-950/65 border border-sky-200/20 transition cursor-pointer ${
@@ -464,12 +452,28 @@ export function GameHud({
             >
               {sfxMuted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
             </button>
+            <button
+              type="button"
+              onClick={onToggleCameraMode}
+              title="تغییر دوربین: سه‌بعدی سوم‌شخص / نمای بالا (کلید V)"
+              aria-label="تغییر حالت دوربین"
+              className={`flex h-8 items-center gap-1 rounded-full border px-2.5 text-[10px] font-black transition cursor-pointer ${
+                cameraMode === 'third_person'
+                  ? 'bg-sky-400/90 border-white text-slate-950 shadow-[0_2px_10px_rgba(56,189,248,0.45)]'
+                  : 'bg-slate-950/65 border-sky-200/25 text-sky-200 hover:bg-sky-900/80'
+              }`}
+            >
+              <Camera className="h-3.5 w-3.5 shrink-0" />
+              <span className="hidden xs:inline">
+                {cameraMode === 'third_person' ? 'سوم‌شخص' : 'دوربین ۳بعدی'}
+              </span>
+            </button>
             {!isNativeAndroid && (
               <button
                 type="button"
-                onClick={handleToggleLandscapeFullscreen}
-                aria-label="تمام‌صفحه و حالت افقی"
-                title="حالت تمام‌صفحه / افقی"
+                onClick={handleToggleFullscreen}
+                aria-label="تمام‌صفحه"
+                title="حالت تمام‌صفحه"
                 className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-950/65 border border-sky-200/20 text-sky-200 hover:bg-sky-900/80 transition cursor-pointer"
               >
                 <Maximize2 className="h-3.5 w-3.5" />
@@ -576,9 +580,14 @@ export function GameHud({
                   <span className="text-xs sm:text-sm font-black text-white">
                     {formatPersianNumber(snapshot.teamSudo.blue)}
                   </span>
-                  <span className="flex items-center gap-0.5 text-[9px] font-bold text-teal-300">
-                    <Skull className="h-2.5 w-2.5" />
-                    {formatPersianNumber(snapshot.teamKills?.blue ?? 0)}/{formatPersianNumber(snapshot.killGoal ?? 20)}
+                  <span className="flex items-center gap-1 text-[9px] font-bold text-teal-300">
+                    <span className="flex items-center gap-0.5">
+                      <Skull className="h-2.5 w-2.5" />
+                      {formatPersianNumber(snapshot.teamKills?.blue ?? 0)}/{formatPersianNumber(snapshot.killGoal ?? 20)}
+                    </span>
+                    <span className="text-amber-300" title="گل‌های راکتی تیم آبی">
+                      ⚽{formatPersianNumber(snapshot.teamGoals?.blue ?? 0)}
+                    </span>
                   </span>
                 </div>
               </div>
@@ -597,9 +606,14 @@ export function GameHud({
                   <span className="text-xs sm:text-sm font-black text-white">
                     {formatPersianNumber(snapshot.teamSudo.red)}
                   </span>
-                  <span className="flex items-center gap-0.5 text-[9px] font-bold text-rose-300">
-                    {formatPersianNumber(snapshot.teamKills?.red ?? 0)}/{formatPersianNumber(snapshot.killGoal ?? 20)}
-                    <Skull className="h-2.5 w-2.5" />
+                  <span className="flex items-center gap-1 text-[9px] font-bold text-rose-300">
+                    <span className="text-amber-300" title="گل‌های راکتی تیم قرمز">
+                      {formatPersianNumber(snapshot.teamGoals?.red ?? 0)}⚽
+                    </span>
+                    <span className="flex items-center gap-0.5">
+                      {formatPersianNumber(snapshot.teamKills?.red ?? 0)}/{formatPersianNumber(snapshot.killGoal ?? 20)}
+                      <Skull className="h-2.5 w-2.5" />
+                    </span>
                   </span>
                 </div>
                 <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
@@ -923,6 +937,54 @@ export function GameHud({
                       <circle cx="0" cy="0" r="1.8" fill="#fef08a" />
                     </g>
                   )}
+                  {/* Rocket League Team Goals (Blue Left, Red Right) */}
+                  <rect
+                    x={(-57 / ARENA_RADIUS) * 43 - 1.5}
+                    y={-4.2}
+                    width="3"
+                    height="8.4"
+                    rx="1"
+                    fill="#22d3ee"
+                  />
+                  <rect
+                    x={(57 / ARENA_RADIUS) * 43 - 1.5}
+                    y={-4.2}
+                    width="3"
+                    height="8.4"
+                    rx="1"
+                    fill="#f43f5e"
+                  />
+                  {/* Rocket Boost Pads */}
+                  {(snapshot.boostPads ?? [])
+                    .filter((b) => b.active)
+                    .map((b) => (
+                      <circle
+                        key={b.id}
+                        cx={(b.x / ARENA_RADIUS) * 43}
+                        cy={(b.z / ARENA_RADIUS) * 43}
+                        r="1.9"
+                        fill="#f97316"
+                        stroke="#fef08a"
+                        strokeWidth="0.6"
+                      />
+                    ))}
+                  {/* Giant Rocket Ball Marker */}
+                  {snapshot.rocketBall && snapshot.rocketBall.respawnTimer <= 0 && (
+                    <circle
+                      cx={(snapshot.rocketBall.x / ARENA_RADIUS) * 43}
+                      cy={(snapshot.rocketBall.z / ARENA_RADIUS) * 43}
+                      r="3.2"
+                      fill="#ffffff"
+                      stroke={
+                        snapshot.rocketBall.lastTouchTeam === 'blue'
+                          ? '#22d3ee'
+                          : snapshot.rocketBall.lastTouchTeam === 'red'
+                            ? '#f43f5e'
+                            : '#facc15'
+                      }
+                      strokeWidth="1.4"
+                    />
+                  )}
                   {/* Fighters + Local Player Directional Arrow */}
                   {snapshot.fighters
                     .filter((f) => f.alive)
@@ -1133,9 +1195,28 @@ export function GameHud({
         </div>
       )}
 
-      {/* BOTTOM-CENTER: Hero Magic Special (E) + Hero Mystical Power (R) side by side */}
+      {/* BOTTOM-CENTER: Hero Magic Special (E) + Hero Mystical Power (R) + Rocket League Turbo Boost (B) & Aerial Jump (J) */}
       {me && !snapshot.winner && (
         <div className="hud-bottom-dock pointer-events-auto fixed bottom-5 left-1/2 -translate-x-1/2 flex items-center gap-1.5 sm:gap-2.5">
+          {/* Rocket Aerial Jump (پرش هوایی - J) */}
+          <button
+            type="button"
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              onAction('jump');
+            }}
+            title="پرش هوایی راکت‌لیگ (کلید J)"
+            aria-label="پرش"
+            className={`hud-skill-btn flex h-11 w-11 sm:h-14 sm:w-14 flex-col items-center justify-center rounded-full border-2 transition active:scale-90 cursor-pointer ${
+              (me.jumpY ?? 0) > 0.05
+                ? 'bg-sky-400 border-white text-slate-950'
+                : 'bg-sky-950/90 border-sky-300/70 text-sky-200 hover:bg-sky-800/90 shadow-[0_4px_14px_rgba(56,189,248,0.35)]'
+            }`}
+          >
+            <ArrowUp className="h-4 w-4 sm:h-5 sm:w-5" />
+            <span className="text-[9px] sm:text-[10px] font-black leading-none mt-0.5">پرش</span>
+          </button>
+
           {/* Hero Magic Special (ضربه جادویی - E) */}
           <button
             type="button"
@@ -1185,7 +1266,7 @@ export function GameHud({
               }
               className={`hud-skill-btn flex h-11 w-11 sm:h-15 sm:w-15 flex-col items-center justify-center rounded-full border-2 transition active:scale-90 cursor-pointer tabular-nums-fa ${
                 (me.mysticActiveTimer ?? 0) > 0
-                  ? 'bg-gradient-to-br from-fuchsia-500 to-amber-400 border-white text-slate-950 animate-pulse'
+                  ? 'bg-gradient-to-br from-fuchsia-500 to-amber-400 border-white text-slate-950'
                   : (me.mysticCooldown ?? 0) > 0
                     ? 'bg-slate-950/75 border-white/15 text-slate-400'
                     : 'bg-gradient-to-br from-indigo-600 via-purple-600 to-fuchsia-600 text-white hover:brightness-110'
@@ -1209,6 +1290,37 @@ export function GameHud({
               )}
             </button>
           )}
+
+          {/* Rocket League Supersonic Turbo Boost (نگه‌دار برای توربو - B) */}
+          <button
+            type="button"
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              e.currentTarget.setPointerCapture(e.pointerId);
+              onBoostHeld(true);
+            }}
+            onPointerUp={(e) => {
+              e.stopPropagation();
+              onBoostHeld(false);
+            }}
+            onPointerCancel={() => onBoostHeld(false)}
+            onLostPointerCapture={() => onBoostHeld(false)}
+            style={{ touchAction: 'none' }}
+            title="توربو موشکی راکت‌لیگ · نگه دار برای سرعت سوپرسونیک و تخریب دشمن! (کلید B یا C)"
+            aria-label="توربو موشکی"
+            className={`hud-skill-btn relative flex h-11 w-11 sm:h-14 sm:w-14 flex-col items-center justify-center rounded-full border-2 transition active:scale-95 cursor-pointer tabular-nums-fa select-none ${
+              me.boosting
+                ? 'bg-gradient-to-br from-orange-400 via-amber-400 to-yellow-300 border-white text-slate-950 shadow-[0_0_22px_rgba(249,115,22,0.85)]'
+                : (me.boost ?? 0) > 5
+                  ? 'bg-gradient-to-br from-orange-600 to-rose-600 border-amber-300/80 text-white shadow-[0_4px_16px_rgba(249,115,22,0.45)]'
+                  : 'bg-slate-950/75 border-white/15 text-slate-400'
+            }`}
+          >
+            <Rocket className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            <span className="text-[9px] sm:text-[10px] font-black leading-none mt-0.5">
+              {formatPersianNumber(Math.round(me.boost ?? 0))}
+            </span>
+          </button>
         </div>
       )}
 

@@ -36,13 +36,7 @@ if (isNativeAndroid) {
   const requestMobileImmersive = () => {
     try {
       if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-        void document.documentElement
-          .requestFullscreen()
-          .then(() => {
-            const orient = screen.orientation as unknown as { lock?: (o: string) => Promise<void> };
-            orient?.lock?.('landscape').catch(() => {});
-          })
-          .catch(() => {});
+        void document.documentElement.requestFullscreen().catch(() => {});
       }
     } catch {
       // Optional on iOS Safari

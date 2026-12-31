@@ -28,6 +28,7 @@ import type {
   AnimalKind,
   AnimalState,
   BombardmentStrikeState,
+  BoostPadState,
   Difficulty,
   FighterInput,
   FighterState,
@@ -45,6 +46,7 @@ import type {
   RealmId,
   ResourceKind,
   ResourceNodeState,
+  RocketBallState,
   SafeZoneState,
   SudoDropState,
   TeamId,
@@ -105,6 +107,7 @@ export class GameSimulation {
   public timeRemaining = MATCH_DURATION_SEC;
   public teamSudo: Record<TeamId, number> = { blue: 0, red: 0 };
   public teamKills: Record<TeamId, number> = { blue: 0, red: 0 };
+  public teamGoals: Record<TeamId, number> = { blue: 0, red: 0 };
   public killGoal = 20;
   public weather: WeatherState = {
     kind: 'clear',
@@ -129,6 +132,9 @@ export class GameSimulation {
   public turret: TurretState | null = null;
   public strikes: BombardmentStrikeState[] = [];
   public airRaidWave: AirRaidWaveState | null = null;
+  public rocketBall: RocketBallState | null = null;
+  public boostPads: BoostPadState[] = [];
+  private supersonicDemoCooldown = new Map<string, number>();
 
   private pendingEvents: GameEvent[] = [];
   private nextEventId = 1;
@@ -221,6 +227,7 @@ export class GameSimulation {
     this.timeRemaining = MATCH_DURATION_SEC;
     this.teamSudo = { blue: 0, red: 0 };
     this.teamKills = { blue: 0, red: 0 };
+    this.teamGoals = { blue: 0, red: 0 };
     this.centerControlTeam = null;
     this.winner = null;
     this.fighters = [];
@@ -236,6 +243,30 @@ export class GameSimulation {
     this.airRaidWaveTriggered = [false, false];
     this.jetBombQueue = [];
     this.mortarQueue = [];
+    this.rocketBall = {
+      x: 0,
+      y: 2.2,
+      z: 0,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      radius: 1.55,
+      spinX: 0,
+      spinZ: 0,
+      lastTouchTeam: null,
+      lastTouchId: null,
+      lastTouchName: null,
+      respawnTimer: 0,
+    };
+    this.boostPads = [
+      { id: 'boost_nw', x: -25, z: -25, active: true, respawnTimer: 0 },
+      { id: 'boost_ne', x: 25, z: -25, active: true, respawnTimer: 0 },
+      { id: 'boost_sw', x: -25, z: 25, active: true, respawnTimer: 0 },
+      { id: 'boost_se', x: 25, z: 25, active: true, respawnTimer: 0 },
+      { id: 'boost_n', x: 0, z: -34, active: true, respawnTimer: 0 },
+      { id: 'boost_s', x: 0, z: 34, active: true, respawnTimer: 0 },
+    ];
+    this.supersonicDemoCooldown.clear();
     this.safeZones = [
       { id: 'safe_n', x: 0, z: -30, radius: 9.5 },
       { id: 'safe_s', x: 0, z: 30, radius: 9.5 },
@@ -598,6 +629,10 @@ export class GameSimulation {
       hitCounter: 0,
       speedBonusMult: 1,
       cooldownBonusMult: 1,
+      boost: 60,
+      boosting: false,
+      jumpY: 0,
+      jumpVy: 0,
     };
   }
 
@@ -1224,6 +1259,8 @@ export class GameSimulation {
       hook: input.hook || Boolean(prev?.hook),
       mystic: Boolean(input.mystic) || Boolean(prev?.mystic),
       rally: input.rally || Boolean(prev?.rally),
+      boost: Boolean(input.boost),
+      jump: Boolean(input.jump) || Boolean(prev?.jump),
       emote: input.emote ?? prev?.emote,
     });
   }
@@ -1238,12 +1275,17 @@ export class GameSimulation {
 
     this.timeRemaining = Math.max(0, this.timeRemaining - clampedDt);
 
-    // Decay rally beacons
+    // Decay rally beacons & supersonic demo cooldowns
     (['blue', 'red'] as TeamId[]).forEach((t) => {
       if (this.rallyPoints[t].timer > 0) {
         this.rallyPoints[t].timer = Math.max(0, this.rallyPoints[t].timer - clampedDt);
       }
     });
+    for (const [k, rem] of this.supersonicDemoCooldown.entries()) {
+      const nextRem = rem - clampedDt;
+      if (nextRem <= 0) this.supersonicDemoCooldown.delete(k);
+      else this.supersonicDemoCooldown.set(k, nextRem);
+    }
 
     // Update fighters
     for (const fighter of this.fighters) {
@@ -1260,8 +1302,10 @@ export class GameSimulation {
           hook: false,
           mystic: false,
           rally: false,
+          boost: false,
+          jump: false,
         };
-        // Clear edge flags after reading
+        // Clear edge flags after reading (keep continuous boost held state)
         this.inputs.set(fighter.id, {
           ...input,
           swing: false,
@@ -1270,13 +1314,14 @@ export class GameSimulation {
           hook: false,
           mystic: false,
           rally: false,
+          jump: false,
           emote: undefined,
         });
       }
       this.updateFighter(fighter, input, clampedDt);
     }
 
-    // Fighter-fighter soft body separation
+    // Fighter-fighter soft body separation & Rocket League Supersonic Demolition!
     for (let i = 0; i < this.fighters.length; i++) {
       const a = this.fighters[i];
       if (!a.alive) continue;
@@ -1286,8 +1331,19 @@ export class GameSimulation {
         const dx = b.x - a.x;
         const dz = b.z - a.z;
         const d2 = dx * dx + dz * dz;
+        const dy = Math.abs((a.jumpY ?? 0) - (b.jumpY ?? 0));
+        if (d2 < 2.25 * 2.25 && dy < 2.1 && a.team !== b.team) {
+          const speedA = Math.hypot(a.vx, a.vz);
+          const speedB = Math.hypot(b.vx, b.vz);
+          if (a.boosting && speedA > 14.0 && b.invulnTimer <= 0) {
+            this.trySupersonicDemo(a, b);
+          }
+          if (b.alive && b.boosting && speedB > 14.0 && a.invulnTimer <= 0) {
+            this.trySupersonicDemo(b, a);
+          }
+        }
         const minD = 1.65;
-        if (d2 > 0.0001 && d2 < minD * minD) {
+        if (a.alive && b.alive && d2 > 0.0001 && d2 < minD * minD && dy < 1.8) {
           const d = Math.sqrt(d2);
           const push = (minD - d) * 0.5;
           const nx = dx / d;
@@ -1338,6 +1394,10 @@ export class GameSimulation {
 
     // Update Sudo drops & pickup
     this.updateDrops(clampedDt);
+
+    // Update Rocket League Boost Pads & Giant Glowing Rocket Ball!
+    this.updateBoostPads(clampedDt);
+    this.updateRocketBall(clampedDt);
 
     // Center Frozen Crown Ring strategic control
     this.updateCenterControl(clampedDt);
@@ -1615,6 +1675,9 @@ export class GameSimulation {
       f.invisTimer = 0;
       f.flyTimer = 0;
       f.dashStrikeTimer = 0;
+      f.boosting = false;
+      f.jumpY = 0;
+      f.jumpVy = 0;
       this.dashPrime.delete(f.id);
       f.respawnTimer -= dt;
       if (f.respawnTimer <= 0) {
@@ -1622,6 +1685,10 @@ export class GameSimulation {
         f.alive = true;
         f.hp = f.maxHp;
         f.stamina = f.maxStamina;
+        f.boost = 60;
+        f.boosting = false;
+        f.jumpY = 0;
+        f.jumpVy = 0;
         f.x = spawn.x;
         f.z = spawn.z;
         f.vx = 0;
@@ -1818,6 +1885,45 @@ export class GameSimulation {
 
     const cdMul = f.cooldownBonusMult ?? 1;
 
+    // Rocket League Aerial Jump & Supersonic Boost state
+    let jumpY = f.jumpY ?? 0;
+    let jumpVy = f.jumpVy ?? 0;
+    if (f.stunTimer <= 0 && input.jump && jumpY <= 0.02) {
+      jumpVy = 12.8;
+      // Front-flip forward hop burst when jumping while moving!
+      const hopX = moveLen > 0.12 ? mx : Math.sin(f.facing);
+      const hopZ = moveLen > 0.12 ? mz : Math.cos(f.facing);
+      f.vx += hopX * 5.2;
+      f.vz += hopZ * 5.2;
+      this.emitEvent({
+        type: 'rocket_jump',
+        x: f.x,
+        z: f.z,
+        actorId: f.id,
+        team: f.team,
+      });
+    }
+    if (jumpY > 0 || jumpVy !== 0) {
+      jumpVy -= 31.0 * dt;
+      jumpY += jumpVy * dt;
+      if (jumpY <= 0) {
+        jumpY = 0;
+        jumpVy = 0;
+      }
+    }
+    f.jumpY = jumpY;
+    f.jumpVy = jumpVy;
+
+    const currentBoost = f.boost ?? 60;
+    const wantsBoost = Boolean(input.boost) && f.stunTimer <= 0 && currentBoost > 1.5;
+    if (wantsBoost) {
+      f.boosting = true;
+      f.boost = Math.max(0, currentBoost - 32 * dt);
+    } else {
+      f.boosting = false;
+      f.boost = Math.min(100, currentBoost + 4.5 * dt);
+    }
+
     if (f.stunTimer <= 0) {
       const heroPreset = getHeroPreset(f.style, f.customHero);
       const slowMul =
@@ -1827,15 +1933,19 @@ export class GameSimulation {
             ? 0.6
             : 1;
       const hasteMul = f.hasteTimer > 0 ? 1.65 : f.invisTimer > 0 ? 1.2 : 1;
+      const boostMul = f.boosting ? 1.62 : 1;
       const moveSpeed =
         (10.8 + Math.min(2.4, (f.level - 1) * 0.22)) *
         heroPreset.speedMultiplier *
         (f.speedBonusMult ?? 1) *
         slowMul *
-        hasteMul;
-      const accel = f.dashTimer > 0 ? 12 : 42;
-      f.vx += (mx * moveSpeed - f.vx) * Math.min(1, accel * dt * 0.22);
-      f.vz += (mz * moveSpeed - f.vz) * Math.min(1, accel * dt * 0.22);
+        hasteMul *
+        boostMul;
+      const accel = f.dashTimer > 0 ? 12 : f.boosting ? 32 : 42;
+      const driveX = moveLen > 0.05 ? mx : f.boosting ? Math.sin(f.facing) : 0;
+      const driveZ = moveLen > 0.05 ? mz : f.boosting ? Math.cos(f.facing) : 0;
+      f.vx += (driveX * moveSpeed - f.vx) * Math.min(1, accel * dt * 0.22);
+      f.vz += (driveZ * moveSpeed - f.vz) * Math.min(1, accel * dt * 0.22);
 
       // Update facing
       if (typeof input.aimAngle === 'number' && !Number.isNaN(input.aimAngle)) {
@@ -1998,6 +2108,7 @@ export class GameSimulation {
         f.smashCooldown = 2.4 * cdMul;
         f.swingCooldown = Math.max(f.swingCooldown, 0.36);
         this.performHeroSpecial(f);
+        this.strikeRocketBallFromAttack(f, true);
       }
       // Basic Weapon / Special Shop Weapon Attack
       else if (!executedDashSuper && input.swing && f.swingCooldown <= 0 && f.stamina >= 9) {
@@ -2271,6 +2382,7 @@ export class GameSimulation {
           f.vx += fx * 4.4;
           f.vz += fz * 4.4;
           this.performAttack(f, false);
+          this.strikeRocketBallFromAttack(f, false);
 
           if (sw?.id === 'plasma_katana' || sw?.id === 'frostbite_claymore') {
             const waveSpd = 32;
@@ -2297,8 +2409,8 @@ export class GameSimulation {
       f.vz *= friction;
     }
 
-    // Subtle ice drag when idle
-    if (moveLen < 0.05 && f.dashTimer <= 0) {
+    // Subtle ice drag when idle (skip while Rocket Boosting)
+    if (moveLen < 0.05 && f.dashTimer <= 0 && !f.boosting) {
       const drag = Math.exp(-5.4 * dt);
       f.vx *= drag;
       f.vz *= drag;
@@ -5116,6 +5228,331 @@ export class GameSimulation {
     }
   }
 
+  private trySupersonicDemo(attacker: FighterState, victim: FighterState): void {
+    const pairKey = `${attacker.id}->${victim.id}`;
+    if ((this.supersonicDemoCooldown.get(pairKey) ?? 0) > 0) return;
+    this.supersonicDemoCooldown.set(pairKey, 1.4);
+
+    const dx = victim.x - attacker.x;
+    const dz = victim.z - attacker.z;
+    const d = Math.max(0.01, Math.hypot(dx, dz));
+    const nx = dx / d;
+    const nz = dz / d;
+
+    const demoDmg = Math.max(85, Math.round(attacker.attackPower * 1.35));
+    victim.hp -= demoDmg;
+    victim.hitFlashTimer = 0.24;
+    victim.stunTimer = Math.max(victim.stunTimer, 0.55);
+    victim.vx += nx * 24;
+    victim.vz += nz * 24;
+    victim.jumpVy = Math.max(victim.jumpVy ?? 0, 8.5);
+
+    this.emitEvent({
+      type: 'supersonic_demo',
+      x: victim.x,
+      z: victim.z,
+      actorId: attacker.id,
+      targetId: victim.id,
+      damage: demoDmg,
+      team: attacker.team,
+      comicWord: 'تخریب سوپرسونیک! 💥',
+    });
+
+    if (victim.hp <= 0) {
+      this.handleFighterDefeated(attacker, victim);
+    }
+  }
+
+  private strikeRocketBallFromAttack(f: FighterState, isSmash: boolean): void {
+    const ball = this.rocketBall;
+    if (!ball || ball.respawnTimer > 0) return;
+    const dx = ball.x - f.x;
+    const dz = ball.z - f.z;
+    const dist = Math.hypot(dx, dz);
+    const reach = isSmash ? 6.4 : 4.7;
+    if (dist > reach) return;
+    const dy = Math.abs(ball.y - ((f.jumpY ?? 0) + 1.1));
+    if (dy > 3.6) return;
+
+    const fx = Math.sin(f.facing);
+    const fz = Math.cos(f.facing);
+    const dirX = dist > 0.25 ? (dx / dist) * 0.45 + fx * 0.55 : fx;
+    const dirZ = dist > 0.25 ? (dz / dist) * 0.45 + fz * 0.55 : fz;
+    const len = Math.max(0.01, Math.hypot(dirX, dirZ));
+    const aerialBonus = (f.jumpY ?? 0) > 0.35 ? 1.24 : 1.0;
+    const boostBonus = f.boosting ? 1.28 : 1.0;
+    const power = (isSmash ? 34 : 25) * aerialBonus * boostBonus;
+
+    ball.vx = (dirX / len) * power + f.vx * 0.35;
+    ball.vz = (dirZ / len) * power + f.vz * 0.35;
+    ball.vy = Math.max(ball.vy, (isSmash ? 11.5 : 7.8) * aerialBonus);
+    ball.lastTouchTeam = f.team;
+    ball.lastTouchId = f.id;
+    ball.lastTouchName = f.name;
+
+    this.emitEvent({
+      type: 'ball_hit',
+      x: ball.x,
+      z: ball.z,
+      actorId: f.id,
+      team: f.team,
+      amount: Math.round(power),
+      comicWord: isSmash ? 'شوت موشکی! 🚀' : (f.jumpY ?? 0) > 0.35 ? 'ضربه هوایی!' : undefined,
+    });
+  }
+
+  private updateBoostPads(dt: number): void {
+    for (const pad of this.boostPads) {
+      if (!pad.active) {
+        pad.respawnTimer -= dt;
+        if (pad.respawnTimer <= 0) {
+          pad.active = true;
+          pad.respawnTimer = 0;
+        }
+        continue;
+      }
+      for (const f of this.fighters) {
+        if (!f.alive) continue;
+        if ((f.boost ?? 0) >= 99.5) continue;
+        if (distSq(f.x, f.z, pad.x, pad.z) <= 2.35 * 2.35) {
+          f.boost = Math.min(100, (f.boost ?? 0) + 55);
+          pad.active = false;
+          pad.respawnTimer = 9.5;
+          this.emitEvent({
+            type: 'boost_pickup',
+            x: pad.x,
+            z: pad.z,
+            actorId: f.id,
+            team: f.team,
+            amount: 55,
+          });
+          break;
+        }
+      }
+    }
+  }
+
+  private updateRocketBall(dt: number): void {
+    const ball = this.rocketBall;
+    if (!ball) return;
+
+    if (ball.respawnTimer > 0) {
+      ball.respawnTimer -= dt;
+      if (ball.respawnTimer <= 0) {
+        ball.respawnTimer = 0;
+        ball.x = 0;
+        ball.y = 5.2;
+        ball.z = 0;
+        ball.vx = 0;
+        ball.vy = 0;
+        ball.vz = 0;
+        ball.spinX = 0;
+        ball.spinZ = 0;
+        ball.lastTouchTeam = null;
+        ball.lastTouchId = null;
+        ball.lastTouchName = null;
+      }
+      return;
+    }
+
+    // Gravity & 3D motion
+    ball.vy -= 23.0 * dt;
+    ball.x += ball.vx * dt;
+    ball.y += ball.vy * dt;
+    ball.z += ball.vz * dt;
+
+    // Ground bounce & rolling friction
+    if (ball.y < ball.radius) {
+      ball.y = ball.radius;
+      if (Math.abs(ball.vy) > 2.2) {
+        ball.vy = -ball.vy * 0.74;
+      } else {
+        ball.vy = 0;
+      }
+      const rollDrag = Math.exp(-0.55 * dt);
+      ball.vx *= rollDrag;
+      ball.vz *= rollDrag;
+    } else {
+      const airDrag = Math.exp(-0.18 * dt);
+      ball.vx *= airDrag;
+      ball.vz *= airDrag;
+    }
+
+    // Visual rolling spin angles
+    ball.spinZ -= (ball.vx * dt) / Math.max(0.5, ball.radius);
+    ball.spinX += (ball.vz * dt) / Math.max(0.5, ball.radius);
+
+    // Fighter body collision / Ramming the Rocket Ball
+    for (const f of this.fighters) {
+      if (!f.alive) continue;
+      const dx = ball.x - f.x;
+      const dz = ball.z - f.z;
+      const minD = ball.radius + 0.95;
+      const d2 = dx * dx + dz * dz;
+      const fy = (f.jumpY ?? 0) + 1.0;
+      if (d2 < minD * minD && Math.abs(ball.y - fy) < 2.25) {
+        const d = Math.max(0.01, Math.sqrt(d2));
+        const nx = dx / d;
+        const nz = dz / d;
+        ball.x = f.x + nx * minD;
+        ball.z = f.z + nz * minD;
+        const fSpeed = Math.hypot(f.vx, f.vz);
+        const kick = Math.max(12.5, fSpeed * (f.boosting ? 1.75 : 1.42));
+        ball.vx = nx * kick + f.vx * 0.45;
+        ball.vz = nz * kick + f.vz * 0.45;
+        if (f.boosting || (f.jumpY ?? 0) > 0.25 || fSpeed > 10) {
+          ball.vy = Math.max(ball.vy, f.boosting ? 9.5 : 6.0);
+        }
+        ball.lastTouchTeam = f.team;
+        ball.lastTouchId = f.id;
+        ball.lastTouchName = f.name;
+        if (kick > 16) {
+          this.emitEvent({
+            type: 'ball_hit',
+            x: ball.x,
+            z: ball.z,
+            actorId: f.id,
+            team: f.team,
+            amount: Math.round(kick),
+          });
+        }
+      }
+    }
+
+    // Grappling Hooks can yank the Rocket Ball like Rocket League Plunger!
+    for (const hook of this.hooks) {
+      if (hook.returning || hook.hookedTargetId) continue;
+      if (distSq(hook.x, hook.z, ball.x, ball.z) <= (ball.radius + 1.2) ** 2 && ball.y < 5.5) {
+        const owner = this.fighters.find((item) => item.id === hook.ownerId);
+        if (owner) {
+          const dx = owner.x - ball.x;
+          const dz = owner.z - ball.z;
+          const d = Math.max(0.1, Math.hypot(dx, dz));
+          ball.vx = (dx / d) * 26;
+          ball.vz = (dz / d) * 26;
+          ball.vy = Math.max(ball.vy, 7.5);
+          ball.lastTouchTeam = owner.team;
+          ball.lastTouchId = owner.id;
+          ball.lastTouchName = owner.name;
+          hook.returning = true;
+          this.emitEvent({
+            type: 'ball_hit',
+            x: ball.x,
+            z: ball.z,
+            actorId: owner.id,
+            team: owner.team,
+            amount: 26,
+            comicWord: 'قلاب توپ!',
+          });
+        }
+      }
+    }
+
+    // Projectiles gently nudge the Rocket Ball
+    for (const p of this.projectiles) {
+      if (distSq(p.x, p.z, ball.x, ball.z) <= (ball.radius + 0.85) ** 2 && ball.y < 3.6) {
+        const pSpd = Math.max(1, Math.hypot(p.vx, p.vz));
+        ball.vx += (p.vx / pSpd) * 7.5;
+        ball.vz += (p.vz / pSpd) * 7.5;
+        ball.vy = Math.max(ball.vy, 3.2);
+        const owner = this.fighters.find((item) => item.id === p.ownerId);
+        if (owner) {
+          ball.lastTouchTeam = owner.team;
+          ball.lastTouchId = owner.id;
+          ball.lastTouchName = owner.name;
+        }
+        p.life = 0;
+      }
+    }
+
+    // Check Rocket League Team Goal Mouths!
+    // Blue Goal sits at x = -57, z = 0 (Red Team scores by driving ball into x <= -56.5)
+    // Red Goal sits at x = +57, z = 0 (Blue Team scores by driving ball into x >= +56.5)
+    const GOAL_LINE_X = 56.5;
+    const GOAL_HALF_W = 6.4;
+    const GOAL_MAX_Y = 6.6;
+    if (Math.abs(ball.z) <= GOAL_HALF_W && ball.y <= GOAL_MAX_Y) {
+      if (ball.x >= GOAL_LINE_X || ball.x <= -GOAL_LINE_X) {
+        const scoringTeam: TeamId = ball.x >= GOAL_LINE_X ? 'blue' : 'red';
+        this.teamGoals[scoringTeam] = (this.teamGoals[scoringTeam] ?? 0) + 1;
+
+        const goalReward = 120;
+        const scorer =
+          (ball.lastTouchTeam === scoringTeam && ball.lastTouchId
+            ? this.fighters.find((f) => f.id === ball.lastTouchId)
+            : null) ?? this.fighters.find((f) => f.team === scoringTeam && !f.isBot) ??
+          this.fighters.find((f) => f.team === scoringTeam);
+
+        if (scorer) {
+          this.grantSudo(scorer, goalReward);
+        } else {
+          this.teamSudo[scoringTeam] += goalReward;
+        }
+
+        // Massive Rocket League Goal Explosion radial shockwave!
+        const gx = ball.x >= GOAL_LINE_X ? 57 : -57;
+        const gz = 0;
+        for (const f of this.fighters) {
+          if (!f.alive) continue;
+          const dx = f.x - gx;
+          const dz = f.z - gz;
+          const dist = Math.hypot(dx, dz);
+          if (dist < 28) {
+            const nx = dist > 0.01 ? dx / dist : gx > 0 ? -1 : 1;
+            const nz = dist > 0.01 ? dz / dist : 0;
+            const impulse = (1 - dist / 28) * 32 + 10;
+            f.vx += nx * impulse;
+            f.vz += nz * impulse;
+            f.jumpVy = Math.max(f.jumpVy ?? 0, 11.5);
+          }
+        }
+
+        this.emitEvent({
+          type: 'goal_scored',
+          x: gx,
+          z: gz,
+          actorId: scorer?.id,
+          team: scoringTeam,
+          amount: goalReward,
+          scorerName:
+            ball.lastTouchTeam === scoringTeam && ball.lastTouchName
+              ? ball.lastTouchName
+              : scorer?.name ?? (scoringTeam === 'blue' ? 'تیم یخ‌شکن' : 'تیم آتشفشان'),
+          comicWord: 'گُـــــل راکتی! ⚽🚀',
+        });
+
+        ball.respawnTimer = 2.4;
+        ball.vx = 0;
+        ball.vy = 0;
+        ball.vz = 0;
+        return;
+      }
+    }
+
+    // Bounce off circular arena rim
+    const maxR = ARENA_RADIUS - 2.6;
+    const distFromCenter = Math.hypot(ball.x, ball.z);
+    if (distFromCenter > maxR) {
+      const nx = ball.x / distFromCenter;
+      const nz = ball.z / distFromCenter;
+      ball.x = nx * maxR;
+      ball.z = nz * maxR;
+      const dot = ball.vx * nx + ball.vz * nz;
+      if (dot > 0) {
+        ball.vx -= 1.82 * dot * nx;
+        ball.vz -= 1.82 * dot * nz;
+      }
+    }
+
+    // Cap ball speed
+    const spd = Math.hypot(ball.vx, ball.vz);
+    if (spd > 44) {
+      const sc = 44 / spd;
+      ball.vx *= sc;
+      ball.vz *= sc;
+    }
+  }
+
   private computeBotInput(bot: FighterState, dt: number): FighterInput {
     const out: FighterInput = {
       moveX: 0,
@@ -5125,6 +5562,8 @@ export class GameSimulation {
       dash: false,
       hook: false,
       rally: false,
+      boost: false,
+      jump: false,
     };
     if (!bot.alive || bot.stunTimer > 0) return out;
 
@@ -5239,6 +5678,38 @@ export class GameSimulation {
       return out;
     }
 
+    // 3b. Opportunistic Rocket Ball Striker! If close to the live Rocket Ball, drive/shoot it toward enemy goal
+    if (this.rocketBall && this.rocketBall.respawnTimer <= 0) {
+      const ball = this.rocketBall;
+      const ballDist = Math.hypot(ball.x - bot.x, ball.z - bot.z);
+      if (ballDist < 15.5) {
+        const enemyGoalX = bot.team === 'blue' ? 57 : -57;
+        const gdx = enemyGoalX - ball.x;
+        const gdz = 0 - ball.z;
+        const gd = Math.max(0.1, Math.hypot(gdx, gdz));
+        // Aim to approach from slightly behind the ball relative to enemy goal
+        const approachX = ball.x - (gdx / gd) * 2.0;
+        const approachZ = ball.z - (gdz / gd) * 2.0;
+        const adx = (ballDist < 4.2 ? ball.x : approachX) - bot.x;
+        const adz = (ballDist < 4.2 ? ball.z : approachZ) - bot.z;
+        const ad = Math.max(0.1, Math.hypot(adx, adz));
+        out.moveX = (adx / ad) * moveScale;
+        out.moveZ = (adz / ad) * moveScale;
+        out.aimAngle = Math.atan2(gdx, gdz);
+        if ((bot.boost ?? 0) > 22 && ballDist < 11) {
+          out.boost = true;
+        }
+        if (ballDist < 4.5 && ball.y > 2.4 && (bot.jumpY ?? 0) <= 0.02 && this.rand() < dt * 2.2) {
+          out.jump = true;
+        }
+        if (ballDist < 4.6 && actionPause <= 0 && bot.swingCooldown <= 0) {
+          out.swing = true;
+          this.botActionPause.set(bot.id, nextReactionDelay());
+        }
+        return out;
+      }
+    }
+
     // 4. Score best target (balanced between farming crystals/NPCs and dueling so bots don't dogpile!)
     let targetX = 0;
     let targetZ = 0;
@@ -5347,6 +5818,8 @@ export class GameSimulation {
         this.rand() < dt * 0.28 * skillMul
       ) {
         out.dash = true;
+      } else if (d > 16 && (bot.boost ?? 0) > 35) {
+        out.boost = true;
       }
     } else {
       out.aimAngle = Math.atan2(dx, dz) + aimJitter;
@@ -5389,6 +5862,7 @@ export class GameSimulation {
       timeRemaining: this.timeRemaining,
       teamSudo: { ...this.teamSudo },
       teamKills: { ...this.teamKills },
+      teamGoals: { ...this.teamGoals },
       killGoal: this.killGoal,
       weather: { ...this.weather },
       centerControlTeam: this.centerControlTeam,
@@ -5406,6 +5880,8 @@ export class GameSimulation {
       turret: this.turret ? { ...this.turret } : null,
       strikes: this.strikes.map((s) => ({ ...s })),
       airRaidWave: this.airRaidWave ? { ...this.airRaidWave } : null,
+      rocketBall: this.rocketBall ? { ...this.rocketBall } : null,
+      boostPads: this.boostPads.map((b) => ({ ...b })),
       events,
     };
   }

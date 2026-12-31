@@ -80,15 +80,16 @@ export const ShopShowcaseCanvas: React.FC<ShopShowcaseCanvasProps> = ({
     if (!host) return;
 
     const isSoftware = detectSoftwareGl();
+    const isCoarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
     const renderer = new THREE.WebGLRenderer({
-      antialias: !isSoftware,
+      antialias: !isSoftware && !isCoarse,
       alpha: true,
       powerPreference: 'high-performance',
     });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.28;
-    renderer.setPixelRatio(isSoftware ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(isSoftware ? 1 : Math.min(window.devicePixelRatio || 1, isCoarse ? 1.25 : 1.5));
 
     const w = host.clientWidth || 320;
     const h = host.clientHeight || 200;

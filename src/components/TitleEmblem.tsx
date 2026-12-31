@@ -17,7 +17,7 @@ export function TitleEmblem() {
           چوگان جهنمی
         </h1>
         <p className="mt-1 text-sm text-amber-100/85">
-          نبرد استراتژیک و طنز PVP تیمی در ۷ سرزمین برای تصاحب سودو
+          نبرد استراتژیک و طنز تیمی در ۹ سرزمین برای تصاحب سودو
         </p>
       </div>
     </div>

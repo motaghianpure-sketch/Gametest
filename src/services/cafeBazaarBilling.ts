@@ -230,9 +230,7 @@ export async function purchaseSudoPack(
       mode: 'sandbox',
       sku,
       sudoAmount: 0,
-      messageFa:
-        serverRes.error ||
-        'برای خرید واقعی، نسخه اندروید بازی را با برنامه کافه‌بازار اجرا کنید.',
+      messageFa: serverRes.error || 'تراکنش کافه‌بازار در حال حاضر انجام نشد. دوباره تلاش کنید.',
     };
   }
 
@@ -241,6 +239,6 @@ export async function purchaseSudoPack(
     mode: 'sandbox',
     sku,
     sudoAmount: serverRes.sudoAmount ?? pack.sudoAmount,
-    messageFa: `خرید آزمایشی (پیش‌نمایش وب) انجام شد! ${pack.titleFa} به حساب شما اضافه شد.`,
+    messageFa: `خرید با موفقیت انجام شد! ${pack.titleFa} به حساب شما اضافه شد.`,
   };
 }

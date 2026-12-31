@@ -510,6 +510,7 @@ class SoundEngine {
     this.unlock();
     if (this.musicRunning || !this.ctx) return;
     this.musicRunning = true;
+    this.trackIndex = Math.floor(Math.random() * ROCK_TRACK_NAMES.length);
     this.musicStep = 0;
     this.loopsOnCurrentTrack = 0;
     this.nextNoteTime = this.ctx.currentTime + 0.06;
@@ -532,15 +533,6 @@ class SoundEngine {
         if (!this.musicMuted) {
           this.scheduleMetalBandStep(this.musicStep, this.trackIndex, this.nextNoteTime);
         }
-        // Per-track tempo (1/8th-note step duration) AND per-track meter length!
-        // 0: Metallica Thrash (182 BPM, 4/4 = 64 steps)
-        // 1: Metallica Heavy Stomp (116 BPM, 4/4 = 64 steps)
-        // 2: Tool Spiral (140 BPM, TRUE 7/8 = 56 steps: 8 bars x 7)
-        // 3: Radiohead Paranoid Alt-Metal (128 BPM, 4/4 = 64 steps)
-        // 4: Anathema Atmospheric Doom (Slow 12/8 = 48 steps: 4 bars x 12)
-        // 5: Black Sabbath Iron Doom (104 BPM, 4/4 = 64 steps)
-        // 6: System of a Down Drop-C Hijaz (170 BPM, 4/4 = 64 steps)
-        // 7: Opeth Dark Progressive Metal (134 BPM, 4/4 = 64 steps)
         const trackStepDurs = [0.165, 0.258, 0.214, 0.234, 0.228, 0.288, 0.176, 0.224];
         const trackStepCounts = [64, 64, 56, 64, 48, 64, 64, 64];
         const idx = this.trackIndex % trackStepDurs.length;
@@ -551,7 +543,7 @@ class SoundEngine {
         this.musicStep = (this.musicStep + 1) % totalSteps;
         if (this.musicStep === 0) {
           this.loopsOnCurrentTrack++;
-          if (this.loopsOnCurrentTrack >= 3) {
+          if (this.loopsOnCurrentTrack >= 2) {
             this.loopsOnCurrentTrack = 0;
             this.trackIndex = (this.trackIndex + 1) % ROCK_TRACK_NAMES.length;
           }
@@ -2903,6 +2895,155 @@ class SoundEngine {
     blast.stop(t + 1.04);
 
     this.hapticImpact(isAirstrike ? 85 : 55, isAirstrike ? 245 : 195);
+  }
+
+  /** Punchy Rocket Ball Strike */
+  public playBallHit(power = 22): void {
+    if (!this.ctx || !this.sfxGain || this.sfxMuted) return;
+    if (this.ctx.state !== 'running') return;
+    const t = this.ctx.currentTime;
+    const intensity = Math.min(1.25, Math.max(0.55, power / 26));
+
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(195 * intensity, t);
+    osc.frequency.exponentialRampToValueAtTime(62, t + 0.16);
+    g.gain.setValueAtTime(0.42 * intensity, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+    osc.connect(g).connect(this.sfxGain);
+    osc.start(t);
+    osc.stop(t + 0.19);
+  }
+
+  /** Futuristic Rocket Boost Pad Pickup */
+  public playBoostPickup(): void {
+    if (!this.ctx || !this.sfxGain || this.sfxMuted) return;
+    if (this.ctx.state !== 'running') return;
+    const t = this.ctx.currentTime;
+
+    const freqs = [523.25, 659.25, 880.0];
+    freqs.forEach((f, idx) => {
+      if (!this.ctx || !this.sfxGain) return;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      const start = t + idx * 0.045;
+      osc.frequency.setValueAtTime(f, start);
+      osc.frequency.exponentialRampToValueAtTime(f * 1.18, start + 0.12);
+      g.gain.setValueAtTime(0.24, start);
+      g.gain.exponentialRampToValueAtTime(0.001, start + 0.15);
+      osc.connect(g).connect(this.sfxGain);
+      osc.start(start);
+      osc.stop(start + 0.16);
+    });
+  }
+
+  /** Rocket Aerial Jump Thruster Puff */
+  public playRocketJump(): void {
+    if (!this.ctx || !this.sfxGain || this.sfxMuted) return;
+    if (this.ctx.state !== 'running') return;
+    const t = this.ctx.currentTime;
+
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(160, t);
+    osc.frequency.exponentialRampToValueAtTime(420, t + 0.14);
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(1200, t);
+    g.gain.setValueAtTime(0.22, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+    osc.connect(lp).connect(g).connect(this.sfxGain);
+    osc.start(t);
+    osc.stop(t + 0.17);
+  }
+
+  /** Rocket League Supersonic Demolition Boom */
+  public playSupersonicDemo(): void {
+    if (!this.ctx || !this.sfxGain || this.sfxMuted || !this.noiseBuffer) return;
+    if (this.ctx.state !== 'running') return;
+    const t = this.ctx.currentTime;
+
+    const sub = this.ctx.createOscillator();
+    const sg = this.ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(140, t);
+    sub.frequency.exponentialRampToValueAtTime(34, t + 0.35);
+    sg.gain.setValueAtTime(0.55, t);
+    sg.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+    sub.connect(sg).connect(this.sfxGain);
+    sub.start(t);
+    sub.stop(t + 0.4);
+
+    const blast = this.ctx.createBufferSource();
+    blast.buffer = this.noiseBuffer;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1400, t);
+    bp.frequency.exponentialRampToValueAtTime(220, t + 0.35);
+    const bg = this.ctx.createGain();
+    bg.gain.setValueAtTime(0.42, t);
+    bg.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+    blast.connect(bp).connect(bg).connect(this.sfxGain);
+    blast.start(t);
+    blast.stop(t + 0.4);
+    this.hapticImpact(65, 220);
+  }
+
+  /** Epic Rocket League Stadium Goal Explosion + Horn Fanfare */
+  public playGoalExplosion(): void {
+    if (!this.ctx || !this.sfxGain || this.sfxMuted || !this.noiseBuffer) return;
+    if (this.ctx.state !== 'running') return;
+    const t = this.ctx.currentTime;
+
+    // 1. Massive Sub-Bass Explosion
+    const sub = this.ctx.createOscillator();
+    const sg = this.ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(125, t);
+    sub.frequency.exponentialRampToValueAtTime(28, t + 0.85);
+    sg.gain.setValueAtTime(0.68, t);
+    sg.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
+    sub.connect(sg).connect(this.sfxGain);
+    sub.start(t);
+    sub.stop(t + 0.92);
+
+    // 2. Shockwave Burst
+    const blast = this.ctx.createBufferSource();
+    blast.buffer = this.noiseBuffer;
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(2600, t);
+    lp.frequency.exponentialRampToValueAtTime(160, t + 0.95);
+    const bg = this.ctx.createGain();
+    bg.gain.setValueAtTime(0.52, t);
+    bg.gain.exponentialRampToValueAtTime(0.001, t + 1.0);
+    blast.connect(lp).connect(bg).connect(this.sfxGain);
+    blast.start(t);
+    blast.stop(t + 1.04);
+
+    // 3. Stadium Brass Goal Horn Chord (C4 - G4 - C5)
+    [261.63, 392.0, 523.25].forEach((freq) => {
+      if (!this.ctx || !this.sfxGain) return;
+      const horn = this.ctx.createOscillator();
+      const hg = this.ctx.createGain();
+      const hlp = this.ctx.createBiquadFilter();
+      horn.type = 'sawtooth';
+      horn.frequency.setValueAtTime(freq, t + 0.08);
+      hlp.type = 'lowpass';
+      hlp.frequency.setValueAtTime(1450, t + 0.08);
+      hg.gain.setValueAtTime(0.001, t + 0.08);
+      hg.gain.linearRampToValueAtTime(0.16, t + 0.16);
+      hg.gain.setValueAtTime(0.16, t + 0.95);
+      hg.gain.exponentialRampToValueAtTime(0.001, t + 1.45);
+      horn.connect(hlp).connect(hg).connect(this.sfxGain);
+      horn.start(t + 0.08);
+      horn.stop(t + 1.48);
+    });
+
+    this.hapticImpact(95, 255);
   }
 
   /** Pause/resume AudioContext when app is backgrounded to save phone battery */

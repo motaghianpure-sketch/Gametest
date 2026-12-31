@@ -215,6 +215,8 @@ export const DEFAULT_UPGRADES: HeroUpgradeLevels = {
 
 export type GraphicsQuality = 'high' | 'medium' | 'fast';
 
+export type CameraMode = 'topdown' | 'third_person';
+
 export interface GameSettings {
   quality: GraphicsQuality;
   bloom: boolean;
@@ -228,8 +230,8 @@ export interface GameSettings {
 }
 
 export const DEFAULT_GAME_SETTINGS: GameSettings = {
-  quality: 'high',
-  bloom: true,
+  quality: 'medium',
+  bloom: false,
   cameraZoom: 25.5,
   musicVolume: 0.72,
   sfxVolume: 0.85,
@@ -1486,14 +1488,14 @@ export const PERSIAN_CHEER_LINES = [
 ] as const;
 
 export const ROCK_TRACK_NAMES = [
-  'متالیکا · شلاق آذرخش',
-  'متالیکا · طوفان سیاه',
-  'توول · مارپیچ ۷/۸',
-  'رادیوهد · پارانوید متال',
-  'آناتما · غروب جاودان',
-  'بلک سبث · سایه آهنین',
-  'سیستم آو ا داون · شورش',
-  'اپث · تاریکی جنگل',
+  'track_1',
+  'track_2',
+  'track_3',
+  'track_4',
+  'track_5',
+  'track_6',
+  'track_7',
+  'track_8',
 ] as const;
 
 export interface RealmPreset {
@@ -2044,6 +2046,8 @@ export interface FighterInput {
   hook: boolean;
   mystic?: boolean;
   rally: boolean;
+  boost?: boolean;
+  jump?: boolean;
   emote?: VoiceEmote;
 }
 
@@ -2105,6 +2109,34 @@ export interface FighterState {
   hitCounter?: number;
   speedBonusMult?: number;
   cooldownBonusMult?: number;
+  boost?: number; // 0..100 Rocket Turbo tank
+  boosting?: boolean;
+  jumpY?: number; // Vertical height for Rocket Aerial Jump
+  jumpVy?: number;
+}
+
+export interface RocketBallState {
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  radius: number;
+  spinX: number;
+  spinZ: number;
+  lastTouchTeam: TeamId | null;
+  lastTouchId: string | null;
+  lastTouchName: string | null;
+  respawnTimer: number;
+}
+
+export interface BoostPadState {
+  id: string;
+  x: number;
+  z: number;
+  active: boolean;
+  respawnTimer: number;
 }
 
 export interface PetState {
@@ -2327,7 +2359,12 @@ export type GameEventType =
   | 'weather_heal'
   | 'pet_attack'
   | 'air_raid_wave'
-  | 'bomb_impact';
+  | 'bomb_impact'
+  | 'goal_scored'
+  | 'ball_hit'
+  | 'boost_pickup'
+  | 'supersonic_demo'
+  | 'rocket_jump';
 
 export interface GameEvent {
   id: number;
@@ -2354,6 +2391,7 @@ export interface GameEvent {
   radius?: number;
   phraseFa?: string;
   comicWord?: string;
+  scorerName?: string;
   team?: TeamId;
   emote?: VoiceEmote;
 }
@@ -2364,6 +2402,7 @@ export interface MatchSnapshot {
   timeRemaining: number;
   teamSudo: Record<TeamId, number>;
   teamKills: Record<TeamId, number>;
+  teamGoals?: Record<TeamId, number>;
   killGoal: number;
   weather: WeatherState;
   centerControlTeam: TeamId | null;
@@ -2381,6 +2420,8 @@ export interface MatchSnapshot {
   turret: TurretState | null;
   strikes?: BombardmentStrikeState[];
   airRaidWave?: AirRaidWaveState | null;
+  rocketBall?: RocketBallState | null;
+  boostPads?: BoostPadState[];
   events: GameEvent[];
 }
 

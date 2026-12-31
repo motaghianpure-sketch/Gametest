@@ -1,9 +1,9 @@
 import {
   BookOpen,
   Camera,
-  Disc3,
   Eye,
   Map as MapIcon,
+  Music,
   Settings,
   Smartphone,
   Sparkles,
@@ -11,15 +11,17 @@ import {
   X,
 } from 'lucide-react';
 import {
+  CameraMode,
   GameSettings,
   GraphicsQuality,
-  ROCK_TRACK_NAMES,
   formatPersianNumber,
 } from '../shared/types.ts';
 
 interface SettingsModalProps {
   open: boolean;
   settings: GameSettings;
+  cameraMode: CameraMode;
+  onChangeCameraMode: (mode: CameraMode) => void;
   onChange: (next: GameSettings) => void;
   onClose: () => void;
   onOpenTutorial: () => void;
@@ -28,6 +30,8 @@ interface SettingsModalProps {
 export function SettingsModal({
   open,
   settings,
+  cameraMode,
+  onChangeCameraMode,
   onChange,
   onClose,
   onOpenTutorial,
@@ -65,20 +69,20 @@ export function SettingsModal({
           {/* Graphics Quality */}
           <div className="rounded-xl bg-slate-950/55 border border-white/10 p-3.5">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-black text-sky-100">کیفیت گرافیک و سرعت فریم</span>
+              <span className="text-xs font-black text-sky-100">کیفیت تصویر</span>
               <span className="text-[11px] text-sky-300/80">
                 {settings.quality === 'fast'
-                  ? 'مصرف باتری کمتر'
+                  ? 'روان‌ترین اجرا'
                   : settings.quality === 'medium'
-                    ? 'HD روان و متعادل'
-                    : 'وضوح کامل Full HD 1080p'}
+                    ? 'متعادل و روان'
+                    : 'جزئیات بالا'}
               </span>
             </div>
             <div className="grid grid-cols-3 gap-2">
               {([
-                { id: 'fast', label: 'سریع (باتری)' },
-                { id: 'medium', label: 'متوسط (HD)' },
-                { id: 'high', label: 'فول اچ‌دی (Full HD)' },
+                { id: 'fast', label: 'کم' },
+                { id: 'medium', label: 'متوسط (پیشنهادی)' },
+                { id: 'high', label: 'بالا' },
               ] as Array<{ id: GraphicsQuality; label: string }>).map((q) => (
                 <button
                   key={q.id}
@@ -96,13 +100,47 @@ export function SettingsModal({
             </div>
           </div>
 
-          {/* Camera Zoom Slider */}
-          <div className="rounded-xl bg-slate-950/55 border border-white/10 p-3.5">
-            <div className="flex items-center justify-between mb-2">
-              <span className="flex items-center gap-1.5 text-xs font-black text-sky-100">
-                <Camera className="h-4 w-4 text-sky-300" />
-                <span>فاصله دوربین از میدان</span>
-              </span>
+          {/* Camera Perspective Mode + Zoom Slider */}
+          <div className="rounded-xl bg-slate-950/55 border border-white/10 p-3.5 flex flex-col gap-3">
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <span className="flex items-center gap-1.5 text-xs font-black text-sky-100">
+                  <Camera className="h-4 w-4 text-sky-300" />
+                  <span>زاویه دوربین</span>
+                </span>
+                <span className="text-[11px] text-sky-300/80">کلید V در بازی</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => onChangeCameraMode('topdown')}
+                  className={`rounded-xl py-2 text-xs font-black transition cursor-pointer ${
+                    cameraMode === 'topdown'
+                      ? 'bg-sky-400 text-slate-950'
+                      : 'bg-white/5 text-sky-100/80 hover:bg-white/10'
+                  }`}
+                >
+                  نمای بالا (کلاسیک)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeCameraMode('third_person')}
+                  className={`rounded-xl py-2 text-xs font-black transition cursor-pointer ${
+                    cameraMode === 'third_person'
+                      ? 'bg-sky-400 text-slate-950'
+                      : 'bg-white/5 text-sky-100/80 hover:bg-white/10'
+                  }`}
+                >
+                  سوم‌شخص سه‌بعدی (پشت سر)
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <span className="flex items-center gap-1.5 text-xs font-black text-sky-100">
+                  <span>فاصله دوربین از میدان</span>
+                </span>
               <span className="text-xs font-black text-amber-300 tabular-nums-fa">
                 {formatPersianNumber(Math.round(settings.cameraZoom))} متر
               </span>
@@ -116,19 +154,20 @@ export function SettingsModal({
               onChange={(e) => update({ cameraZoom: Number(e.target.value) })}
               className="w-full accent-sky-400 cursor-pointer"
             />
-            <div className="flex justify-between text-[10px] text-sky-200/60 mt-1">
-              <span>نزدیک‌تر (۲۰)</span>
-              <span>استاندارد (۲۶)</span>
-              <span>دید بازتر (۳۴)</span>
+              <div className="flex justify-between text-[10px] text-sky-200/60 mt-1">
+                <span>نزدیک‌تر (۲۰)</span>
+                <span>استاندارد (۲۶)</span>
+                <span>دید بازتر (۳۴)</span>
+              </div>
             </div>
           </div>
 
-          {/* Volume Sliders */}
+          {/* Volume Sliders (Auto-playing soundtrack, volume & mute control only) */}
           <div className="rounded-xl bg-slate-950/55 border border-white/10 p-3.5 flex flex-col gap-3">
             <div>
               <div className="flex items-center justify-between mb-1">
                 <span className="flex items-center gap-1.5 text-xs font-black text-sky-100">
-                  <Disc3 className="h-4 w-4 text-amber-300" />
+                  <Music className="h-4 w-4 text-amber-300" />
                   <span>صدای موسیقی بازی</span>
                 </span>
                 <span className="text-xs font-bold text-amber-300 tabular-nums-fa">
@@ -166,26 +205,6 @@ export function SettingsModal({
                 className="w-full accent-sky-400 cursor-pointer"
               />
             </div>
-
-            <div>
-              <div className="text-xs font-bold text-sky-200 mb-1.5">انتخاب موسیقی متال بی‌کلام بازی</div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                {ROCK_TRACK_NAMES.map((name, idx) => (
-                  <button
-                    key={name}
-                    type="button"
-                    onClick={() => update({ trackIndex: idx })}
-                    className={`rounded-lg px-2.5 py-2 text-[11px] font-bold text-right transition cursor-pointer truncate ${
-                      settings.trackIndex === idx
-                        ? 'bg-amber-400 text-slate-950'
-                        : 'bg-white/5 text-sky-100/80 hover:bg-white/10'
-                    }`}
-                  >
-                    {formatPersianNumber(idx + 1)}. {name}
-                  </button>
-                ))}
-              </div>
-            </div>
           </div>
 
           {/* Toggles Grid */}
@@ -193,7 +212,7 @@ export function SettingsModal({
             {([
               {
                 key: 'bloom',
-                label: 'درخشندگی جادویی (Bloom)',
+                label: 'درخشندگی و نورپردازی',
                 icon: Sparkles,
                 value: settings.bloom,
               },

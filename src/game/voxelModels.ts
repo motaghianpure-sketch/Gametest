@@ -165,6 +165,8 @@ export function createSkyDomeTexture(topHex: number, horizonHex: number): THREE.
 export interface VoxelTexturePack {
   realmFloors: Record<RealmId, THREE.CanvasTexture>;
   floorBump: THREE.CanvasTexture;
+  floorNormal: THREE.CanvasTexture;
+  floorRoughness: THREE.CanvasTexture;
   snowBank: THREE.CanvasTexture;
   pineBark: THREE.CanvasTexture;
   pineFoliage: THREE.CanvasTexture;
@@ -178,10 +180,76 @@ export interface VoxelTexturePack {
   heroMetal: THREE.CanvasTexture;
   heroSkin: THREE.CanvasTexture;
   heroDetailBump: THREE.CanvasTexture;
+  heroNormal: THREE.CanvasTexture;
+  heroRoughness: THREE.CanvasTexture;
   woodMallet: THREE.CanvasTexture;
   goalNetBlue: THREE.CanvasTexture;
   goalNetRed: THREE.CanvasTexture;
   dispose: () => void;
+}
+
+/**
+ * Generates a linear tangent-space normal map from a grayscale height canvas using Sobel gradients.
+ */
+function buildNormalMapFromHeightCanvas(
+  srcCanvas: HTMLCanvasElement,
+  strength: number,
+  repeat: number,
+  maxAnisotropy: number
+): THREE.CanvasTexture {
+  const w = srcCanvas.width;
+  const h = srcCanvas.height;
+  const srcData = srcCanvas.getContext('2d')!.getImageData(0, 0, w, h).data;
+  const outCanvas = document.createElement('canvas');
+  outCanvas.width = w;
+  outCanvas.height = h;
+  const outCtx = outCanvas.getContext('2d')!;
+  const outImg = outCtx.createImageData(w, h);
+  const dst = outImg.data;
+
+  const sample = (x: number, y: number): number => {
+    const wx = ((x % w) + w) % w;
+    const wy = ((y % h) + h) % h;
+    return srcData[(wy * w + wx) * 4] / 255;
+  };
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const tl = sample(x - 1, y - 1);
+      const t = sample(x, y - 1);
+      const tr = sample(x + 1, y - 1);
+      const l = sample(x - 1, y);
+      const r = sample(x + 1, y);
+      const bl = sample(x - 1, y + 1);
+      const b = sample(x, y + 1);
+      const br = sample(x + 1, y + 1);
+
+      const dx = (tr + 2 * r + br - (tl + 2 * l + bl)) * strength;
+      const dy = (bl + 2 * b + br - (tl + 2 * t + tr)) * strength;
+      const dz = 1.0;
+      const invLen = 1 / Math.hypot(dx, dy, dz);
+
+      const idx = (y * w + x) * 4;
+      dst[idx] = Math.round((-dx * invLen * 0.5 + 0.5) * 255);
+      dst[idx + 1] = Math.round((-dy * invLen * 0.5 + 0.5) * 255);
+      dst[idx + 2] = Math.round((dz * invLen * 0.5 + 0.5) * 255);
+      dst[idx + 3] = 255;
+    }
+  }
+  outCtx.putImageData(outImg, 0, 0);
+
+  const tex = new THREE.CanvasTexture(outCanvas);
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.anisotropy = maxAnisotropy;
+  if (repeat > 1) {
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeat, repeat);
+  }
+  tex.needsUpdate = true;
+  return tex;
 }
 
 export function createVoxelTexturePack(maxAnisotropy: number): VoxelTexturePack {
@@ -839,6 +907,42 @@ export function createVoxelTexturePack(maxAnisotropy: number): VoxelTexturePack 
   );
   floorBump.colorSpace = THREE.NoColorSpace;
 
+  // PBR Tangent-Space Normal Map & Micro-Roughness Map derived from the 512x512 slab heightfield!
+  const floorNormal = buildNormalMapFromHeightCanvas(
+    floorBump.image as HTMLCanvasElement,
+    2.6,
+    14,
+    maxAnisotropy
+  );
+  const floorRoughCanvas = document.createElement('canvas');
+  floorRoughCanvas.width = 256;
+  floorRoughCanvas.height = 256;
+  const frCtx = floorRoughCanvas.getContext('2d')!;
+  frCtx.fillStyle = '#c8c8c8';
+  frCtx.fillRect(0, 0, 256, 256);
+  for (let by = 0; by < 256; by += 64) {
+    for (let bx = 0; bx < 256; bx += 64) {
+      // Polished interior slab face vs rougher beveled mortar grooves
+      const tileGrad = frCtx.createLinearGradient(bx, by, bx + 64, by + 64);
+      tileGrad.addColorStop(0, '#a8a8a8');
+      tileGrad.addColorStop(0.5, '#c4c4c4');
+      tileGrad.addColorStop(1, '#d8d8d8');
+      frCtx.fillStyle = tileGrad;
+      frCtx.fillRect(bx + 2, by + 2, 60, 60);
+      frCtx.fillStyle = '#f2f2f2';
+      frCtx.fillRect(bx, by + 62, 64, 2);
+      frCtx.fillRect(bx + 62, by, 2, 64);
+    }
+  }
+  const floorRoughness = new THREE.CanvasTexture(floorRoughCanvas);
+  floorRoughness.colorSpace = THREE.NoColorSpace;
+  floorRoughness.wrapS = THREE.RepeatWrapping;
+  floorRoughness.wrapT = THREE.RepeatWrapping;
+  floorRoughness.repeat.set(14, 14);
+  floorRoughness.magFilter = THREE.LinearFilter;
+  floorRoughness.minFilter = THREE.LinearMipmapLinearFilter;
+  floorRoughness.anisotropy = maxAnisotropy;
+
   const snowBank = makePixelCanvasTexture(
     128,
     (ctx, s) => {
@@ -1214,9 +1318,32 @@ export function createVoxelTexturePack(maxAnisotropy: number): VoxelTexturePack 
   hbCtx.fillRect(18, 0, 2, 128);
   hbCtx.fillRect(108, 0, 2, 128);
   const heroDetailBump = new THREE.CanvasTexture(heroBumpCanvas);
+  heroDetailBump.colorSpace = THREE.NoColorSpace;
   heroDetailBump.magFilter = THREE.LinearFilter;
   heroDetailBump.minFilter = THREE.LinearMipmapLinearFilter;
   heroDetailBump.anisotropy = maxAnisotropy;
+
+  const heroNormal = buildNormalMapFromHeightCanvas(heroBumpCanvas, 2.2, 1, maxAnisotropy);
+  const heroRoughCanvas = document.createElement('canvas');
+  heroRoughCanvas.width = 128;
+  heroRoughCanvas.height = 128;
+  const hrCtx = heroRoughCanvas.getContext('2d')!;
+  hrCtx.fillStyle = '#bdbdbd';
+  hrCtx.fillRect(0, 0, 128, 128);
+  for (let y = 0; y < 128; y += 4) {
+    for (let x = 0; x < 128; x += 4) {
+      hrCtx.fillStyle = ((x + y) & 4) === 0 ? '#a8a8a8' : '#d6d6d6';
+      hrCtx.fillRect(x, y, 2, 2);
+    }
+  }
+  hrCtx.fillStyle = '#e8e8e8';
+  hrCtx.fillRect(18, 0, 2, 128);
+  hrCtx.fillRect(108, 0, 2, 128);
+  const heroRoughness = new THREE.CanvasTexture(heroRoughCanvas);
+  heroRoughness.colorSpace = THREE.NoColorSpace;
+  heroRoughness.magFilter = THREE.LinearFilter;
+  heroRoughness.minFilter = THREE.LinearMipmapLinearFilter;
+  heroRoughness.anisotropy = maxAnisotropy;
 
   const woodMallet = makePixelCanvasTexture(
     128,
@@ -1339,6 +1466,8 @@ export function createVoxelTexturePack(maxAnisotropy: number): VoxelTexturePack 
     desertFloor,
     stormTempleFloor,
     floorBump,
+    floorNormal,
+    floorRoughness,
     snowBank,
     pineBark,
     pineFoliage,
@@ -1352,6 +1481,8 @@ export function createVoxelTexturePack(maxAnisotropy: number): VoxelTexturePack 
     heroMetal,
     heroSkin,
     heroDetailBump,
+    heroNormal,
+    heroRoughness,
     woodMallet,
     goalNetBlue,
     goalNetRed,
@@ -1360,6 +1491,8 @@ export function createVoxelTexturePack(maxAnisotropy: number): VoxelTexturePack 
   return {
     realmFloors,
     floorBump,
+    floorNormal,
+    floorRoughness,
     snowBank,
     pineBark,
     pineFoliage,
@@ -1373,6 +1506,8 @@ export function createVoxelTexturePack(maxAnisotropy: number): VoxelTexturePack 
     heroMetal,
     heroSkin,
     heroDetailBump,
+    heroNormal,
+    heroRoughness,
     woodMallet,
     goalNetBlue,
     goalNetRed,
@@ -1387,6 +1522,7 @@ export interface HeroRig {
   root: THREE.Group;
   bodyGroup: THREE.Group;
   upperBody: THREE.Group;
+  headPivot: THREE.Group;
   scarfTail: THREE.Mesh;
   capeHem: THREE.Group;
   leftFoot: THREE.Mesh;
@@ -1415,6 +1551,7 @@ export interface HeroRig {
   ) => void;
   setHitFlash: (active: boolean) => void;
   setGhostOpacity: (opacity: number) => void;
+  setWetness: (wetness: number) => void;
 }
 
 function createOverheadLabel(): {
@@ -1460,7 +1597,7 @@ function createOverheadLabel(): {
     ctx.imageSmoothingEnabled = true;
 
     // Crisp 64-bit HD anti-aliased player name
-    ctx.font = 'bold 34px Yekan, Vazirmatn, Tahoma, sans-serif';
+    ctx.font = 'bold 34px Vazirmatn, Tahoma, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const label = team === 'npc' ? name : `${name} · س${level}`;
@@ -1564,12 +1701,16 @@ export function createHeroVoxelModel(
     mat: THREE.MeshStandardMaterial;
     baseEmissive: number;
     baseIntensity: number;
+    baseRoughness: number;
+    baseClearcoat: number;
   }> = [];
-  const registerMat = (mat: THREE.MeshStandardMaterial) => {
+  const registerMat = <T extends THREE.MeshStandardMaterial>(mat: T): T => {
     flashMaterials.push({
       mat,
       baseEmissive: mat.emissive.getHex(),
       baseIntensity: mat.emissiveIntensity,
+      baseRoughness: mat.roughness,
+      baseClearcoat: mat instanceof THREE.MeshPhysicalMaterial ? mat.clearcoat : 0,
     });
     return mat;
   };
@@ -1620,22 +1761,28 @@ export function createHeroVoxelModel(
   teamRing.position.y = 0.036;
   root.add(teamRing);
 
-  // 2. 64-Bit Detailed Ice Skates (textured leather boot, shin guard cuff, toe cap, gleaming steel blade!)
+  // 2. 64-Bit Detailed PBR Ice Skates (rubberized leather boot, armored shin cuff, mirror chrome steel blade!)
   const bootMat = registerMat(
     new THREE.MeshStandardMaterial({
       color: 0x1e293b,
       map: textures.heroCloth,
-      bumpMap: textures.heroDetailBump,
-      bumpScale: 0.035,
-      roughness: 0.58,
-      metalness: 0.22,
+      normalMap: textures.heroNormal,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughnessMap: textures.heroRoughness,
+      roughness: 0.76,
+      metalness: 0.08,
     })
   );
-  const bladeMat = new THREE.MeshStandardMaterial({
-    color: 0xe2e8f0,
+  const bladeMat = new THREE.MeshPhysicalMaterial({
+    color: 0xf1f5f9,
     map: textures.heroMetal,
-    roughness: 0.12,
-    metalness: 0.95,
+    normalMap: textures.heroNormal,
+    normalScale: new THREE.Vector2(0.35, 0.35),
+    roughness: 0.09,
+    metalness: 0.96,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.06,
+    envMapIntensity: 1.45,
   });
 
   const makeSkate = (xPos: number) => {
@@ -1644,11 +1791,13 @@ export function createHeroVoxelModel(
     boot.castShadow = true;
     const shinCuff = new THREE.Mesh(
       new THREE.BoxGeometry(0.34, 0.08, 0.34),
-      new THREE.MeshStandardMaterial({
+      new THREE.MeshPhysicalMaterial({
         color: team === 'blue' ? 0x38bdf8 : 0xfb7185,
         map: textures.heroMetal,
-        roughness: 0.35,
-        metalness: 0.55,
+        roughness: 0.26,
+        metalness: 0.65,
+        clearcoat: 0.85,
+        clearcoatRoughness: 0.12,
       })
     );
     shinCuff.position.set(0, 0.13, -0.02);
@@ -1663,33 +1812,41 @@ export function createHeroVoxelModel(
   const rightFoot = makeSkate(0.22);
   bodyGroup.add(leftFoot, rightFoot);
 
-  // 3. 64-Bit Textured Character Body & Sculpted Outfit Silhouette per Hero
+  // 3. 64-Bit PBR Textured Character Body (Clearcoat Gold, Brushed Chrome Iron, Matte Leather, Velvet Cloth)
   const teamBandCol = team === 'blue' ? 0x0ea5e9 : 0xe11d48;
   const goldMat = registerMat(
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshPhysicalMaterial({
       color: 0xfbbf24,
       map: textures.heroMetal,
-      bumpMap: textures.heroDetailBump,
-      bumpScale: 0.045,
-      roughness: 0.2,
-      metalness: 0.92,
+      normalMap: textures.heroNormal,
+      normalScale: new THREE.Vector2(0.75, 0.75),
+      roughnessMap: textures.heroRoughness,
+      roughness: 0.18,
+      metalness: 0.94,
+      clearcoat: 0.9,
+      clearcoatRoughness: 0.1,
+      envMapIntensity: 1.4,
     })
   );
   const ironArmorMat = registerMat(
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshPhysicalMaterial({
       color: 0x475569,
       map: textures.heroMetal,
-      bumpMap: textures.heroDetailBump,
-      bumpScale: 0.055,
-      roughness: 0.32,
-      metalness: 0.8,
+      normalMap: textures.heroNormal,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: textures.heroRoughness,
+      roughness: 0.26,
+      metalness: 0.88,
+      clearcoat: 0.72,
+      clearcoatRoughness: 0.16,
+      envMapIntensity: 1.32,
     })
   );
   const furMat = registerMat(
     new THREE.MeshStandardMaterial({
       color: 0xe7e5e4,
       map: textures.heroCloth,
-      roughness: 0.9,
+      roughness: 0.92,
       metalness: 0.02,
     })
   );
@@ -1697,10 +1854,10 @@ export function createHeroVoxelModel(
     new THREE.MeshStandardMaterial({
       color: 0x3b2314,
       map: textures.heroCloth,
-      bumpMap: textures.heroDetailBump,
-      bumpScale: 0.04,
-      roughness: 0.68,
-      metalness: 0.14,
+      normalMap: textures.heroNormal,
+      normalScale: new THREE.Vector2(0.65, 0.65),
+      roughness: 0.72,
+      metalness: 0.12,
     })
   );
   const velvetMat = registerMat(
@@ -1783,15 +1940,30 @@ export function createHeroVoxelModel(
     emissiveIntensity = 0
   ) =>
     registerMat(
-      new THREE.MeshStandardMaterial({
-        color,
-        map: useMetal ? textures.heroMetal : textures.heroCloth,
-        bumpMap: textures.heroDetailBump,
-        bumpScale: useMetal ? 0.055 : 0.042,
-        roughness,
-        metalness,
-        ...(emissive ? { emissive, emissiveIntensity } : {}),
-      })
+      useMetal
+        ? new THREE.MeshPhysicalMaterial({
+            color,
+            map: textures.heroMetal,
+            normalMap: textures.heroNormal,
+            normalScale: new THREE.Vector2(0.7, 0.7),
+            roughnessMap: textures.heroRoughness,
+            roughness,
+            metalness,
+            clearcoat: 0.78,
+            clearcoatRoughness: 0.14,
+            envMapIntensity: 1.3,
+            ...(emissive ? { emissive, emissiveIntensity } : {}),
+          })
+        : new THREE.MeshStandardMaterial({
+            color,
+            map: textures.heroCloth,
+            normalMap: textures.heroNormal,
+            normalScale: new THREE.Vector2(0.52, 0.52),
+            roughnessMap: textures.heroRoughness,
+            roughness,
+            metalness,
+            ...(emissive ? { emissive, emissiveIntensity } : {}),
+          })
     );
 
   if (skin) {
@@ -2293,6 +2465,7 @@ export function createHeroVoxelModel(
       roughness: 0.58,
     })
   );
+  const headChildrenStart = upperBody.children.length;
   const head = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.78, 0.8), skinMat);
   head.position.y = 1.36;
   head.castShadow = true;
@@ -2880,6 +3053,18 @@ export function createHeroVoxelModel(
     smile.position.set(0, 1.14, 0.41);
     upperBody.add(dome, band, pom, cheekL, cheekR, smile);
   }
+
+  // Articulated Neck-Pivot Head Rig (reparents head, face, eyes, helmets & beards cleanly for Head Look-At IK!)
+  const headPivot = new THREE.Group();
+  headPivot.position.set(0, 0.96, 0);
+  const headInner = new THREE.Group();
+  headInner.position.set(0, -0.96, 0);
+  const headParts = upperBody.children.slice(headChildrenStart);
+  for (const part of headParts) {
+    headInner.add(part);
+  }
+  headPivot.add(headInner);
+  upperBody.add(headPivot);
 
   // 6. 64-Bit Detailed Character Arms (textured sleeves, shoulder caps, armored bracer cuffs, leather gloves!)
   const sleeveMat = registerMat(
@@ -3558,6 +3743,8 @@ export function createHeroVoxelModel(
   labelSprite.position.y = 3.15;
   root.add(labelSprite);
 
+  let lastWetness = -1;
+
   return {
     style,
     team,
@@ -3565,6 +3752,7 @@ export function createHeroVoxelModel(
     root,
     bodyGroup,
     upperBody,
+    headPivot,
     scarfTail,
     capeHem,
     leftFoot,
@@ -3593,6 +3781,25 @@ export function createHeroVoxelModel(
         } else {
           entry.mat.emissive.setHex(entry.baseEmissive);
           entry.mat.emissiveIntensity = entry.baseIntensity;
+        }
+      }
+    },
+    setWetness: (wetness: number) => {
+      const clamped = Math.max(0, Math.min(1, wetness));
+      if (Math.abs(clamped - lastWetness) < 0.04) return;
+      lastWetness = clamped;
+      for (const entry of flashMaterials) {
+        entry.mat.roughness = THREE.MathUtils.lerp(
+          entry.baseRoughness,
+          Math.max(0.14, entry.baseRoughness * 0.42),
+          clamped
+        );
+        if (entry.mat instanceof THREE.MeshPhysicalMaterial) {
+          entry.mat.clearcoat = THREE.MathUtils.lerp(
+            entry.baseClearcoat,
+            Math.max(entry.baseClearcoat, 0.92),
+            clamped
+          );
         }
       }
     },

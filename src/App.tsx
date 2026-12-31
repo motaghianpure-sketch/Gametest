@@ -27,6 +27,7 @@ import { wifiLanClient } from './game/wifiLanClient.ts';
 import {
   ARMOR_PRESETS,
   ArmorId,
+  CameraMode,
   CustomHeroConfig,
   Difficulty,
   GameSettings,
@@ -62,6 +63,7 @@ function loadPrefs(): {
   difficulty: Difficulty;
   realm: RealmId;
   teamSize: number;
+  cameraMode: CameraMode;
 } {
   try {
     const raw = localStorage.getItem(STORAGE_KEY_PREFS);
@@ -72,24 +74,34 @@ function loadPrefs(): {
         difficulty: Difficulty;
         realm: RealmId;
         teamSize: number;
+        cameraMode: CameraMode;
       }>;
       const validStyle =
         parsed.style === 'custom' || HERO_PRESETS.some((h) => h.style === parsed.style)
           ? (parsed.style as HeroStyle)
           : 'beanie';
-      const ts = Math.max(2, Math.min(5, Math.floor(parsed.teamSize ?? 4)));
+      const ts = Math.max(2, Math.min(5, Math.floor(parsed.teamSize ?? 3)));
+      const cm: CameraMode = parsed.cameraMode === 'third_person' ? 'third_person' : 'topdown';
       return {
         name: parsed.name || getHeroPreset(validStyle).titleFa,
         style: validStyle,
         difficulty: parsed.difficulty || 'normal',
         realm: parsed.realm || 'glacier',
         teamSize: ts,
+        cameraMode: cm,
       };
     }
   } catch {
     // ignore
   }
-  return { name: 'پیتر', style: 'beanie', difficulty: 'normal', realm: 'glacier', teamSize: 4 };
+  return {
+    name: 'پیتر',
+    style: 'beanie',
+    difficulty: 'normal',
+    realm: 'glacier',
+    teamSize: 3,
+    cameraMode: 'topdown',
+  };
 }
 
 function buildLoadout(acc: PlayerAccountData): PlayerLoadout {
@@ -121,9 +133,9 @@ export default function App() {
   const [realm, setRealm] = useState<RealmId>(initialPrefs.realm);
   const [difficulty, setDifficulty] = useState<Difficulty>(initialPrefs.difficulty);
   const [teamSize, setTeamSize] = useState<number>(initialPrefs.teamSize);
+  const [cameraMode, setCameraMode] = useState<CameraMode>(initialPrefs.cameraMode);
   const [musicMuted, setMusicMuted] = useState(false);
   const [sfxMuted, setSfxMuted] = useState(false);
-  const [rockTrackIndex, setRockTrackIndex] = useState(account.settings.trackIndex);
 
   const [shopOpen, setShopOpen] = useState(false);
   const [shopTab, setShopTab] = useState<ShopTab>('skins');
@@ -177,7 +189,6 @@ export default function App() {
           .then((merged) => {
             setAccount(merged);
             accountRef.current = merged;
-            setRockTrackIndex(merged.settings.trackIndex);
             engineRef.current?.applySettings(merged.settings);
             engineRef.current?.previewHero(heroStyleRef.current, buildLoadout(merged));
             if (merged.tutorialDismissed) {
@@ -196,12 +207,19 @@ export default function App() {
     try {
       localStorage.setItem(
         STORAGE_KEY_PREFS,
-        JSON.stringify({ name: playerName, style: heroStyle, difficulty, realm, teamSize })
+        JSON.stringify({
+          name: playerName,
+          style: heroStyle,
+          difficulty,
+          realm,
+          teamSize,
+          cameraMode,
+        })
       );
     } catch {
       // ignore
     }
-  }, [playerName, heroStyle, difficulty, realm, teamSize]);
+  }, [playerName, heroStyle, difficulty, realm, teamSize, cameraMode]);
 
   useEffect(() => {
     const container = canvasMountRef.current;
@@ -254,9 +272,10 @@ export default function App() {
       }
     );
     engine.applySettings(accountRef.current.settings);
+    engine.setCameraMode(initialPrefs.cameraMode);
+    engine.setOnCameraModeChange((mode) => setCameraMode(mode));
     engine.applyRealm(initialPrefs.realm);
     engine.previewHero(initialPrefs.style, buildLoadout(accountRef.current));
-    soundEngine.setTrack(accountRef.current.settings.trackIndex);
     engineRef.current = engine;
 
     return () => {
@@ -304,20 +323,6 @@ export default function App() {
     soundEngine.setMusicMuted(next);
   }, [musicMuted]);
 
-  const handleCycleTrack = useCallback(() => {
-    soundEngine.unlock();
-    const nextIdx = soundEngine.cycleTrack();
-    setRockTrackIndex(nextIdx);
-    commitAccount((prev) => ({
-      ...prev,
-      settings: { ...prev.settings, trackIndex: nextIdx },
-    }));
-    if (musicMuted) {
-      setMusicMuted(false);
-      soundEngine.setMusicMuted(false);
-    }
-  }, [musicMuted, commitAccount]);
-
   const handleToggleSfx = useCallback(() => {
     soundEngine.unlock();
     const next = !sfxMuted;
@@ -328,10 +333,6 @@ export default function App() {
   const handleUpdateSettings = useCallback(
     (next: GameSettings) => {
       soundEngine.unlock();
-      if (next.trackIndex !== accountRef.current.settings.trackIndex) {
-        soundEngine.setTrack(next.trackIndex);
-        setRockTrackIndex(next.trackIndex);
-      }
       engineRef.current?.applySettings(next);
       commitAccount((prev) => ({ ...prev, settings: next }));
     },
@@ -856,6 +857,19 @@ export default function App() {
     commitAccount((prev) => ({ ...prev, tutorialDismissed: true }));
   }, [commitAccount]);
 
+  const handleChangeCameraMode = useCallback((mode: CameraMode) => {
+    setCameraMode(mode);
+    engineRef.current?.setCameraMode(mode);
+  }, []);
+
+  const handleToggleCameraMode = useCallback(() => {
+    setCameraMode((prev) => {
+      const next: CameraMode = prev === 'third_person' ? 'topdown' : 'third_person';
+      engineRef.current?.setCameraMode(next);
+      return next;
+    });
+  }, []);
+
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#071321]">
       <div ref={canvasMountRef} className="fixed inset-0 h-full w-full" />
@@ -866,11 +880,11 @@ export default function App() {
           speechClouds={speechClouds}
           cloudElsRef={cloudElsRef}
           settings={account.settings}
+          cameraMode={cameraMode}
           musicMuted={musicMuted}
           sfxMuted={sfxMuted}
-          rockTrackIndex={rockTrackIndex}
+          onToggleCameraMode={handleToggleCameraMode}
           onToggleMusic={handleToggleMusic}
-          onCycleTrack={handleCycleTrack}
           onToggleSfx={handleToggleSfx}
           onPause={handlePause}
           onTouchMove={(x, z) => engineRef.current?.setTouchMove(x, z)}
@@ -878,6 +892,7 @@ export default function App() {
             engineRef.current?.setAimStick(x, z, active, tapSwing)
           }
           onAction={(a) => engineRef.current?.triggerAction(a)}
+          onBoostHeld={(held) => engineRef.current?.setBoostHeld(held)}
           onEmote={(e) => engineRef.current?.triggerEmote(e)}
         />
       )}
@@ -891,7 +906,6 @@ export default function App() {
         teamSize={teamSize}
         musicMuted={musicMuted}
         sfxMuted={sfxMuted}
-        rockTrackIndex={rockTrackIndex}
         roomState={roomState}
         onlinePlayerId={onlinePlayerId}
         onlineError={onlineError}
@@ -922,7 +936,6 @@ export default function App() {
         onRestart={handleRestart}
         onBackToTitle={handleBackToTitle}
         onToggleMusic={handleToggleMusic}
-        onCycleTrack={handleCycleTrack}
         onToggleSfx={handleToggleSfx}
         onOpenShop={(tab) => {
           setShopTab(tab ?? 'skins');
@@ -936,6 +949,8 @@ export default function App() {
         onEquipWeapon={handleEquipWeapon}
         onEquipPet={handleEquipPet}
         onUpdateSettings={handleUpdateSettings}
+        cameraMode={cameraMode}
+        onChangeCameraMode={handleChangeCameraMode}
       />
 
       <WifiLanModal
@@ -978,6 +993,8 @@ export default function App() {
       <SettingsModal
         open={settingsOpen}
         settings={account.settings}
+        cameraMode={cameraMode}
+        onChangeCameraMode={handleChangeCameraMode}
         onChange={handleUpdateSettings}
         onClose={() => setSettingsOpen(false)}
         onOpenTutorial={() => setTutorialOpen(true)}

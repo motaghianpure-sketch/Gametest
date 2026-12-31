@@ -75,17 +75,18 @@ export function HeroPreviewCanvas({
     if (!container) return;
 
     const isSoftwareGl = detectSoftwareGl();
+    const isCoarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
     const renderer = new THREE.WebGLRenderer({
-      antialias: !isSoftwareGl,
+      antialias: !isSoftwareGl && !isCoarse,
       alpha: true,
       powerPreference: 'default',
     });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
-    renderer.shadowMap.enabled = !isSoftwareGl;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, isCoarse ? 1.25 : 1.5));
+    renderer.shadowMap.enabled = !isSoftwareGl && !isCoarse;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
 
     const width = Math.max(180, container.clientWidth || 260);
     const height = Math.max(180, container.clientHeight || 240);
@@ -113,8 +114,8 @@ export function HeroPreviewCanvas({
 
     const key = new THREE.DirectionalLight(0xfff5e0, 1.65);
     key.position.set(4.5, 7.5, 5.5);
-    key.castShadow = !isSoftwareGl;
-    key.shadow.mapSize.set(1024, 1024);
+    key.castShadow = !isSoftwareGl && !isCoarse;
+    key.shadow.mapSize.set(512, 512);
     key.shadow.camera.near = 1;
     key.shadow.camera.far = 20;
     key.shadow.camera.left = -3;

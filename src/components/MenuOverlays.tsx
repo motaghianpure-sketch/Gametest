@@ -9,7 +9,6 @@ import {
   Coins,
   Copy,
   Crown,
-  Disc3,
   Map as MapIcon,
   Music,
   Palette,
@@ -34,6 +33,7 @@ import { PlayerAccountData } from '../game/accountStore.ts';
 import {
   ARMOR_PRESETS,
   ArmorId,
+  CameraMode,
   Difficulty,
   GameSettings,
   HERO_PRESETS,
@@ -42,7 +42,6 @@ import {
   PET_PRESETS,
   PetId,
   REALM_PRESETS,
-  ROCK_TRACK_NAMES,
   RealmId,
   RoomState,
   SHOP_SKINS,
@@ -72,7 +71,6 @@ interface MenuOverlaysProps {
   teamSize: number;
   musicMuted: boolean;
   sfxMuted: boolean;
-  rockTrackIndex: number;
   roomState: RoomState | null;
   onlinePlayerId: string | null;
   onlineError: string | null;
@@ -100,7 +98,6 @@ interface MenuOverlaysProps {
   onRestart: () => void;
   onBackToTitle: () => void;
   onToggleMusic: () => void;
-  onCycleTrack: () => void;
   onToggleSfx: () => void;
   onOpenShop: (tab?: 'sudo' | 'pets' | 'skins' | 'armor' | 'weapons' | 'hooks' | 'upgrades' | 'custom') => void;
   onOpenSettings: () => void;
@@ -111,6 +108,8 @@ interface MenuOverlaysProps {
   onEquipWeapon: (weaponId: SpecialWeaponId | 'none') => void;
   onEquipPet: (petId: PetId | 'none') => void;
   onUpdateSettings: (next: GameSettings) => void;
+  cameraMode: CameraMode;
+  onChangeCameraMode: (mode: CameraMode) => void;
 }
 
 export function MenuOverlays({
@@ -122,7 +121,6 @@ export function MenuOverlays({
   teamSize,
   musicMuted,
   sfxMuted,
-  rockTrackIndex,
   roomState,
   onlinePlayerId,
   onlineError,
@@ -150,7 +148,6 @@ export function MenuOverlays({
   onRestart,
   onBackToTitle,
   onToggleMusic,
-  onCycleTrack,
   onToggleSfx,
   onOpenShop,
   onOpenSettings,
@@ -161,6 +158,8 @@ export function MenuOverlays({
   onEquipWeapon,
   onEquipPet,
   onUpdateSettings,
+  cameraMode,
+  onChangeCameraMode,
 }: MenuOverlaysProps) {
   const [joinCode, setJoinCode] = useState('');
   const [copied, setCopied] = useState(false);
@@ -241,20 +240,8 @@ export function MenuOverlays({
             </button>
           </div>
 
-          {/* Audio Controls Group (Left in RTL) */}
+          {/* Audio Controls Group (Left in RTL — Mute/Unmute Only) */}
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={onCycleTrack}
-              title={`تعویض موسیقی: ${ROCK_TRACK_NAMES[rockTrackIndex]}`}
-              className="frost-glass-soft flex h-8 items-center gap-1 rounded-lg px-2 sm:px-2.5 text-[11px] sm:text-xs font-bold text-amber-200 hover:bg-amber-900/50 transition cursor-pointer whitespace-nowrap tabular-nums-fa shrink-0"
-            >
-              <Disc3 className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-              <span>
-                <span className="hidden md:inline">آهنگ </span>
-                {formatPersianNumber(rockTrackIndex + 1)}/{formatPersianNumber(ROCK_TRACK_NAMES.length)}
-              </span>
-            </button>
             <button
               type="button"
               onClick={onToggleMusic}
@@ -263,7 +250,7 @@ export function MenuOverlays({
               className="frost-glass-soft flex h-8 items-center justify-center gap-1.5 rounded-lg px-2 sm:px-2.5 text-[11px] sm:text-xs font-semibold text-sky-100 hover:bg-sky-900/60 transition cursor-pointer whitespace-nowrap shrink-0"
             >
               <Music className={`w-3.5 h-3.5 shrink-0 ${musicMuted ? 'text-slate-400' : 'text-amber-300'}`} />
-              <span className="hidden lg:inline">{musicMuted ? 'موسیقی خاموش' : 'موسیقی بازی'}</span>
+              <span className="hidden lg:inline">{musicMuted ? 'موسیقی خاموش' : 'موسیقی'}</span>
             </button>
             <button
               type="button"
@@ -602,16 +589,10 @@ export function MenuOverlays({
                 <span>بازی آنلاین (به‌زودی)</span>
               </button>
             </div>
-
-            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-sky-100/75 border-t border-sky-200/15 pt-2.5">
-              <span>۱۸ قهرمان (۳ لجندری) + ۱۰ حیوان + ۱۰ زره + ۱۶ سلاح + ۱۱ قلاب</span>
-              <span>·</span>
-              <span>گرافیک Full HD + ۸ ترک متال بی‌کلام</span>
-            </div>
           </div>
 
-          <div className="text-xs text-sky-100/85 text-center px-3">
-            حرکت: WASD · حمله خودکار/کلیک · جادو: E · قدرت اسرارآمیز: R · قلاب: Q · دَش: Shift · افقی و عمودی
+          <div className="text-xs text-sky-100/80 text-center px-3">
+            حرکت: WASD · حمله: کلیک / Space · جادو: E · قدرت اسرارآمیز: R · قلاب: Q · دَش: Shift
           </div>
         </div>
       )}
@@ -1229,6 +1210,37 @@ export function MenuOverlays({
             {/* TAB 3: QUICK IN-MATCH SETTINGS */}
             {pauseTab === 'quick' && (
               <div className="flex flex-col gap-3">
+                <div className="rounded-xl bg-slate-950/55 border border-white/10 p-3">
+                  <div className="flex items-center justify-between text-xs font-bold text-sky-100 mb-2">
+                    <span>زاویه دوربین</span>
+                    <span className="text-[10px] text-sky-300/80">کلید V</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onChangeCameraMode('topdown')}
+                      className={`rounded-xl py-2 text-xs font-black transition cursor-pointer ${
+                        cameraMode === 'topdown'
+                          ? 'bg-sky-400 text-slate-950'
+                          : 'bg-white/5 text-sky-100/80 hover:bg-white/10'
+                      }`}
+                    >
+                      نمای بالا
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onChangeCameraMode('third_person')}
+                      className={`rounded-xl py-2 text-xs font-black transition cursor-pointer ${
+                        cameraMode === 'third_person'
+                          ? 'bg-sky-400 text-slate-950'
+                          : 'bg-white/5 text-sky-100/80 hover:bg-white/10'
+                      }`}
+                    >
+                      سوم‌شخص سه‌بعدی
+                    </button>
+                  </div>
+                </div>
+
                 <div className="rounded-xl bg-slate-950/55 border border-white/10 p-3">
                   <div className="flex items-center justify-between text-xs font-bold text-sky-100 mb-1.5">
                     <span>فاصله دوربین</span>
