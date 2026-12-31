@@ -68,17 +68,17 @@ export function SettingsModal({
               <span className="text-xs font-black text-sky-100">کیفیت گرافیک و سرعت فریم</span>
               <span className="text-[11px] text-sky-300/80">
                 {settings.quality === 'fast'
-                  ? 'بیشترین سرعت روی موبایل'
+                  ? 'مصرف باتری کمتر'
                   : settings.quality === 'medium'
-                    ? 'متعادل و روان'
-                    : 'بالاترین وضوح'}
+                    ? 'HD روان و متعادل'
+                    : 'وضوح کامل Full HD 1080p'}
               </span>
             </div>
             <div className="grid grid-cols-3 gap-2">
               {([
-                { id: 'fast', label: 'سریع (پرفورمنس)' },
-                { id: 'medium', label: 'متوسط (پیشنهادی)' },
-                { id: 'high', label: 'عالی (HD)' },
+                { id: 'fast', label: 'سریع (باتری)' },
+                { id: 'medium', label: 'متوسط (HD)' },
+                { id: 'high', label: 'فول اچ‌دی (Full HD)' },
               ] as Array<{ id: GraphicsQuality; label: string }>).map((q) => (
                 <button
                   key={q.id}
@@ -168,14 +168,14 @@ export function SettingsModal({
             </div>
 
             <div>
-              <div className="text-xs font-bold text-sky-200 mb-1.5">انتخاب موسیقی بازی</div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+              <div className="text-xs font-bold text-sky-200 mb-1.5">انتخاب موسیقی متال بی‌کلام بازی</div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                 {ROCK_TRACK_NAMES.map((name, idx) => (
                   <button
                     key={name}
                     type="button"
                     onClick={() => update({ trackIndex: idx })}
-                    className={`rounded-lg px-2 py-1.5 text-[11px] font-bold transition cursor-pointer ${
+                    className={`rounded-lg px-2.5 py-2 text-[11px] font-bold text-right transition cursor-pointer truncate ${
                       settings.trackIndex === idx
                         ? 'bg-amber-400 text-slate-950'
                         : 'bg-white/5 text-sky-100/80 hover:bg-white/10'

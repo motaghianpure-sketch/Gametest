@@ -83,9 +83,9 @@ export function HeroPreviewCanvas({
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
     renderer.shadowMap.enabled = !isSoftwareGl;
-    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     const width = Math.max(180, container.clientWidth || 260);
     const height = Math.max(180, container.clientHeight || 240);
@@ -114,7 +114,7 @@ export function HeroPreviewCanvas({
     const key = new THREE.DirectionalLight(0xfff5e0, 1.65);
     key.position.set(4.5, 7.5, 5.5);
     key.castShadow = !isSoftwareGl;
-    key.shadow.mapSize.set(512, 512);
+    key.shadow.mapSize.set(1024, 1024);
     key.shadow.camera.near = 1;
     key.shadow.camera.far = 20;
     key.shadow.camera.left = -3;

@@ -13,6 +13,12 @@ export type HeroStyle =
   | 'gholam'
   | 'parisa'
   | 'pir_jadoo'
+  | 'cyrus'
+  | 'bahram'
+  | 'soghra'
+  | 'simorgh'
+  | 'zahhak'
+  | 'arash'
   | 'custom';
 
 export type RealmId =
@@ -23,7 +29,8 @@ export type RealmId =
   | 'candy_land'
   | 'graveyard'
   | 'desert'
-  | 'storm_temple';
+  | 'storm_temple'
+  | 'world_war';
 
 export type Difficulty = 'easy' | 'normal' | 'epic';
 
@@ -40,7 +47,8 @@ export type NpcKind =
   | 'skeleton'
   | 'gingerbread'
   | 'sand_golem'
-  | 'storm_golem';
+  | 'storm_golem'
+  | 'war_soldier';
 
 export type ResourceKind = 'tree' | 'iron' | 'crystal';
 
@@ -80,7 +88,12 @@ export type SpecialWeaponId =
   | 'plasma_rpg'
   | 'inferno_blade'
   | 'frostbite_claymore'
-  | 'shadow_scimitar';
+  | 'shadow_scimitar'
+  | 'solar_halberd'
+  | 'railgun_x'
+  | 'void_greatsword'
+  | 'tesla_cannon'
+  | 'cyber_chainsaw';
 
 export type ArmorId =
   | 'wooden_buckler'
@@ -151,7 +164,10 @@ export type HookUpgradeId =
   | 'stone'
   | 'frost_hook'
   | 'venom_hook'
-  | 'vortex_hook';
+  | 'vortex_hook'
+  | 'gravity_hook'
+  | 'solar_hook'
+  | 'phantom_hook';
 
 export interface CustomHeroConfig {
   name: string;
@@ -205,14 +221,14 @@ export interface GameSettings {
   cameraZoom: number; // 20..34, default 25.5 (15% further back than old 22)
   musicVolume: number; // 0..1
   sfxVolume: number; // 0..1
-  trackIndex: number; // 0..5
+  trackIndex: number; // 0..7
   vibration: boolean;
   showMinimap: boolean;
   showIndicators: boolean;
 }
 
 export const DEFAULT_GAME_SETTINGS: GameSettings = {
-  quality: 'medium',
+  quality: 'high',
   bloom: true,
   cameraZoom: 25.5,
   musicVolume: 0.72,
@@ -513,6 +529,67 @@ export const SPECIAL_WEAPONS: SpecialWeaponPreset[] = [
     rangeBonus: 0.4,
     cooldownMultiplier: 0.86,
     badgeColor: '#c084fc',
+  },
+  // 5 NEW SPECIAL WEAPONS
+  {
+    id: 'solar_halberd',
+    titleFa: 'تبرزین خورشیدی',
+    shortNameFa: 'تبرزین خورشید',
+    category: 'heavy',
+    perkFa: 'برد بلند متعادل + موج نورانی که دشمنان روبه‌رو را می‌سوزاند',
+    price: 17600,
+    damageMultiplier: 0.95,
+    rangeBonus: 0.65,
+    cooldownMultiplier: 0.98,
+    badgeColor: '#f59e0b',
+  },
+  {
+    id: 'railgun_x',
+    titleFa: 'ریل‌گان کوانتومی',
+    shortNameFa: 'ریل‌گان',
+    category: 'gun',
+    perkFa: 'پرتوی الکترومغناطیسی فوق‌سریع با قدرت متعادل که از صف دشمنان رد می‌شود',
+    price: 21000,
+    damageMultiplier: 1.04,
+    rangeBonus: 0,
+    cooldownMultiplier: 1.04,
+    badgeColor: '#06b6d4',
+  },
+  {
+    id: 'void_greatsword',
+    titleFa: 'شمشیر کهکشانی',
+    shortNameFa: 'شمشیر کهکشان',
+    category: 'sword',
+    perkFa: 'شمشیر ماده تاریک با برد بالا و موج جاذبه بنفش در هر ضربه',
+    price: 19000,
+    damageMultiplier: 0.98,
+    rangeBonus: 0.62,
+    cooldownMultiplier: 1.0,
+    badgeColor: '#8b5cf6',
+  },
+  {
+    id: 'tesla_cannon',
+    titleFa: 'توپ تسلای برقی',
+    shortNameFa: 'توپ تسلا',
+    category: 'gun',
+    perkFa: 'گوی آذرخش پرانرژی با آسیب متعادل که دشمنان اطراف هدف را شوک و کند می‌کند',
+    price: 20400,
+    damageMultiplier: 0.96,
+    rangeBonus: 0,
+    cooldownMultiplier: 0.98,
+    badgeColor: '#38bdf8',
+  },
+  {
+    id: 'cyber_chainsaw',
+    titleFa: 'اره‌برقی سایبری',
+    shortNameFa: 'اره‌برقی',
+    category: 'heavy',
+    perkFa: 'ضربات سریع پیاپی با خونریزی مداوم و ۱۰٪ بازگشت جان به خودت',
+    price: 18800,
+    damageMultiplier: 0.84,
+    rangeBonus: 0.42,
+    cooldownMultiplier: 0.82,
+    badgeColor: '#ef4444',
   },
 ];
 
@@ -1172,6 +1249,43 @@ export const HOOK_UPGRADES: HookUpgradePreset[] = [
     badgeColor: '#f59e0b',
     hexColor: 0xf59e0b,
   },
+  // 3 NEW ELEMENTAL HOOKS
+  {
+    id: 'gravity_hook',
+    titleFa: 'قلاب جاذبه',
+    shortNameFa: 'جاذبه',
+    perkFa: 'سیاه‌چاله فشرده! دشمنان اطراف هدف را به مرکز می‌کشد و ۱.۵ ثانیه گیج می‌کند',
+    price: 14600,
+    damageMult: 1.42,
+    stunSec: 1.5,
+    rangeMult: 1.25,
+    badgeColor: '#818cf8',
+    hexColor: 0x6366f1,
+  },
+  {
+    id: 'solar_hook',
+    titleFa: 'قلاب خورشیدی',
+    shortNameFa: 'خورشیدی',
+    perkFa: 'نیزه نورانی! حریف را می‌سوزاند، گیج می‌کند و ۱۲٪ جان خودت را برمی‌گرداند',
+    price: 15400,
+    damageMult: 1.32,
+    stunSec: 1.4,
+    rangeMult: 1.3,
+    badgeColor: '#facc15',
+    hexColor: 0xf59e0b,
+  },
+  {
+    id: 'phantom_hook',
+    titleFa: 'قلاب شبح',
+    shortNameFa: 'شبح',
+    perkFa: '+۵۵٪ برد فوق‌العاده بلند! حریف را از دور شکار کرده، زخمی و ضعیف می‌کند',
+    price: 16200,
+    damageMult: 1.28,
+    stunSec: 1.2,
+    rangeMult: 1.55,
+    badgeColor: '#2dd4bf',
+    hexColor: 0x14b8a6,
+  },
 ];
 
 export function getHookUpgradePreset(id?: HookUpgradeId): HookUpgradePreset | null {
@@ -1372,12 +1486,14 @@ export const PERSIAN_CHEER_LINES = [
 ] as const;
 
 export const ROCK_TRACK_NAMES = [
-  'راک یخ‌شکن',
-  'متال آتشفشان',
-  'طوفان گیتار',
-  'تندر فولادی',
-  'خشم اژدها',
-  'نبرد وایکینگ‌ها',
+  'متالیکا · شلاق آذرخش',
+  'متالیکا · طوفان سیاه',
+  'توول · مارپیچ ۷/۸',
+  'رادیوهد · پارانوید متال',
+  'آناتما · غروب جاودان',
+  'بلک سبث · سایه آهنین',
+  'سیستم آو ا داون · شورش',
+  'اپث · تاریکی جنگل',
 ] as const;
 
 export interface RealmPreset {
@@ -1539,6 +1655,24 @@ export const REALM_PRESETS: RealmPreset[] = [
     ambientParticleHex: 0x38bdf8,
     isEmberRising: true,
   },
+  {
+    id: 'world_war',
+    titleFa: 'میدان جنگ جهانی',
+    subtitleFa: 'بمباران جنگنده‌ها، خمپاره خط مقدم و ۲ موج حمله هوایی',
+    badgeColor: '#84cc16',
+    skyTopHex: 0x1c1f24,
+    skyHorizonHex: 0x574c3e,
+    fogHex: 0x3a342c,
+    auroraHex1: 0xf97316,
+    auroraHex2: 0xfacc15,
+    seaHex: 0x1f2421,
+    cliffHex: 0x44403c,
+    keyLightHex: 0xffe4b5,
+    hemiSkyHex: 0xd6cfc2,
+    hemiGroundHex: 0x3f372d,
+    ambientParticleHex: 0xfb923c,
+    isEmberRising: true,
+  },
 ];
 
 export interface HeroPreset {
@@ -1554,6 +1688,7 @@ export interface HeroPreset {
   portraitUrl: string;
   accentHex: string;
   malletWoodHex: string;
+  rarity?: 'legendary';
 }
 
 export const HERO_PRESETS: HeroPreset[] = [
@@ -1725,6 +1860,94 @@ export const HERO_PRESETS: HeroPreset[] = [
     portraitUrl: '/src/assets/images/portrait_pirjadoo_1798625248671.jpg',
     accentHex: '#22d3ee',
     malletWoodHex: '#0f766e',
+  },
+  // 6 NEW HEROES (3 AWESOME HEROES + 3 LEGENDARY HEROES)
+  {
+    style: 'cyrus',
+    titleFa: 'کوروش هخامنشی',
+    subtitleFa: 'شمشیر هخامنشی · موج طوفان طلایی · اسرار: شفای الهی تیمی',
+    weapon: 'sword',
+    weaponNameFa: 'شمشیر طلایی',
+    specialNameFa: 'طوفان طلایی',
+    specialPhraseFa: 'به نام ایران!',
+    mysticPower: 'team_heal',
+    speedMultiplier: 1.08,
+    portraitUrl: '/src/assets/images/portrait_cyrus_1798721964336.jpg',
+    accentHex: '#f59e0b',
+    malletWoodHex: '#b45309',
+  },
+  {
+    style: 'bahram',
+    titleFa: 'بهرام گور',
+    subtitleFa: 'تک‌تیر شکاری · رگبار شاهنشاهی · اسرار: سرعت صاعقه',
+    weapon: 'rifle',
+    weaponNameFa: 'تک‌تیر بهرام',
+    specialNameFa: 'رگبار شاهی',
+    specialPhraseFa: 'فرار نداره!',
+    mysticPower: 'hyper_speed',
+    speedMultiplier: 1.15,
+    portraitUrl: '/src/assets/images/portrait_bahram_1798721966351.jpg',
+    accentHex: '#14b8a6',
+    malletWoodHex: '#0f766e',
+  },
+  {
+    style: 'soghra',
+    titleFa: 'صغرا آتشین',
+    subtitleFa: 'ساطور دوقلو · گردباد آتشین · اسرار: سیلی آتشین',
+    weapon: 'cleaver',
+    weaponNameFa: 'ساطور آتشین',
+    specialNameFa: 'گردباد ساطور',
+    specialPhraseFa: 'حسابتو می‌رسم!',
+    mysticPower: 'fiery_slap',
+    speedMultiplier: 1.06,
+    portraitUrl: '/src/assets/images/portrait_soghra_1798721975023.jpg',
+    accentHex: '#fb7185',
+    malletWoodHex: '#9f1239',
+  },
+  {
+    style: 'simorgh',
+    titleFa: 'سیمرغ جاودان',
+    subtitleFa: '★ لجندری · عصای پَر آتشین · انفجار خورشیدی · اسرار: پرواز',
+    weapon: 'staff',
+    weaponNameFa: 'عصای سیمرغ',
+    specialNameFa: 'انفجار سیمرغ',
+    specialPhraseFa: 'پَرِ جاودانگی!',
+    mysticPower: 'angel_wings',
+    speedMultiplier: 1.14,
+    portraitUrl: '/src/assets/images/portrait_simorgh_1798721977782.jpg',
+    accentHex: '#fbbf24',
+    malletWoodHex: '#047857',
+    rarity: 'legendary',
+  },
+  {
+    style: 'zahhak',
+    titleFa: 'ضحاک ماردوش',
+    subtitleFa: '★ لجندری · گرز ابسیدین · طوفان مارهای سیاه · اسرار: خشم اهریمنی',
+    weapon: 'mace',
+    weaponNameFa: 'گرز اژدها',
+    specialNameFa: 'طوفان مارها',
+    specialPhraseFa: 'مارها گرسنه‌اند!',
+    mysticPower: 'blood_berserk',
+    speedMultiplier: 1.04,
+    portraitUrl: '/src/assets/images/portrait_zahhak_1798721968374.jpg',
+    accentHex: '#f43f5e',
+    malletWoodHex: '#1e1b4b',
+    rarity: 'legendary',
+  },
+  {
+    style: 'arash',
+    titleFa: 'آرش کمانگیر',
+    subtitleFa: '★ لجندری · کمان نورانی · تیر مرزآفرین · اسرار: نامرئی شدن',
+    weapon: 'rifle',
+    weaponNameFa: 'کمان نورانی',
+    specialNameFa: 'تیر مرزآفرین',
+    specialPhraseFa: 'تا مرز آسمان!',
+    mysticPower: 'invisibility',
+    speedMultiplier: 1.18,
+    portraitUrl: '/src/assets/images/portrait_arash_1798721977108.jpg',
+    accentHex: '#38bdf8',
+    malletWoodHex: '#1d4ed8',
+    rarity: 'legendary',
   },
   {
     style: 'custom',
@@ -1957,7 +2180,29 @@ export type TrapKind =
   | 'grave'
   | 'caramel'
   | 'quicksand'
-  | 'lightning_coil';
+  | 'lightning_coil'
+  | 'mortar_mine';
+
+export interface BombardmentStrikeState {
+  id: string;
+  kind: 'mortar' | 'airstrike';
+  x: number;
+  z: number;
+  radius: number;
+  delay: number; // Counts down from 2.0 -> 0.0 seconds before impact!
+  maxDelay: number; // 2.0s warning telegraph
+  waveNumber: 1 | 2;
+}
+
+export interface AirRaidWaveState {
+  wave: 1 | 2;
+  active: boolean;
+  jetX: number;
+  jetZ: number;
+  jetAngle: number;
+  jetY: number;
+  progress: number; // 0..1 flight across arena
+}
 
 export interface TrapState {
   id: string;
@@ -2080,7 +2325,9 @@ export type GameEventType =
   | 'weather_change'
   | 'weather_damage'
   | 'weather_heal'
-  | 'pet_attack';
+  | 'pet_attack'
+  | 'air_raid_wave'
+  | 'bomb_impact';
 
 export interface GameEvent {
   id: number;
@@ -2102,6 +2349,9 @@ export interface GameEvent {
   hookKind?: HookUpgradeId;
   weatherKind?: WeatherKind;
   petId?: PetId;
+  bombKind?: 'mortar' | 'airstrike';
+  waveNumber?: 1 | 2;
+  radius?: number;
   phraseFa?: string;
   comicWord?: string;
   team?: TeamId;
@@ -2129,6 +2379,8 @@ export interface MatchSnapshot {
   safeZones?: SafeZoneState[];
   projectiles: ProjectileState[];
   turret: TurretState | null;
+  strikes?: BombardmentStrikeState[];
+  airRaidWave?: AirRaidWaveState | null;
   events: GameEvent[];
 }
 

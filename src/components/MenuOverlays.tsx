@@ -397,6 +397,7 @@ export function MenuOverlays({
               <div className="max-h-[268px] sm:max-h-[296px] overflow-y-auto pr-0.5 grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {HERO_PRESETS.filter((h) => h.style !== 'custom').map((preset) => {
                   const selected = heroStyle === preset.style;
+                  const isLegendary = preset.rarity === 'legendary';
                   return (
                     <button
                       key={preset.style}
@@ -404,8 +405,12 @@ export function MenuOverlays({
                       onClick={() => onChangeStyle(preset.style)}
                       className={`group flex flex-col items-stretch overflow-hidden rounded-xl text-right transition cursor-pointer border-2 ${
                         selected
-                          ? 'bg-sky-500/25 border-amber-300 text-white shadow-[0_0_20px_rgba(251,191,36,0.38)] scale-[1.02]'
-                          : 'bg-slate-950/55 border-white/10 text-sky-100/85 hover:border-sky-300/50'
+                          ? isLegendary
+                            ? 'bg-amber-500/25 border-yellow-300 text-white shadow-[0_0_24px_rgba(251,191,36,0.62)] scale-[1.02]'
+                            : 'bg-sky-500/25 border-amber-300 text-white shadow-[0_0_20px_rgba(251,191,36,0.38)] scale-[1.02]'
+                          : isLegendary
+                            ? 'bg-gradient-to-b from-amber-950/60 via-slate-950/75 to-slate-950/85 border-amber-400/75 text-amber-50 hover:border-yellow-300 shadow-[0_0_12px_rgba(245,158,11,0.22)]'
+                            : 'bg-slate-950/55 border-white/10 text-sky-100/85 hover:border-sky-300/50'
                       }`}
                     >
                       <div className="relative aspect-[5/4] w-full overflow-hidden bg-gradient-to-br from-slate-800 via-sky-950 to-slate-950">
@@ -422,6 +427,11 @@ export function MenuOverlays({
                         >
                           {preset.weaponNameFa}
                         </span>
+                        {isLegendary && (
+                          <span className="absolute bottom-1 right-1.5 rounded bg-gradient-to-l from-amber-400 to-yellow-300 px-1.5 py-0.5 text-[9px] font-black text-slate-950 shadow">
+                            ★ لجندری
+                          </span>
+                        )}
                         {selected && (
                           <span className="absolute top-1.5 left-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-amber-400 text-slate-950 shadow">
                             <Check className="h-3.5 w-3.5 stroke-[3]" />
@@ -429,7 +439,7 @@ export function MenuOverlays({
                         )}
                       </div>
                       <div className="px-2 py-1.5 flex flex-col gap-0.5">
-                        <div className="text-xs font-black text-white truncate">
+                        <div className={`text-xs font-black truncate ${isLegendary ? 'text-amber-300' : 'text-white'}`}>
                           {preset.titleFa}
                         </div>
                         <div className="text-[10px] font-bold text-amber-200/90 truncate">
@@ -594,11 +604,9 @@ export function MenuOverlays({
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-sky-100/75 border-t border-sky-200/15 pt-2.5">
-              <span>۱۲ قهرمان + ۱۰ حیوان یار + ۱۰ زره + ۱۱ سلاح + ۸ قلاب</span>
+              <span>۱۸ قهرمان (۳ لجندری) + ۱۰ حیوان + ۱۰ زره + ۱۶ سلاح + ۱۱ قلاب</span>
               <span>·</span>
-              <span>۶ دقیقه نبرد یا ۱۰ کیل به ازای هر بازیکن</span>
-              <span>·</span>
-              <span>آب‌وهوای پویا با اثرات واقعی</span>
+              <span>گرافیک Full HD + ۸ ترک متال بی‌کلام</span>
             </div>
           </div>
 
@@ -1014,15 +1022,18 @@ export function MenuOverlays({
                   <div className="grid grid-cols-4 gap-1.5">
                     {HERO_PRESETS.filter((h) => h.style !== 'custom').map((preset) => {
                       const selected = heroStyle === preset.style;
+                      const isLegendary = preset.rarity === 'legendary';
                       return (
                         <button
                           key={preset.style}
                           type="button"
                           onClick={() => onChangeStyle(preset.style)}
-                          className={`flex flex-col items-center overflow-hidden rounded-lg border-2 p-1 transition cursor-pointer ${
+                          className={`relative flex flex-col items-center overflow-hidden rounded-lg border-2 p-1 transition cursor-pointer ${
                             selected
                               ? 'bg-sky-500/30 border-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.4)]'
-                              : 'bg-slate-950/55 border-white/10 hover:border-sky-300/50'
+                              : isLegendary
+                                ? 'bg-amber-950/50 border-amber-400/70 hover:border-yellow-300'
+                                : 'bg-slate-950/55 border-white/10 hover:border-sky-300/50'
                           }`}
                         >
                           <img
@@ -1031,7 +1042,12 @@ export function MenuOverlays({
                             referrerPolicy="no-referrer"
                             className="h-11 w-full rounded object-cover object-top"
                           />
-                          <span className="text-[10px] font-black text-white truncate w-full text-center mt-0.5">
+                          {isLegendary && (
+                            <span className="absolute top-1 right-1 rounded bg-amber-400 px-1 text-[8px] font-black text-slate-950">
+                              ★
+                            </span>
+                          )}
+                          <span className={`text-[10px] font-black truncate w-full text-center mt-0.5 ${isLegendary ? 'text-amber-300' : 'text-white'}`}>
                             {preset.titleFa}
                           </span>
                         </button>

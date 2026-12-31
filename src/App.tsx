@@ -77,7 +77,7 @@ function loadPrefs(): {
         parsed.style === 'custom' || HERO_PRESETS.some((h) => h.style === parsed.style)
           ? (parsed.style as HeroStyle)
           : 'beanie';
-      const ts = Math.max(2, Math.min(5, Math.floor(parsed.teamSize ?? 2)));
+      const ts = Math.max(2, Math.min(5, Math.floor(parsed.teamSize ?? 4)));
       return {
         name: parsed.name || getHeroPreset(validStyle).titleFa,
         style: validStyle,
@@ -89,7 +89,7 @@ function loadPrefs(): {
   } catch {
     // ignore
   }
-  return { name: 'پیتر', style: 'beanie', difficulty: 'normal', realm: 'glacier', teamSize: 2 };
+  return { name: 'پیتر', style: 'beanie', difficulty: 'normal', realm: 'glacier', teamSize: 4 };
 }
 
 function buildLoadout(acc: PlayerAccountData): PlayerLoadout {

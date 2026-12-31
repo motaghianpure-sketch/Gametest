@@ -218,12 +218,12 @@ export function sanitizeAccountData(raw: Partial<PlayerAccountData> | null | und
 
   const st = raw.settings ?? base.settings;
   const settings: GameSettings = {
-    quality: st.quality === 'high' || st.quality === 'medium' || st.quality === 'fast' ? st.quality : 'medium',
+    quality: st.quality === 'high' || st.quality === 'medium' || st.quality === 'fast' ? st.quality : 'high',
     bloom: typeof st.bloom === 'boolean' ? st.bloom : DEFAULT_GAME_SETTINGS.bloom,
     cameraZoom: clampNum(st.cameraZoom, 20, 34, DEFAULT_GAME_SETTINGS.cameraZoom),
     musicVolume: clampNum(st.musicVolume, 0, 1, DEFAULT_GAME_SETTINGS.musicVolume),
     sfxVolume: clampNum(st.sfxVolume, 0, 1, DEFAULT_GAME_SETTINGS.sfxVolume),
-    trackIndex: clampInt(st.trackIndex, 0, 5, DEFAULT_GAME_SETTINGS.trackIndex),
+    trackIndex: clampInt(st.trackIndex, 0, 7, DEFAULT_GAME_SETTINGS.trackIndex),
     vibration: typeof st.vibration === 'boolean' ? st.vibration : DEFAULT_GAME_SETTINGS.vibration,
     showMinimap: typeof st.showMinimap === 'boolean' ? st.showMinimap : DEFAULT_GAME_SETTINGS.showMinimap,
     showIndicators:

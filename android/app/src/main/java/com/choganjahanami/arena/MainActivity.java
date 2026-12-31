@@ -10,11 +10,19 @@ import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
 import android.content.res.AssetManager;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
@@ -26,6 +34,10 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import org.json.JSONObject;
@@ -44,7 +56,11 @@ public class MainActivity extends Activity {
     private static final String BAZAAR_ACTION = "ir.cafebazaar.pardakht.InAppBillingService.BIND";
     private static final int REQUEST_CODE_BAZAAR = 4109;
 
+    private FrameLayout rootContainer;
     private WebView webView;
+    private View splashOverlay;
+    private boolean splashDismissed = false;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private long lastBackPressMs = 0L;
     private volatile BazaarBillingHelper bazaarBilling;
     private boolean bazaarServiceBound = false;
@@ -75,10 +91,19 @@ public class MainActivity extends Activity {
             getWindow().setAttributes(lp);
         }
 
+        rootContainer = new FrameLayout(this);
+        rootContainer.setBackgroundColor(Color.parseColor("#071321"));
+
         webView = new WebView(this);
         webView.setBackgroundColor(Color.parseColor("#071321"));
         webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        webView.setVerticalScrollBarEnabled(false);
+        webView.setHorizontalScrollBarEnabled(false);
+        webView.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
+        webView.setLongClickable(false);
+        webView.setOnLongClickListener(v -> true);
+        webView.setHapticFeedbackEnabled(false);
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -89,6 +114,8 @@ public class MainActivity extends Activity {
         settings.setSupportZoom(false);
         settings.setBuiltInZoomControls(false);
         settings.setDisplayZoomControls(false);
+        settings.setTextZoom(100);
+        settings.setNeedInitialFocus(false);
         settings.setUseWideViewPort(true);
         settings.setLoadWithOverviewMode(true);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
@@ -126,11 +153,131 @@ public class MainActivity extends Activity {
         });
 
         webView.addJavascriptInterface(new CafeBazaarJsBridge(), "CafeBazaarBridge");
+        webView.addJavascriptInterface(new NativeAppBridge(), "NativeApp");
         bindCafeBazaarService();
 
-        setContentView(webView);
+        rootContainer.addView(
+                webView,
+                new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                )
+        );
+
+        splashOverlay = createNativeSplashOverlay();
+        rootContainer.addView(
+                splashOverlay,
+                new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                )
+        );
+
+        setContentView(rootContainer);
         enterImmersiveMode();
         webView.loadUrl(START_URL);
+
+        // Failsafe: ensure splash always dismisses even on slow GPUs
+        mainHandler.postDelayed(this::dismissSplashOverlay, 4500L);
+    }
+
+    private View createNativeSplashOverlay() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setBackgroundColor(Color.parseColor("#071321"));
+        box.setClickable(true);
+        box.setFocusable(true);
+
+        TextView title = new TextView(this);
+        title.setText("چوگان جهنمی");
+        title.setTextColor(Color.parseColor("#F8FAFC"));
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 30);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setGravity(Gravity.CENTER);
+        box.addView(title);
+
+        TextView sub = new TextView(this);
+        sub.setText("در حال آماده‌سازی میدان نبرد...");
+        sub.setTextColor(Color.parseColor("#FBBF24"));
+        sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        sub.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        subLp.topMargin = dp(8);
+        subLp.bottomMargin = dp(20);
+        box.addView(sub, subLp);
+
+        ProgressBar spinner = new ProgressBar(this);
+        spinner.setIndeterminate(true);
+        box.addView(spinner);
+
+        return box;
+    }
+
+    private int dp(int value) {
+        return Math.round(TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP,
+                value,
+                getResources().getDisplayMetrics()
+        ));
+    }
+
+    private void dismissSplashOverlay() {
+        runOnUiThread(() -> {
+            if (splashDismissed || splashOverlay == null) return;
+            splashDismissed = true;
+            splashOverlay.animate()
+                    .alpha(0f)
+                    .setDuration(260L)
+                    .withEndAction(() -> {
+                        if (splashOverlay != null) {
+                            splashOverlay.setVisibility(View.GONE);
+                        }
+                    })
+                    .start();
+        });
+    }
+
+    private final class NativeAppBridge {
+        @JavascriptInterface
+        public boolean isNativeAndroid() {
+            return true;
+        }
+
+        @JavascriptInterface
+        public void onGameReady() {
+            dismissSplashOverlay();
+        }
+
+        @JavascriptInterface
+        public void setImmersiveFullscreen() {
+            runOnUiThread(MainActivity.this::enterImmersiveMode);
+        }
+
+        @JavascriptInterface
+        public void hapticImpact(final int durationMs, final int amplitude) {
+            try {
+                Vibrator vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+                if (vibrator == null || !vibrator.hasVibrator()) return;
+                long dur = Math.max(8L, Math.min(240L, durationMs));
+                int amp = Math.max(1, Math.min(255, amplitude));
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    vibrator.vibrate(VibrationEffect.createOneShot(dur, amp));
+                } else {
+                    //noinspection deprecation
+                    vibrator.vibrate(dur);
+                }
+            } catch (Exception ignored) {
+            }
+        }
+
+        @JavascriptInterface
+        public void exitGame() {
+            runOnUiThread(MainActivity.this::finish);
+        }
     }
 
     private void bindCafeBazaarService() {
@@ -411,6 +558,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        mainHandler.removeCallbacksAndMessages(null);
         if (bazaarServiceBound) {
             try {
                 unbindService(bazaarConnection);

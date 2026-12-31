@@ -19,6 +19,23 @@ function makeTubeAmpCurve(drive = 62): Float32Array<ArrayBuffer> {
 }
 
 /**
+ * Thick Big-Muff / Doom Fuzz Pedal Curve (woolly sustain + heavy sub-harmonic crunch for Radiohead, Anathema & Black Sabbath!)
+ */
+function makeFuzzCurve(drive = 118): Float32Array<ArrayBuffer> {
+  const samples = 512;
+  const buffer = new ArrayBuffer(samples * 4);
+  const curve = new Float32Array(buffer);
+  for (let i = 0; i < samples; i++) {
+    const x = (i * 2) / samples - 1;
+    const k = drive * 0.22;
+    const hard = Math.tanh((x + 0.14) * k) - Math.tanh(0.14 * k);
+    const clip = Math.max(-0.88, Math.min(0.88, hard * 1.25));
+    curve[i] = clip;
+  }
+  return curve;
+}
+
+/**
  * Synthesizes a realistic 4x12 Guitar Speaker Cabinet Impulse Response (Celestion V30-style resonance).
  * Convolving a distorted electric guitar through this removes harsh fizz and gives authentic wooden cab punch!
  */
@@ -164,7 +181,10 @@ class SoundEngine {
   private rhythmAmpL: WaveShaperNode | null = null;
   private rhythmAmpR: WaveShaperNode | null = null;
   private leadAmp: WaveShaperNode | null = null;
+  private fuzzAmp: WaveShaperNode | null = null;
+  private cleanDelayBus: GainNode | null = null;
   private bassBus: BiquadFilterNode | null = null;
+  private toolBassBus: WaveShaperNode | null = null;
   private drumBus: GainNode | null = null;
   private drumRoomSend: GainNode | null = null;
 
@@ -176,7 +196,7 @@ class SoundEngine {
   public musicVolume = 0.72;
   public sfxVolume = 0.85;
   public vibrationEnabled = true;
-  public trackIndex = 0; // 0..5 (6 Hard Metal tracks)
+  public trackIndex = 0; // 0..7 (8 distinct instrumental heavy-metal tracks)
   private musicRunning = false;
   private schedulerId: number | null = null;
   private nextNoteTime = 0;
@@ -266,6 +286,78 @@ class SoundEngine {
       this.rhythmAmpR = buildGuitarStack(0.68, 68, 0.44, -2.5);
       this.leadAmp = buildGuitarStack(0.08, 84, 0.42, 4.0); // Mid-boosted singing lead guitar!
 
+      // Woolly Big-Muff / Doom Fuzz Stack (for Radiohead explosive fuzz, Anathema doom & Black Sabbath sludge!)
+      {
+        const fShaper = this.ctx.createWaveShaper();
+        fShaper.curve = makeFuzzCurve(118);
+        fShaper.oversample = '2x';
+        const fHp = this.ctx.createBiquadFilter();
+        fHp.type = 'highpass';
+        fHp.frequency.value = 68;
+        const fCab = this.ctx.createConvolver();
+        fCab.buffer = cabIR;
+        const fLowMid = this.ctx.createBiquadFilter();
+        fLowMid.type = 'peaking';
+        fLowMid.frequency.value = 340;
+        fLowMid.Q.value = 0.9;
+        fLowMid.gain.value = 4.5;
+        const fLp = this.ctx.createBiquadFilter();
+        fLp.type = 'lowpass';
+        fLp.frequency.value = 3400;
+        const fOut = this.ctx.createGain();
+        fOut.gain.value = 0.54;
+        fShaper
+          .connect(fHp)
+          .connect(fCab)
+          .connect(fLowMid)
+          .connect(fLp)
+          .connect(fOut)
+          .connect(this.musicBus);
+        this.fuzzAmp = fShaper;
+      }
+
+      // Shimmering Atmospheric Clean Guitar + Stereo Tape Delay Bus (Metallica clean, Radiohead, Anathema, Opeth!)
+      {
+        const cleanIn = this.ctx.createGain();
+        cleanIn.gain.value = 0.85;
+        const cleanEq = this.ctx.createBiquadFilter();
+        cleanEq.type = 'highshelf';
+        cleanEq.frequency.value = 2400;
+        cleanEq.gain.value = 3.2;
+        const dryOut = this.ctx.createGain();
+        dryOut.gain.value = 0.72;
+        cleanIn.connect(cleanEq).connect(dryOut).connect(this.musicBus);
+
+        // Dual stereo feedback delay taps (0.31s left, 0.44s right)
+        const dL = this.ctx.createDelay(1.0);
+        dL.delayTime.value = 0.31;
+        const dR = this.ctx.createDelay(1.0);
+        dR.delayTime.value = 0.44;
+        const dLp = this.ctx.createBiquadFilter();
+        dLp.type = 'lowpass';
+        dLp.frequency.value = 2700;
+        const fbL = this.ctx.createGain();
+        fbL.gain.value = 0.34;
+        const fbR = this.ctx.createGain();
+        fbR.gain.value = 0.32;
+        const panL = this.ctx.createStereoPanner();
+        panL.pan.value = -0.58;
+        const panR = this.ctx.createStereoPanner();
+        panR.pan.value = 0.58;
+        const wetOut = this.ctx.createGain();
+        wetOut.gain.value = 0.42;
+
+        cleanEq.connect(dLp);
+        dLp.connect(dL);
+        dLp.connect(dR);
+        dL.connect(fbL).connect(dR);
+        dR.connect(fbR).connect(dL);
+        dL.connect(panL).connect(wetOut);
+        dR.connect(panR).connect(wetOut);
+        wetOut.connect(this.musicBus);
+        this.cleanDelayBus = cleanIn;
+      }
+
       // Electric Bass Guitar Bus (Warm punchy 8x10 Ampeg-style lowpass + presence)
       this.bassBus = this.ctx.createBiquadFilter();
       this.bassBus.type = 'lowpass';
@@ -274,6 +366,24 @@ class SoundEngine {
       const bassOut = this.ctx.createGain();
       bassOut.gain.value = 0.56;
       this.bassBus.connect(bassOut).connect(this.musicBus);
+
+      // Tool-style Picked Prog-Metal Growl Bass Bus (Justin Chancellor metallic mid-bite!)
+      {
+        const tShaper = this.ctx.createWaveShaper();
+        tShaper.curve = makeTubeAmpCurve(34);
+        const tPeak = this.ctx.createBiquadFilter();
+        tPeak.type = 'peaking';
+        tPeak.frequency.value = 1320;
+        tPeak.Q.value = 1.4;
+        tPeak.gain.value = 7.5;
+        const tLp = this.ctx.createBiquadFilter();
+        tLp.type = 'lowpass';
+        tLp.frequency.value = 2800;
+        const tOut = this.ctx.createGain();
+        tOut.gain.value = 0.58;
+        tShaper.connect(tPeak).connect(tLp).connect(tOut).connect(this.musicBus);
+        this.toolBassBus = tShaper;
+      }
 
       // Acoustic Studio Drum Kit Bus + Parallel Room Reverb
       this.drumBus = this.ctx.createGain();
@@ -422,12 +532,23 @@ class SoundEngine {
         if (!this.musicMuted) {
           this.scheduleMetalBandStep(this.musicStep, this.trackIndex, this.nextNoteTime);
         }
-        // Step duration = 1/8th note per step for all 6 Hard Metal tracks:
-        // 0: 146 BPM, 1: 124 BPM, 2: 158 BPM, 3: 172 BPM Thrash, 4: 134 BPM Groove, 5: 152 BPM Viking
-        const trackStepDurs = [0.205, 0.242, 0.19, 0.174, 0.224, 0.197];
-        const stepDur = trackStepDurs[this.trackIndex % trackStepDurs.length];
+        // Per-track tempo (1/8th-note step duration) AND per-track meter length!
+        // 0: Metallica Thrash (182 BPM, 4/4 = 64 steps)
+        // 1: Metallica Heavy Stomp (116 BPM, 4/4 = 64 steps)
+        // 2: Tool Spiral (140 BPM, TRUE 7/8 = 56 steps: 8 bars x 7)
+        // 3: Radiohead Paranoid Alt-Metal (128 BPM, 4/4 = 64 steps)
+        // 4: Anathema Atmospheric Doom (Slow 12/8 = 48 steps: 4 bars x 12)
+        // 5: Black Sabbath Iron Doom (104 BPM, 4/4 = 64 steps)
+        // 6: System of a Down Drop-C Hijaz (170 BPM, 4/4 = 64 steps)
+        // 7: Opeth Dark Progressive Metal (134 BPM, 4/4 = 64 steps)
+        const trackStepDurs = [0.165, 0.258, 0.214, 0.234, 0.228, 0.288, 0.176, 0.224];
+        const trackStepCounts = [64, 64, 56, 64, 48, 64, 64, 64];
+        const idx = this.trackIndex % trackStepDurs.length;
+        const stepDur = trackStepDurs[idx];
+        const totalSteps = trackStepCounts[idx];
+
         this.nextNoteTime += stepDur;
-        this.musicStep = (this.musicStep + 1) % 64;
+        this.musicStep = (this.musicStep + 1) % totalSteps;
         if (this.musicStep === 0) {
           this.loopsOnCurrentTrack++;
           if (this.loopsOnCurrentTrack >= 3) {
@@ -450,231 +571,60 @@ class SoundEngine {
   }
 
   /**
-   * 3 Natural-Instrument Heavy Metal Arrangements (64 steps = 4 full bars A/B/C/D per track!)
-   * Features double-tracked Karplus-Strong guitars, electric bass, acoustic metal drums & fills.
+   * 8 Distinct Instrumental Heavy-Metal Arrangements (NO VOCALS!)
+   * Inspired by Metallica, Tool (7/8), Radiohead (clean-to-fuzz alt-metal),
+   * Anathema (12/8 atmospheric doom), Black Sabbath (tritone doom),
+   * System of a Down (Drop-C Hijaz chaos), and Opeth (dark progressive metal).
    */
   private scheduleMetalBandStep(step: number, track: number, t: number): void {
-    const bar = Math.floor(step / 16); // 0, 1, 2, 3
-    const beat = step % 8;
-    const isFill = step >= 60; // Authentic metal drum fill on final 4 eighth notes!
-
     if (track === 0) {
-      // TRACK 1: راک یخ‌شکن — Classic E-Minor Heavy Metal / Maiden Gallop (146 BPM)
-      // 0 = rest, negative = palm-muted chug, positive = open ringing power chord!
+      // =========================================================================
+      // TRACK 0: متالیکا · شلاق آذرخش — 182 BPM E-Minor Thrash Assault
+      // Razor-sharp palm-muted chromatic spider riff + double-kick + twin-guitar harmony!
+      // =========================================================================
+      const bar = Math.floor(step / 16);
+      const beat = step % 8;
+      const isFill = step >= 60;
+
       const riff64 = [
-        // Bar 0 (E5 Gallop Chug -> G5 -> A5)
-        82.41, -82.41, -82.41, 82.41, -82.41, 98.0, 110.0, 0,
-        82.41, -82.41, -82.41, 82.41, 123.47, 110.0, 98.0, -82.41,
-        // Bar 1 (C5 -> D5 -> E5 Heroic Drive)
-        65.41, -65.41, -65.41, 65.41, 73.42, -73.42, 82.41, 0,
-        73.42, -73.42, 98.0, 0, 82.41, 73.42, 65.41, 73.42,
-        // Bar 2 (Chorus Open Soaring Riff!)
-        82.41, 0, 82.41, -82.41, 123.47, 0, 110.0, 98.0,
-        65.41, 0, 65.41, -65.41, 73.42, 0, 98.0, 82.41,
-        // Bar 3 (Turnaround + Heavy Breakdown)
-        87.31, -87.31, 82.41, -82.41, 73.42, -73.42, 65.41, 0,
-        73.42, 0, 82.41, 0, 98.0, 110.0, 123.47, 0,
+        // Bar 0: Iconic relentless chromatic thrash downpick (E - F - F# - G - F# - F - E)
+        82.41, -82.41, -82.41, 87.31, -82.41, -82.41, 92.5, -82.41,
+        98.0, -82.41, 92.5, -82.41, 87.31, -82.41, 82.41, -82.41,
+        // Bar 1: Climbing thrash power-chord sequence (E -> G -> A -> Bb -> A -> G)
+        82.41, -82.41, 98.0, -82.41, 110.0, -82.41, 116.54, 0,
+        110.0, -110.0, 98.0, -98.0, 92.5, 87.31, 82.41, -82.41,
+        // Bar 2: Thrash Chorus — Open ringing chords + blazing chug pedal
+        65.41, -65.41, -65.41, 65.41, 73.42, -73.42, -73.42, 73.42,
+        82.41, -82.41, -82.41, 98.0, 110.0, -110.0, 123.47, 0,
+        // Bar 3: Machine-gun E5 turnaround
+        87.31, -82.41, 92.5, -82.41, 98.0, -82.41, 116.54, 110.0,
+        98.0, -82.41, 87.31, -82.41, 82.41, -82.41, 82.41, 0,
       ];
-      const lead64 = [
-        // Bar 0-1: Let rhythm breathe, subtle melodic theme
-        0, 0, 0, 0, 0, 0, 0, 0,
-        329.63, 0, 392.0, 440.0, 493.88, 0, 440.0, 392.0,
-        523.25, 0, 493.88, 440.0, 392.0, 0, 329.63, 0,
-        293.66, 329.63, 392.0, 440.0, 493.88, 0, 0, 0,
-        // Bar 2-3: Singing High-Gain Lead Solo!
-        659.25, 0, 587.33, 493.88, 523.25, 0, 493.88, 440.0,
-        392.0, 440.0, 493.88, 587.33, 659.25, 0, 783.99, 0,
-        659.25, 587.33, 523.25, 493.88, 440.0, 493.88, 523.25, 440.0,
-        493.88, 0, 587.33, 0, 659.25, 0, 0, 0,
-      ];
-
-      // Natural Acoustic Metal Drums
-      if (isFill) {
-        const fillToms = [210, 170, 132, 98];
-        this.playTom(t, fillToms[step - 60], 0.72);
-        if (step === 60 || step === 62) this.playMetalKick(t, 0.85);
-      } else {
-        if (beat === 0 || beat === 1 || beat === 4 || (bar >= 2 && beat === 5)) {
-          this.playMetalKick(t, beat === 0 ? 0.92 : 0.74);
-        }
-        if (beat === 2 || beat === 6) {
-          this.playMetalSnare(t, 0.82);
-        }
-        if (step % 16 === 0 || (bar === 2 && step % 8 === 0)) {
-          this.playBronzeCrash(t, 0.34);
-        } else {
-          this.playBronzeHiHat(t, beat % 2 === 0 ? 0.22 : 0.13, beat === 7);
-        }
-      }
-
-      const r = riff64[step];
-      if (r !== 0) {
-        const muted = r < 0;
-        const freq = Math.abs(r);
-        this.playDoubleTrackedPowerChord(t, freq, muted ? 0.19 : 0.44, muted, muted ? 0.65 : 0.88);
-        this.playElectricBass(t, freq * 0.5, muted ? 0.2 : 0.42, 0.76);
-      }
-
-      const lead = lead64[step];
-      if (lead > 0) {
-        this.playLeadGuitarNote(t, lead, 0.48, 0.52);
-      }
-    } else if (track === 1) {
-      // TRACK 2: متال آتشفشان — Drop-D Phrygian Heavy Metal Stomp (124 BPM)
-      const riff64 = [
-        // Bar 0 (Heavy Drop-D Phrygian Chug: D -> Eb -> F -> D)
-        73.42, -73.42, 73.42, 77.78, 73.42, -73.42, 87.31, 77.78,
-        73.42, -73.42, 73.42, 110.0, 103.83, 98.0, 87.31, 77.78,
-        // Bar 1 (Crushing Half-Time Riff)
-        73.42, 0, -73.42, -73.42, 87.31, 0, 77.78, 0,
-        110.0, -110.0, 103.83, 98.0, 87.31, 77.78, 73.42, 0,
-        // Bar 2 (Volcanic Chorus Power Chords)
-        73.42, 0, 110.0, 0, 116.54, 0, 110.0, 98.0,
-        87.31, 0, 77.78, 0, 73.42, -73.42, 87.31, 77.78,
-        // Bar 3 (Heavy Syncopated Breakdown)
-        73.42, -73.42, 0, 77.78, 73.42, -73.42, 0, 98.0,
-        87.31, 0, 77.78, 0, 73.42, -73.42, 73.42, 0,
-      ];
+      // Dual harmonized minor-3rd twin-guitar lead (Bar 2-3)!
       const lead64 = [
         0, 0, 0, 0, 0, 0, 0, 0,
-        293.66, 311.13, 293.66, 0, 440.0, 466.16, 440.0, 0,
-        349.23, 311.13, 293.66, 0, 587.33, 0, 554.37, 466.16,
-        440.0, 0, 349.23, 311.13, 293.66, 0, 0, 0,
-        // Epic Phrygian Dominant Lead!
-        587.33, 0, 622.25, 587.33, 466.16, 0, 440.0, 369.99,
-        349.23, 311.13, 293.66, 0, 440.0, 466.16, 587.33, 0,
-        622.25, 587.33, 466.16, 440.0, 369.99, 440.0, 466.16, 0,
-        587.33, 0, 466.16, 440.0, 293.66, 0, 0, 0,
-      ];
-
-      if (isFill) {
-        this.playMetalSnare(t, 0.78);
-        if (step >= 62) this.playTom(t, step === 62 ? 140 : 102, 0.78);
-        this.playMetalKick(t, 0.88);
-      } else {
-        if (beat === 0 || beat === 3 || beat === 4 || (step % 16 === 15)) {
-          this.playMetalKick(t, 0.96);
-        }
-        if (beat === 2 || beat === 6) {
-          this.playMetalSnare(t, 0.88);
-        }
-        if (step % 8 === 0) {
-          this.playBronzeCrash(t, 0.36);
-        } else {
-          this.playBronzeHiHat(t, 0.18, beat === 5);
-        }
-      }
-
-      const r = riff64[step];
-      if (r !== 0) {
-        const muted = r < 0;
-        const freq = Math.abs(r);
-        this.playDoubleTrackedPowerChord(t, freq, muted ? 0.22 : 0.54, muted, muted ? 0.7 : 0.92);
-        this.playElectricBass(t, freq * 0.5, muted ? 0.24 : 0.5, 0.84);
-      }
-
-      const lead = lead64[step];
-      if (lead > 0) {
-        this.playLeadGuitarNote(t, lead, 0.56, 0.54);
-      }
-    } else if (track === 2) {
-      // TRACK 3: طوفان گیتار — 158 BPM A-Minor Power-Metal Arena Shredder!
-      const riff64 = [
-        // Bar 0 (Fast A5 -> C5 -> D5 Power-Metal Gallop)
-        110.0, -110.0, -110.0, 110.0, 130.81, -130.81, 146.83, 0,
-        110.0, -110.0, 164.81, 0, 146.83, 130.81, 123.47, 98.0,
-        // Bar 1 (F5 -> G5 -> A5 Anthemic Climb)
-        87.31, -87.31, -87.31, 87.31, 98.0, -98.0, 110.0, 0,
-        130.81, 146.83, 164.81, 146.83, 130.81, 123.47, 110.0, 98.0,
-        // Bar 2 (Twin-Guitar Harmony Section)
-        110.0, 0, 110.0, -110.0, 87.31, 0, 98.0, 0,
-        130.81, 0, 146.83, 0, 164.81, -164.81, 146.83, 130.81,
-        // Bar 3 (Thrash Finale)
-        87.31, -87.31, 98.0, -98.0, 110.0, -110.0, 130.81, 0,
-        146.83, 0, 164.81, 0, 110.0, -110.0, 110.0, 0,
-      ];
-      const lead64 = [
-        440.0, 0, 523.25, 587.33, 659.25, 0, 587.33, 523.25,
-        440.0, 0, 659.25, 783.99, 880.0, 0, 783.99, 659.25,
-        698.46, 0, 659.25, 587.33, 523.25, 587.33, 659.25, 0,
-        880.0, 783.99, 698.46, 659.25, 587.33, 523.25, 440.0, 0,
-        // Soaring high-octave shred solo
-        880.0, 0, 783.99, 659.25, 698.46, 0, 783.99, 0,
-        523.25, 587.33, 659.25, 783.99, 880.0, 0, 987.77, 0,
-        1046.5, 987.77, 880.0, 783.99, 698.46, 659.25, 587.33, 523.25,
-        587.33, 0, 659.25, 0, 880.0, 0, 0, 0,
-      ];
-
-      if (isFill) {
-        const fillFreqs = [225, 185, 145, 108];
-        this.playTom(t, fillFreqs[step - 60], 0.75);
-        this.playMetalKick(t, 0.82);
-      } else {
-        // Double-bass power-metal drive!
-        if (beat === 0 || beat === 1 || beat === 4 || beat === 5) {
-          this.playMetalKick(t, beat === 0 || beat === 4 ? 0.9 : 0.72);
-        }
-        if (beat === 2 || beat === 6) {
-          this.playMetalSnare(t, 0.85);
-        }
-        if (step % 8 === 0) {
-          this.playBronzeCrash(t, 0.34);
-        } else {
-          this.playBronzeHiHat(t, 0.19, beat === 3 || beat === 7);
-        }
-      }
-
-      const r = riff64[step];
-      if (r !== 0) {
-        const muted = r < 0;
-        const freq = Math.abs(r);
-        this.playDoubleTrackedPowerChord(t, freq, muted ? 0.18 : 0.4, muted, muted ? 0.65 : 0.85);
-        this.playElectricBass(t, freq * 0.5, muted ? 0.18 : 0.38, 0.74);
-      }
-
-      const lead = lead64[step];
-      if (lead > 0) {
-        this.playLeadGuitarNote(t, lead, 0.42, 0.48);
-      }
-    } else if (track === 3) {
-      // TRACK 4: تندر فولادی — 172 BPM C#-Minor Blistering Thrash Hard Metal!
-      const riff64 = [
-        // Bar 0: Blazing palm-muted C# thrash chug -> D -> E -> G
-        69.3, -69.3, -69.3, -69.3, 73.42, -69.3, 82.41, -69.3,
-        69.3, -69.3, -69.3, 98.0, 92.5, 82.41, 73.42, -69.3,
-        // Bar 1: Relentless chromatic thrash attack
-        69.3, -69.3, 103.83, -69.3, 98.0, -69.3, 92.5, 0,
-        82.41, -82.41, 73.42, -73.42, 69.3, -69.3, 61.74, 65.41,
-        // Bar 2: Thrash Chorus Power-Chord Assault
-        69.3, 0, 82.41, 0, 103.83, -103.83, 98.0, 92.5,
-        82.41, 0, 73.42, 0, 69.3, -69.3, 82.41, 98.0,
-        // Bar 3: Machine-Gun Breakdown
-        69.3, -69.3, -69.3, 73.42, 69.3, -69.3, -69.3, 92.5,
-        98.0, 0, 82.41, 0, 73.42, -69.3, 69.3, 0,
-      ];
-      const lead64 = [
+        0, 0, 0, 0, 329.63, 349.23, 369.99, 392.0,
         0, 0, 0, 0, 0, 0, 0, 0,
-        554.37, 0, 659.25, 554.37, 739.99, 0, 659.25, 554.37,
-        587.33, 554.37, 493.88, 0, 554.37, 659.25, 783.99, 0,
-        830.61, 783.99, 739.99, 659.25, 587.33, 554.37, 493.88, 0,
-        // Shredding thrash lead
-        1108.73, 0, 987.77, 830.61, 880.0, 830.61, 739.99, 659.25,
-        554.37, 659.25, 739.99, 830.61, 987.77, 0, 1108.73, 0,
-        987.77, 830.61, 783.99, 739.99, 659.25, 587.33, 554.37, 493.88,
-        554.37, 0, 659.25, 0, 830.61, 0, 0, 0,
+        440.0, 466.16, 440.0, 392.0, 369.99, 349.23, 329.63, 0,
+        // Bar 2: Twin-guitar thrash harmony!
+        523.25, 0, 587.33, 659.25, 587.33, 0, 523.25, 493.88,
+        659.25, 0, 783.99, 0, 880.0, 0, 987.77, 0,
+        // Bar 3: Screaming wah-solo finale
+        1046.5, 987.77, 932.33, 880.0, 783.99, 739.99, 659.25, 587.33,
+        659.25, 0, 783.99, 0, 659.25, 0, 0, 0,
       ];
 
       if (isFill) {
-        const fillToms = [240, 195, 152, 108];
-        this.playTom(t, fillToms[step - 60], 0.8);
-        this.playMetalKick(t, 0.9);
+        const fillToms = [235, 190, 148, 102];
+        this.playTom(t, fillToms[step - 60], 0.84);
+        this.playMetalKick(t, 0.92);
       } else {
-        // Relentless thrash double-kick!
-        if (beat === 0 || beat === 1 || beat === 3 || beat === 4 || beat === 5) {
-          this.playMetalKick(t, beat === 0 || beat === 4 ? 0.94 : 0.72);
+        // Thrash double-kick steamroller!
+        if (beat === 0 || beat === 1 || beat === 3 || beat === 4 || beat === 5 || (bar >= 2 && beat === 7)) {
+          this.playMetalKick(t, beat === 0 || beat === 4 ? 0.95 : 0.72);
         }
         if (beat === 2 || beat === 6) {
-          this.playMetalSnare(t, 0.9);
+          this.playMetalSnare(t, 0.92);
         }
         if (step % 8 === 0) {
           this.playBronzeCrash(t, 0.36);
@@ -687,134 +637,627 @@ class SoundEngine {
       if (r !== 0) {
         const muted = r < 0;
         const freq = Math.abs(r);
-        this.playDoubleTrackedPowerChord(t, freq, muted ? 0.16 : 0.36, muted, muted ? 0.72 : 0.9);
-        this.playElectricBass(t, freq * 0.5, muted ? 0.17 : 0.35, 0.78);
+        this.playDoubleTrackedPowerChord(t, freq, muted ? 0.14 : 0.34, muted, muted ? 0.74 : 0.92);
+        this.playElectricBass(t, freq * 0.5, muted ? 0.15 : 0.32, 0.8);
       }
 
       const lead = lead64[step];
       if (lead > 0) {
-        this.playLeadGuitarNote(t, lead, 0.38, 0.5);
-      }
-    } else if (track === 4) {
-      // TRACK 5: خشم اژدها — 134 BPM Drop-C Crushing Groove Hard Metal!
-      const riff64 = [
-        // Bar 0: Huge Drop-C groove stomp (C -> Eb -> F -> Gb tritone menace!)
-        65.41, 0, -65.41, 65.41, 77.78, 0, 87.31, -65.41,
-        65.41, -65.41, 92.5, 87.31, 77.78, 0, 65.41, 0,
-        // Bar 1: Syncopated Pantera-style chug bounce
-        65.41, -65.41, 0, 65.41, 92.5, 0, 87.31, 77.78,
-        65.41, -65.41, 77.78, -65.41, 87.31, 92.5, 98.0, 0,
-        // Bar 2: Monolithic Chorus Riff
-        65.41, 0, 98.0, 0, 92.5, 0, 87.31, 77.78,
-        65.41, -65.41, 65.41, 0, 77.78, 0, 87.31, 0,
-        // Bar 3: Heavy Half-Time Headbanger Breakdown
-        65.41, 0, -65.41, -65.41, 92.5, 0, 0, 87.31,
-        77.78, 0, 69.3, 0, 65.41, -65.41, 65.41, 0,
-      ];
-      const lead64 = [
-        0, 0, 0, 0, 0, 0, 0, 0,
-        261.63, 0, 311.13, 0, 369.99, 349.23, 311.13, 0,
-        523.25, 0, 466.16, 392.0, 369.99, 349.23, 311.13, 0,
-        261.63, 311.13, 349.23, 369.99, 392.0, 0, 0, 0,
-        // Heavy blues-metal screaming lead
-        523.25, 0, 622.25, 0, 698.46, 739.99, 698.46, 622.25,
-        523.25, 0, 466.16, 392.0, 523.25, 0, 622.25, 0,
-        739.99, 698.46, 622.25, 523.25, 466.16, 392.0, 369.99, 349.23,
-        311.13, 0, 392.0, 0, 523.25, 0, 0, 0,
-      ];
-
-      if (isFill) {
-        this.playMetalSnare(t, 0.86);
-        if (step >= 61) this.playTom(t, step === 61 ? 165 : step === 62 ? 128 : 92, 0.85);
-        this.playMetalKick(t, 0.95);
-      } else {
-        // Crushing syncopated groove kick & cannon snare!
-        if (beat === 0 || beat === 2 || beat === 3 || beat === 5 || (step % 16 === 14)) {
-          this.playMetalKick(t, 0.98);
-        }
-        if (beat === 4 || (bar === 1 && beat === 6) || (bar === 3 && beat === 4)) {
-          this.playMetalSnare(t, 0.94);
-        }
-        if (step % 8 === 0 || (bar >= 2 && beat === 4)) {
-          this.playBronzeCrash(t, 0.38);
+        if (bar === 2) {
+          // Iconic Metallica harmonized twin-guitar minor 3rd!
+          this.playHarmonizedLead(t, lead, lead * 1.1892, 0.38, 0.44);
+        } else if (bar === 3) {
+          this.playWahLeadNote(t, lead, 0.36, 0.52);
         } else {
-          this.playBronzeHiHat(t, 0.2, beat === 3 || beat === 7);
+          this.playLeadGuitarNote(t, lead, 0.32, 0.46);
         }
       }
+    } else if (track === 1) {
+      // =========================================================================
+      // TRACK 1: متالیکا · طوفان سیاه — 116 BPM Heavy Stomp (Sandman / Bell Tolls vibe)
+      // Bar 0: Haunting clean delayed tritone arpeggio + war toms!
+      // Bars 1–3: Explodes into crushing mid-tempo heavy chug + CryBaby wah-pedal solo!
+      // =========================================================================
+      const bar = Math.floor(step / 16);
+      const beat = step % 8;
+      const isFill = step >= 60;
 
-      const r = riff64[step];
-      if (r !== 0) {
-        const muted = r < 0;
-        const freq = Math.abs(r);
-        this.playDoubleTrackedPowerChord(t, freq, muted ? 0.22 : 0.56, muted, muted ? 0.74 : 0.96);
-        this.playElectricBass(t, freq * 0.5, muted ? 0.24 : 0.52, 0.88);
-      }
-
-      const lead = lead64[step];
-      if (lead > 0) {
-        this.playLeadGuitarNote(t, lead, 0.54, 0.52);
-      }
-    } else {
-      // TRACK 6: نبرد وایکینگ‌ها — 152 BPM B-Minor Melodic Viking Hard Metal Anthem!
-      const riff64 = [
-        // Bar 0: Galloping B5 -> G5 -> A5 -> D5 Viking March
-        61.74, -61.74, -61.74, 61.74, 98.0, -98.0, 110.0, 0,
-        73.42, -73.42, -73.42, 73.42, 92.5, 82.41, 73.42, 61.74,
-        // Bar 1: Heroic Shield-Wall Climb
-        98.0, -98.0, -98.0, 98.0, 110.0, -110.0, 123.47, 0,
-        98.0, 0, 110.0, 0, 92.5, -92.5, 82.41, 73.42,
-        // Bar 2: Soaring Melodic Viking Chorus!
-        61.74, 0, 61.74, -61.74, 73.42, 0, 110.0, 98.0,
-        98.0, 0, 98.0, -98.0, 110.0, 0, 92.5, 0,
-        // Bar 3: Battle Horn Finale
-        73.42, -73.42, 82.41, -82.41, 98.0, -98.0, 110.0, 0,
-        123.47, 0, 110.0, 0, 92.5, 98.0, 61.74, 0,
-      ];
-      const lead64 = [
-        493.88, 0, 587.33, 659.25, 739.99, 0, 659.25, 587.33,
-        587.33, 0, 554.37, 493.88, 440.0, 0, 493.88, 0,
-        392.0, 440.0, 493.88, 587.33, 659.25, 0, 739.99, 0,
-        783.99, 739.99, 659.25, 587.33, 554.37, 493.88, 440.0, 0,
-        // Twin-guitar anthem melody
-        987.77, 0, 880.0, 739.99, 783.99, 0, 739.99, 659.25,
-        587.33, 659.25, 739.99, 880.0, 987.77, 0, 1108.73, 0,
-        1174.66, 1108.73, 987.77, 880.0, 783.99, 739.99, 659.25, 587.33,
-        659.25, 0, 739.99, 0, 987.77, 0, 0, 0,
-      ];
-
-      if (isFill) {
-        const fillToms = [215, 175, 138, 96];
-        this.playTom(t, fillToms[step - 60], 0.84);
-        this.playMetalKick(t, 0.9);
+      if (bar === 0) {
+        // Bar 0: Signature haunting clean-delay tritone arpeggio (E - E4 - G4 - Bb4 - A4 - E4)
+        const cleanArp16 = [
+          164.81, 329.63, 392.0, 233.08, 220.0, 329.63, 392.0, 233.08,
+          164.81, 329.63, 392.0, 233.08, 220.0, 196.0, 185.0, 164.81,
+        ];
+        const note = cleanArp16[step];
+        this.playCleanArpNote(t, note, 0.65, 0.72);
+        // Rolling menacing floor-tom build + dark low E bass drone
+        if (step % 4 === 0) {
+          this.playElectricBass(t, 41.2, 0.95, 0.72);
+          this.playMetalKick(t, 0.85);
+        }
+        if (step >= 8) {
+          this.playTom(t, step % 2 === 0 ? 112 : 94, 0.56 + (step - 8) * 0.03);
+        }
+        if (step === 15) {
+          this.playMetalSnare(t, 0.95);
+          this.playBronzeCrash(t, 0.42);
+        }
       } else {
-        // War-drum tom accent + galloping double-kick
-        if (beat === 0 || beat === 1 || beat === 4 || beat === 5) {
-          this.playMetalKick(t, beat === 0 ? 0.94 : 0.74);
+        // Bars 1–3: Massive mid-tempo heavy metal stomp!
+        const heavyRiff48 = [
+          // Bar 1: Crushing stomp (E -> G -> F# -> E chug-chug)
+          82.41, 0, -82.41, 98.0, 92.5, 0, 82.41, -82.41,
+          82.41, 0, 116.54, 110.0, 98.0, 0, 92.5, 82.41,
+          // Bar 2: Heavy stadium chorus (F# -> G -> A -> B -> E)
+          92.5, 0, 98.0, 0, 110.0, -110.0, 123.47, 0,
+          82.41, -82.41, 82.41, 0, 116.54, 110.0, 98.0, 0,
+          // Bar 3: Half-time menacing breakdown
+          82.41, 0, -82.41, -82.41, 116.54, 0, 110.0, 0,
+          98.0, 0, 92.5, 0, 82.41, -82.41, 82.41, 0,
+        ];
+        const wahLead48 = [
+          0, 0, 0, 0, 329.63, 0, 392.0, 440.0,
+          466.16, 440.0, 392.0, 0, 329.63, 0, 0, 0,
+          // Bar 2-3: Screaming CryBaby Wah-Pedal Solo!
+          659.25, 0, 587.33, 523.25, 587.33, 659.25, 783.99, 0,
+          659.25, 0, 587.33, 466.16, 440.0, 392.0, 329.63, 0,
+          783.99, 0, 698.46, 659.25, 587.33, 0, 466.16, 440.0,
+          392.0, 0, 440.0, 0, 659.25, 0, 0, 0,
+        ];
+
+        const idx = step - 16;
+        if (isFill) {
+          this.playTom(t, [175, 142, 115, 88][step - 60], 0.88);
+          this.playMetalKick(t, 0.96);
+        } else {
+          if (beat === 0 || beat === 3 || beat === 4) {
+            this.playMetalKick(t, 0.98);
+          }
+          if (beat === 2 || beat === 6) {
+            this.playMetalSnare(t, 0.94);
+          }
+          if (step % 8 === 0) {
+            this.playBronzeCrash(t, 0.38);
+          } else {
+            this.playBronzeHiHat(t, 0.22, beat === 5 || beat === 7);
+          }
         }
-        if (beat === 2 || beat === 6) {
-          this.playMetalSnare(t, 0.86);
+
+        const r = heavyRiff48[idx];
+        if (r !== 0) {
+          const muted = r < 0;
+          const freq = Math.abs(r);
+          this.playDoubleTrackedPowerChord(t, freq, muted ? 0.24 : 0.62, muted, muted ? 0.72 : 0.96);
+          this.playElectricBass(t, freq * 0.5, muted ? 0.24 : 0.58, 0.88);
         }
-        if (bar === 0 && (beat === 3 || beat === 7)) {
-          this.playTom(t, beat === 3 ? 132 : 98, 0.62);
+
+        const lead = wahLead48[idx];
+        if (lead > 0) {
+          this.playWahLeadNote(t, lead, 0.58, 0.58);
         }
-        if (step % 8 === 0) {
+      }
+    } else if (track === 2) {
+      // =========================================================================
+      // TRACK 2: توول · مارپیچ ۷/۸ — TRUE 7/8 POLYMETRIC PROG-METAL (56 steps = 8 x 7)
+      // Prominent Justin Chancellor growling bass + Danny Carey tribal tom polyrhythms
+      // exploding into massive Drop-D syncopated spiral riffs!
+      // =========================================================================
+      const bar7 = Math.floor(step / 7); // 0..7 (8 bars of 7/8!)
+      const beat7 = step % 7; // 0, 1, 2, 3, 4, 5, 6 (grouped 2 + 2 + 3 or 3 + 2 + 2)
+      const isHeavyHalf = bar7 >= 4; // Bars 0-3: hypnotic bass+tribal build; Bars 4-7: crushing Drop-D eruption!
+
+      // Iconic hypnotic D-minor / Phrygian 7/8 Tool bass ostinato (each bar = 7 eighth notes)
+      const bassBarA = [73.42, 0, 87.31, 98.0, 110.0, 87.31, 82.41]; // D - F G A F E
+      const bassBarB = [73.42, 82.41, 87.31, 0, 116.54, 110.0, 98.0]; // D E F - Bb A G
+      const bassBarC = [73.42, 0, 110.0, 98.0, 87.31, 82.41, 65.41]; // D - A G F E C
+      const bassBarD = [73.42, 73.42, 87.31, 98.0, 110.0, 116.54, 110.0]; // D D F G A Bb A
+      const bassBars = [bassBarA, bassBarB, bassBarA, bassBarC, bassBarA, bassBarB, bassBarD, bassBarC];
+      const bassFreq = bassBars[bar7][beat7];
+
+      // Always drive with prominent growling Tool prog-bass!
+      if (bassFreq > 0) {
+        this.playToolBassNote(t, bassFreq, 0.34, isHeavyHalf ? 0.88 : 0.96);
+      }
+
+      // Danny Carey Polymetric Tribal Drum Kit in 7/8!
+      if (bar7 === 7 && beat7 >= 4) {
+        // Polyrhythmic 7/8 tom fill into loop reset
+        const tomPitches = [220, 165, 118];
+        this.playTom(t, tomPitches[beat7 - 4], 0.86);
+        if (beat7 === 4 || beat7 === 6) this.playMetalKick(t, 0.92);
+      } else if (!isHeavyHalf) {
+        // Bars 0–3: Hypnotic tribal toms, rim-clicks & syncopated kick (2+2+3 pulse)
+        if (beat7 === 0 || beat7 === 4) this.playMetalKick(t, 0.84);
+        if (beat7 === 2) this.playRimClick(t, 0.64);
+        if (beat7 === 5) this.playGhostSnare(t, 0.48);
+        if (beat7 === 1 || beat7 === 3 || beat7 === 6) {
+          this.playTom(t, beat7 === 1 ? 195 : beat7 === 3 ? 142 : 98, 0.66);
+        }
+        if (beat7 === 0 && bar7 % 2 === 0) {
+          this.playRideBell(t, 0.42);
+        } else {
+          this.playBronzeHiHat(t, 0.14, beat7 === 6);
+        }
+      } else {
+        // Bars 4–7: Heavy 7/8 Prog-Metal Explosion!
+        if (beat7 === 0 || beat7 === 2 || beat7 === 4 || beat7 === 6) {
+          this.playMetalKick(t, beat7 === 0 || beat7 === 4 ? 0.98 : 0.78);
+        }
+        if (beat7 === 3 || (bar7 % 2 === 1 && beat7 === 5)) {
+          this.playMetalSnare(t, 0.92);
+        }
+        if (beat7 === 1 || beat7 === 5) {
+          this.playTom(t, beat7 === 1 ? 156 : 104, 0.68);
+        }
+        if (beat7 === 0) {
           this.playBronzeCrash(t, 0.36);
         } else {
-          this.playBronzeHiHat(t, 0.2, beat === 7);
+          this.playRideBell(t, beat7 % 2 === 0 ? 0.34 : 0.2);
         }
       }
 
-      const r = riff64[step];
+      if (!isHeavyHalf) {
+        // Bars 0–3: Eerie delayed clean guitar harmonics & dark suspended swells
+        const cleanHarmonics = [293.66, 0, 440.0, 0, 523.25, 0, 329.63];
+        const ch = cleanHarmonics[beat7];
+        if (ch > 0 && (bar7 >= 1 || beat7 === 0 || beat7 === 4)) {
+          this.playCleanArpNote(t, ch, 0.72, 0.56);
+        }
+        if (beat7 === 0 && bar7 % 2 === 0) {
+          this.playDarkPadChord(t, [146.83, 220.0, 261.63], 1.5, 0.22, 'strings');
+        }
+      } else {
+        // Bars 4–7: Crushing Drop-D Heavy Syncopated Guitar Chugs locked to the 7/8 spiral!
+        const heavyChug = beat7 === 0 || beat7 === 2 || beat7 === 4 || beat7 === 5;
+        if (heavyChug && bassFreq > 0) {
+          const muted = beat7 === 2 || beat7 === 5;
+          this.playDoubleTrackedPowerChord(t, bassFreq, muted ? 0.19 : 0.44, muted, muted ? 0.76 : 0.96);
+        }
+        // Dark modal soaring Tool guitar lead on bars 6-7
+        if (bar7 >= 6) {
+          const modalLead = bar7 === 6
+            ? [587.33, 0, 698.46, 659.25, 587.33, 523.25, 440.0]
+            : [466.16, 0, 440.0, 392.0, 349.23, 329.63, 293.66];
+          const ml = modalLead[beat7];
+          if (ml > 0) {
+            this.playWahLeadNote(t, ml, 0.46, 0.48);
+          }
+        }
+      }
+    } else if (track === 3) {
+      // =========================================================================
+      // TRACK 3: رادیوهد · پارانوید متال — 128 BPM Heavy Alt-Metal Remake
+      // Bars 0–1: Eerie Radiohead clean chorus chromatic descent + dark Rhodes chimes!
+      // Bars 2–3: Sudden violent explosion into thick Big-Muff Fuzz alt-metal chords!
+      // =========================================================================
+      const bar = Math.floor(step / 16);
+      const beat = step % 8;
+      const isFuzzExplosion = bar >= 2;
+      const isFill = step >= 60;
+
+      if (!isFuzzExplosion) {
+        // Bars 0–1: Signature brooding C-minor chromatic descent (Cm -> Cm/B -> Cm/Bb -> A -> Ab -> G7)
+        const cleanArp32 = [
+          // Bar 0: Cm -> G/B -> Bb -> A half-dim
+          261.63, 311.13, 392.0, 523.25, 246.94, 311.13, 392.0, 493.88,
+          233.08, 311.13, 392.0, 466.16, 220.0, 311.13, 369.99, 440.0,
+          // Bar 1: Abmaj7 -> G7b9 -> Cm -> tension climb!
+          207.65, 261.63, 311.13, 392.0, 196.0, 246.94, 311.13, 392.0,
+          261.63, 311.13, 392.0, 466.16, 493.88, 523.25, 587.33, 622.25,
+        ];
+        this.playCleanArpNote(t, cleanArp32[step], 0.56, 0.7);
+
+        // Haunting dark electric Rhodes chord swells on chord changes
+        if (step % 4 === 0) {
+          const padRoots = [
+            [130.81, 155.56, 196.0], // Cm
+            [123.47, 155.56, 196.0], // Cm/B
+            [116.54, 155.56, 196.0], // Cm/Bb
+            [110.0, 155.56, 185.0], // Adim
+            [103.83, 130.81, 155.56], // Ab
+            [98.0, 123.47, 155.56], // G+
+            [130.81, 155.56, 196.0], // Cm
+            [98.0, 146.83, 185.0], // G7tension
+          ];
+          const chord = padRoots[Math.floor(step / 4)];
+          this.playDarkPadChord(t, chord, 0.96, 0.34, 'rhodes');
+          this.playElectricBass(t, chord[0] * 0.5, 0.85, 0.7);
+        }
+
+        // Crisp Phil Selway alt-rock groove (tight kick + rim/ghost snare + crisp hats)
+        if (beat === 0 || beat === 3 || beat === 5) this.playMetalKick(t, 0.72);
+        if (beat === 2 || beat === 6) this.playRimClick(t, 0.58);
+        if (beat === 7) this.playGhostSnare(t, 0.42);
+        this.playBronzeHiHat(t, beat % 2 === 0 ? 0.17 : 0.1, beat === 7);
+
+        // Dramatic snare crescendo into the fuzz wall!
+        if (step >= 28) {
+          this.playMetalSnare(t, 0.55 + (step - 28) * 0.12);
+          if (step === 31) this.playBronzeCrash(t, 0.45);
+        }
+      } else {
+        // Bars 2–3: Explosive Paranoid-Android / Just Fuzz Alt-Metal Wall!
+        const fuzzRiff32 = [
+          // Bar 2: Huge chromatic angular alt-metal crunch
+          65.41, 0, 65.41, 77.78, 92.5, 0, 98.0, 77.78,
+          103.83, 0, 98.0, 0, 92.5, 77.78, 73.42, 65.41,
+          // Bar 3: Crushing syncopated fuzz climax
+          65.41, 65.41, 0, 98.0, 103.83, 0, 98.0, 92.5,
+          77.78, 0, 73.42, 0, 98.0, 92.5, 77.78, 0,
+        ];
+        const angularLead32 = [
+          523.25, 0, 622.25, 739.99, 783.99, 0, 622.25, 523.25,
+          830.61, 783.99, 739.99, 622.25, 587.33, 0, 523.25, 0,
+          1046.5, 0, 932.33, 830.61, 783.99, 739.99, 622.25, 523.25,
+          783.99, 0, 739.99, 622.25, 523.25, 0, 0, 0,
+        ];
+        const idx = step - 32;
+
+        if (isFill) {
+          this.playMetalSnare(t, 0.88);
+          this.playTom(t, [190, 150, 118, 90][step - 60], 0.84);
+          this.playMetalKick(t, 0.94);
+        } else {
+          if (beat === 0 || beat === 2 || beat === 3 || beat === 5) this.playMetalKick(t, 0.95);
+          if (beat === 2 || beat === 6) this.playMetalSnare(t, 0.92);
+          if (step % 8 === 0 || beat === 4) {
+            this.playBronzeCrash(t, 0.38);
+          } else {
+            this.playBronzeHiHat(t, 0.22, true);
+          }
+        }
+
+        const f = fuzzRiff32[idx];
+        if (f > 0) {
+          this.playFuzzPowerChord(t, f, 0.56, 0.96);
+          this.playDoubleTrackedPowerChord(t, f, 0.44, false, 0.58);
+          this.playElectricBass(t, f * 0.5, 0.54, 0.9);
+        }
+        const al = angularLead32[idx];
+        if (al > 0) {
+          this.playLeadGuitarNote(t, al, 0.48, 0.54);
+        }
+      }
+    } else if (track === 4) {
+      // =========================================================================
+      // TRACK 4: آناتما · غروب جاودان — SLOW 12/8 ATMOSPHERIC DOOM METAL (48 steps = 4 x 12)
+      // Bars 0–1: Deeply emotional delayed clean arpeggios + dark melancholic piano/strings!
+      // Bars 2–3: Towering, devastating slow heavy doom-metal fuzz chords + weeping lead!
+      // =========================================================================
+      const bar12 = Math.floor(step / 12); // 0, 1, 2, 3
+      const beat12 = step % 12; // 0..11 (4 triplet groups: 0-1-2, 3-4-5, 6-7-8, 9-10-11)
+      const isDoomDrop = bar12 >= 2;
+      const isFill = step >= 45;
+
+      if (!isDoomDrop) {
+        // Bars 0–1: Emotional 12/8 atmospheric clean picking (Am -> Fmaj7 -> Dm -> E7)
+        const arp24 = [
+          // Bar 0: Am (0..5) -> Fmaj7 (6..11)
+          220.0, 261.63, 329.63, 440.0, 329.63, 261.63,
+          174.61, 220.0, 261.63, 329.63, 261.63, 220.0,
+          // Bar 1: Dm9 (0..5) -> Em/E (6..11)
+          146.83, 220.0, 261.63, 329.63, 293.66, 220.0,
+          164.81, 207.65, 246.94, 329.63, 246.94, 207.65,
+        ];
+        this.playCleanArpNote(t, arp24[step], 0.85, 0.74);
+
+        // Lush dark melancholic string & Rhodes pad chords every 6 eighth notes!
+        if (beat12 === 0 || beat12 === 6) {
+          const chords = [
+            [110.0, 130.81, 164.81, 220.0], // Am
+            [87.31, 130.81, 164.81, 220.0], // Fmaj7
+            [73.42, 110.0, 146.83, 174.61], // Dm
+            [82.41, 123.47, 164.81, 207.65], // E
+          ];
+          const ch = chords[bar12 * 2 + (beat12 === 6 ? 1 : 0)];
+          this.playDarkPadChord(t, ch, 1.48, 0.36, 'strings');
+          this.playDarkPadChord(t, ch.slice(1), 1.2, 0.24, 'rhodes');
+          this.playElectricBass(t, ch[0] * 0.5, 1.35, 0.74);
+        }
+
+        // Slow dramatic 12/8 atmospheric pulse
+        if (beat12 === 0 || beat12 === 8) this.playMetalKick(t, 0.76);
+        if (beat12 === 6) this.playGhostSnare(t, 0.56);
+        if (beat12 % 3 === 0) this.playRideBell(t, 0.26);
+        if (step === 23) {
+          this.playMetalSnare(t, 0.92);
+          this.playBronzeCrash(t, 0.44);
+        }
+      } else {
+        // Bars 2–3: Towering Anathema Slow-Heavy Doom Metal Climax!
+        const doomRoots = [110.0, 87.31, 73.42, 82.41]; // A5 -> F5 -> D5 -> E5
+        const chordIdx = (bar12 - 2) * 2 + (beat12 >= 6 ? 1 : 0);
+        const root = doomRoots[chordIdx];
+
+        if (isFill) {
+          this.playTom(t, [160, 125, 90][step - 45], 0.9);
+          this.playMetalKick(t, 0.96);
+        } else {
+          // Colossal slow 12/8 doom drums!
+          if (beat12 === 0 || beat12 === 2 || beat12 === 6 || beat12 === 8) {
+            this.playMetalKick(t, 0.98);
+          }
+          if (beat12 === 3 || beat12 === 9) {
+            this.playMetalSnare(t, 0.96);
+          }
+          if (beat12 === 0 || beat12 === 6) {
+            this.playBronzeCrash(t, 0.42);
+          } else if (beat12 % 3 === 0) {
+            this.playRideBell(t, 0.34);
+          }
+        }
+
+        // Monolithic sustained fuzz + tube doom chords on heavy downbeats!
+        if (beat12 === 0 || beat12 === 6 || beat12 === 11) {
+          const isPickup = beat12 === 11;
+          const dur = isPickup ? 0.26 : 1.32;
+          this.playFuzzPowerChord(t, root, dur, isPickup ? 0.72 : 0.96);
+          this.playDoubleTrackedPowerChord(t, root, dur, false, isPickup ? 0.56 : 0.84);
+          this.playElectricBass(t, root * 0.5, dur, 0.92);
+        }
+        // Keep dark cathedral strings soaring behind the doom guitars!
+        if (beat12 === 0 || beat12 === 6) {
+          this.playDarkPadChord(t, [root, root * 1.1892, root * 1.5], 1.4, 0.28, 'strings');
+        }
+
+        // Weeping, soaring sustained emotional doom lead melody (24 steps)
+        const weepLead24 = [
+          // Bar 2 (Am -> F)
+          659.25, 0, 0, 587.33, 0, 523.25,
+          440.0, 0, 0, 523.25, 0, 659.25,
+          // Bar 3 (Dm -> E)
+          587.33, 0, 0, 523.25, 0, 440.0,
+          415.3, 0, 0, 493.88, 0, 440.0,
+        ];
+        const wl = weepLead24[step - 24];
+        if (wl > 0) {
+          this.playLeadGuitarNote(t, wl, 0.88, 0.62);
+        }
+      }
+    } else if (track === 5) {
+      // =========================================================================
+      // TRACK 5: بلک سبث · سایه آهنین — 104 BPM Slow Sludgy Tritone Doom (B-Minor)
+      // Thick woolly fuzz + tube riffing, Bill Ward heavy tom-stomp, cathedral organ & blues wah solo!
+      // =========================================================================
+      const bar = Math.floor(step / 16);
+      const beat = step % 8;
+      const isFill = step >= 60;
+
+      // Iconic slow doom tritone riff (B - D - E - F - E - D - B)
+      const doomRiff64 = [
+        // Bar 0: Iron-Man / Black Sabbath monolithic riff
+        61.74, 0, 73.42, 0, 73.42, 0, 82.41, 82.41,
+        98.0, 92.5, 98.0, 92.5, 73.42, 0, 82.41, 0,
+        // Bar 1: Heavy doom answer with tritone menace (B -> F -> E -> D)
+        61.74, 0, -61.74, 61.74, 87.31, 0, 82.41, 0,
+        73.42, 0, 61.74, -61.74, 87.31, 82.41, 73.42, 0,
+        // Bar 2: War-Pigs heavy halftime power-chord stomp
+        61.74, 0, 0, 82.41, 61.74, 0, 0, 87.31,
+        98.0, 0, 92.5, 0, 82.41, 0, 73.42, 0,
+        // Bar 3: Crushing blues-doom turnaround
+        61.74, -61.74, 73.42, 0, 82.41, 87.31, 82.41, 73.42,
+        61.74, 0, 87.31, 0, 82.41, 73.42, 61.74, 0,
+      ];
+      const iommiLead64 = [
+        0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 246.94, 293.66, 329.63, 0,
+        0, 0, 0, 0, 349.23, 329.63, 293.66, 0,
+        246.94, 0, 293.66, 329.63, 349.23, 329.63, 293.66, 0,
+        // Bars 2–3: Fiery Tony Iommi blues-pentatonic wah-pedal solo!
+        493.88, 0, 587.33, 659.25, 698.46, 659.25, 587.33, 0,
+        493.88, 587.33, 659.25, 698.46, 739.99, 0, 659.25, 0,
+        698.46, 659.25, 587.33, 493.88, 440.0, 493.88, 587.33, 0,
+        659.25, 0, 587.33, 0, 493.88, 0, 0, 0,
+      ];
+
+      // Ominous dark Hammond organ drone on bar downbeats
+      if (step % 16 === 0) {
+        this.playDarkPadChord(t, [123.47, 174.61, 246.94], 2.2, 0.24, 'organ');
+      }
+
+      if (isFill) {
+        this.playTom(t, [170, 136, 108, 82][step - 60], 0.92);
+        this.playMetalKick(t, 0.98);
+      } else {
+        // Heavy Bill Ward swing-doom groove!
+        if (beat === 0 || beat === 3 || beat === 4) this.playMetalKick(t, 0.98);
+        if (beat === 2 || beat === 6) this.playMetalSnare(t, 0.94);
+        if (beat === 5 || beat === 7) this.playTom(t, beat === 5 ? 128 : 96, 0.52);
+        if (step % 8 === 0) {
+          this.playBronzeCrash(t, 0.4);
+        } else {
+          this.playRideBell(t, beat % 2 === 0 ? 0.3 : 0.16);
+        }
+      }
+
+      const r = doomRiff64[step];
       if (r !== 0) {
         const muted = r < 0;
         const freq = Math.abs(r);
-        this.playDoubleTrackedPowerChord(t, freq, muted ? 0.19 : 0.45, muted, muted ? 0.68 : 0.9);
-        this.playElectricBass(t, freq * 0.5, muted ? 0.2 : 0.43, 0.8);
+        this.playFuzzPowerChord(t, freq, muted ? 0.24 : 0.72, muted ? 0.68 : 0.92);
+        this.playDoubleTrackedPowerChord(t, freq, muted ? 0.22 : 0.65, muted, muted ? 0.6 : 0.74);
+        this.playElectricBass(t, freq * 0.5, muted ? 0.24 : 0.68, 0.92);
       }
 
-      const lead = lead64[step];
+      const lead = iommiLead64[step];
       if (lead > 0) {
-        this.playLeadGuitarNote(t, lead, 0.46, 0.52);
+        this.playWahLeadNote(t, lead, 0.62, 0.56);
+      }
+    } else if (track === 6) {
+      // =========================================================================
+      // TRACK 6: سیستم آو ا داون · شورش — 170 BPM Drop-C Hijaz / Armenian Metal Chaos!
+      // Bar 0: Hyper-fast staccato Phrygian-Dominant (C-Db-E-F-G-Ab) chug!
+      // Bar 1: Sudden hypnotic clean Eastern halftime breakdown!
+      // Bars 2–3: Explosive chaotic double-time assault with harmonized Hijaz lead!
+      // =========================================================================
+      const bar = Math.floor(step / 16);
+      const beat = step % 8;
+      const isFill = step >= 60;
+
+      if (bar === 1) {
+        // Bar 1: Signature SOAD sudden dramatic clean Eastern/Armenian arpeggio breakdown!
+        const hijazArp16 = [
+          261.63, 277.18, 329.63, 349.23, 392.0, 349.23, 329.63, 277.18,
+          261.63, 329.63, 392.0, 415.3, 392.0, 349.23, 329.63, 277.18,
+        ];
+        this.playCleanArpNote(t, hijazArp16[step - 16], 0.48, 0.76);
+        if (step === 16 || step === 24) {
+          this.playElectricBass(t, 65.41, 0.95, 0.75);
+          this.playMetalKick(t, 0.88);
+        }
+        if (step === 20 || step === 28) this.playRimClick(t, 0.62);
+        if (step >= 30) {
+          this.playMetalSnare(t, 0.92);
+          this.playMetalKick(t, 0.94);
+        }
+      } else {
+        // Bars 0, 2, 3: Blistering Drop-C Phrygian Dominant staccato metal!
+        const hijazRiff = [
+          // Bar 0
+          65.41, -65.41, 69.3, -65.41, 82.41, -65.41, 87.31, 69.3,
+          65.41, -65.41, 98.0, 103.83, 98.0, 87.31, 82.41, 69.3,
+          // Bar 1 placeholder (unused)
+          0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+          // Bar 2: Chaotic Drop-C Bounce Chorus
+          65.41, 0, 69.3, 82.41, 87.31, 0, 103.83, 98.0,
+          87.31, 82.41, 69.3, 65.41, 98.0, 0, 103.83, 98.0,
+          // Bar 3: Frantic Staccato Finale
+          65.41, -65.41, -65.41, 82.41, 69.3, -65.41, -65.41, 87.31,
+          98.0, 103.83, 98.0, 87.31, 82.41, 69.3, 65.41, 0,
+        ];
+        const hijazLead = [
+          // Bar 0 subtle accent
+          0, 0, 0, 0, 0, 0, 0, 0,
+          523.25, 554.37, 659.25, 698.46, 659.25, 554.37, 523.25, 0,
+          // Bar 1 unused
+          0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+          // Bar 2-3: Frantic Hijaz tremolo shredding!
+          523.25, 554.37, 659.25, 698.46, 783.99, 830.61, 783.99, 698.46,
+          659.25, 554.37, 523.25, 554.37, 659.25, 698.46, 783.99, 0,
+          830.61, 783.99, 698.46, 659.25, 554.37, 523.25, 659.25, 698.46,
+          783.99, 0, 830.61, 0, 1046.5, 0, 0, 0,
+        ];
+
+        if (isFill) {
+          this.playTom(t, [245, 200, 155, 105][step - 60], 0.88);
+          this.playMetalSnare(t, 0.84);
+          this.playMetalKick(t, 0.94);
+        } else {
+          // Hyper-fast polka-thrash & blast-beat syncopation!
+          if (beat === 0 || beat === 2 || beat === 4 || beat === 5 || (bar >= 2 && beat === 7)) {
+            this.playMetalKick(t, 0.94);
+          }
+          if (beat === 1 || beat === 3 || beat === 6) {
+            this.playMetalSnare(t, beat === 3 ? 0.94 : 0.78);
+          }
+          if (step % 8 === 0) {
+            this.playBronzeCrash(t, 0.36);
+          } else {
+            this.playBronzeHiHat(t, 0.2, beat === 7);
+          }
+        }
+
+        const r = hijazRiff[step];
+        if (r !== 0) {
+          const muted = r < 0;
+          const freq = Math.abs(r);
+          this.playDoubleTrackedPowerChord(t, freq, muted ? 0.14 : 0.34, muted, muted ? 0.78 : 0.94);
+          this.playToolBassNote(t, freq * 0.5, muted ? 0.15 : 0.32, 0.82);
+        }
+
+        const hl = hijazLead[step];
+        if (hl > 0) {
+          this.playLeadGuitarNote(t, hl, 0.3, 0.52);
+        }
+      }
+    } else {
+      // =========================================================================
+      // TRACK 7: اپث · تاریکی جنگل — 134 BPM Dark Progressive Metal (D-Harmonic Minor)
+      // Bar 0: Haunted fingerpicked clean acoustic/dark arpeggio + eerie forest strings!
+      // Bars 1–3: Violent explosion into dark progressive syncopated metal & twin-guitar harmony!
+      // =========================================================================
+      const bar = Math.floor(step / 16);
+      const beat = step % 8;
+      const isFill = step >= 60;
+
+      if (bar === 0) {
+        // Bar 0: Classic Mikael Åkerfeldt haunted clean-guitar passage (Dm -> Bbmaj7 -> Gm -> A7b9)
+        const darkClean16 = [
+          146.83, 220.0, 293.66, 349.23, 233.08, 293.66, 349.23, 440.0,
+          196.0, 233.08, 293.66, 349.23, 220.0, 277.18, 329.63, 466.16,
+        ];
+        this.playCleanArpNote(t, darkClean16[step], 0.76, 0.76);
+        if (step % 4 === 0) {
+          const pads = [
+            [146.83, 174.61, 220.0],
+            [116.54, 174.61, 220.0],
+            [98.0, 146.83, 174.61],
+            [110.0, 138.59, 174.61],
+          ];
+          this.playDarkPadChord(t, pads[step / 4], 1.1, 0.32, 'strings');
+          this.playElectricBass(t, pads[step / 4][0] * 0.5, 0.95, 0.68);
+        }
+        if (step === 14 || step === 15) {
+          this.playTom(t, step === 14 ? 145 : 96, 0.85);
+          this.playMetalKick(t, 0.95);
+        }
+      } else {
+        // Bars 1–3: Crushing Opeth Dark Progressive Metal!
+        const opethRiff48 = [
+          // Bar 1: Angular D-harmonic minor dark prog riff (D -> F -> E -> C# -> D -> Bb -> A)
+          73.42, -73.42, 87.31, 82.41, 69.3, -69.3, 73.42, 0,
+          116.54, -116.54, 110.0, 87.31, 82.41, 69.3, 73.42, -73.42,
+          // Bar 2: Syncopated Dark Forest March
+          73.42, 0, -73.42, 116.54, 110.0, 0, 98.0, 87.31,
+          82.41, -82.41, 69.3, 0, 73.42, -73.42, 87.31, 110.0,
+          // Bar 3: Heavy Progressive Climax
+          116.54, 0, 110.0, -110.0, 98.0, 0, 87.31, 82.41,
+          69.3, 0, 73.42, -73.42, 110.0, 87.31, 73.42, 0,
+        ];
+        const opethLead48 = [
+          0, 0, 0, 0, 277.18, 293.66, 349.23, 0,
+          466.16, 440.0, 349.23, 329.63, 277.18, 0, 293.66, 0,
+          // Bars 2–3: Melancholic harmonized dark harmonic-minor twin-guitar melody!
+          587.33, 0, 698.46, 659.25, 554.37, 0, 587.33, 466.16,
+          440.0, 0, 554.37, 587.33, 698.46, 0, 880.0, 0,
+          932.33, 880.0, 698.46, 659.25, 587.33, 554.37, 466.16, 440.0,
+          554.37, 0, 659.25, 0, 587.33, 0, 0, 0,
+        ];
+        const idx = step - 16;
+
+        if (isFill) {
+          this.playTom(t, [215, 172, 134, 94][step - 60], 0.88);
+          this.playMetalKick(t, 0.94);
+        } else {
+          if (beat === 0 || beat === 1 || beat === 3 || beat === 4 || (bar === 3 && beat === 5)) {
+            this.playMetalKick(t, beat === 0 || beat === 4 ? 0.96 : 0.78);
+          }
+          if (beat === 2 || beat === 6) {
+            this.playMetalSnare(t, 0.9);
+          }
+          if (step % 8 === 0) {
+            this.playBronzeCrash(t, 0.38);
+          } else {
+            this.playRideBell(t, beat % 2 === 0 ? 0.28 : 0.16);
+          }
+        }
+
+        const r = opethRiff48[idx];
+        if (r !== 0) {
+          const muted = r < 0;
+          const freq = Math.abs(r);
+          this.playDoubleTrackedPowerChord(t, freq, muted ? 0.2 : 0.48, muted, muted ? 0.72 : 0.94);
+          this.playToolBassNote(t, freq * 0.5, muted ? 0.22 : 0.46, 0.84);
+        }
+
+        const ol = opethLead48[idx];
+        if (ol > 0) {
+          if (bar >= 2) {
+            this.playHarmonizedLead(t, ol, ol * 1.1892, 0.52, 0.44);
+          } else {
+            this.playLeadGuitarNote(t, ol, 0.48, 0.5);
+          }
+        }
       }
     }
   }
@@ -1085,6 +1528,214 @@ class SoundEngine {
   }
 
   /**
+   * Shimmering Stereo Clean Electric Guitar Arpeggio Note (Metallica clean, Radiohead, Anathema, Opeth)
+   */
+  private playCleanArpNote(t: number, freq: number, dur: number, vol: number): void {
+    if (!this.ctx || !this.cleanDelayBus) return;
+    const buf = this.getPluckedBuffer(freq, dur + 0.12, 'lead');
+    if (!buf) return;
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+
+    // Subtle shimmer chorus detune layer
+    const src2 = this.ctx.createBufferSource();
+    src2.buffer = buf;
+    src2.detune.value = 9;
+
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(vol * 0.58, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur + 0.1);
+
+    src.connect(g);
+    src2.connect(g);
+    g.connect(this.cleanDelayBus);
+    src.start(t);
+    src2.start(t + 0.004);
+  }
+
+  /**
+   * Woolly Sub-Heavy Big-Muff Fuzz Power Chord (Radiohead explosive chorus, Anathema doom, Black Sabbath)
+   */
+  private playFuzzPowerChord(t: number, rootFreq: number, dur: number, vol: number): void {
+    if (!this.ctx || !this.fuzzAmp) return;
+    const notes = [
+      { freq: rootFreq, gain: vol * 0.58 },
+      { freq: rootFreq * 1.4983, gain: vol * 0.42 },
+      { freq: rootFreq * 2.0, gain: vol * 0.28 },
+    ];
+    for (let i = 0; i < notes.length; i++) {
+      const n = notes[i];
+      const buf = this.getPluckedBuffer(n.freq, dur + 0.1, 'open');
+      if (!buf) continue;
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      src.detune.value = i === 1 ? -5 : 4;
+      const g = this.ctx.createGain();
+      const startT = t + i * 0.003;
+      g.gain.setValueAtTime(n.gain, startT);
+      g.gain.exponentialRampToValueAtTime(0.001, startT + dur + 0.08);
+      src.connect(g).connect(this.fuzzAmp);
+      src.start(startT);
+    }
+  }
+
+  /**
+   * Justin Chancellor Picked Prog-Metal Growl Bass (Tool 7/8 & Opeth/SOAD punch!)
+   */
+  private playToolBassNote(t: number, freq: number, dur: number, vol: number): void {
+    if (!this.ctx || !this.toolBassBus || !this.bassBus) return;
+    const buf = this.getPluckedBuffer(freq, dur + 0.08, 'bass');
+    if (buf) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(vol * 0.85, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur + 0.06);
+      src.connect(g).connect(this.toolBassBus);
+      src.start(t);
+    }
+    // Deep tight low-end lock
+    const sub = this.ctx.createOscillator();
+    const sg = this.ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(freq, t);
+    sg.gain.setValueAtTime(0.001, t);
+    sg.gain.linearRampToValueAtTime(vol * 0.38, t + 0.008);
+    sg.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    sub.connect(sg).connect(this.bassBus);
+    sub.start(t);
+    sub.stop(t + dur + 0.02);
+  }
+
+  /**
+   * CryBaby Wah-Pedal Swept Lead Guitar (Metallica solos, Black Sabbath Tony Iommi, Tool modal lead)
+   */
+  private playWahLeadNote(t: number, freq: number, dur: number, vol: number): void {
+    if (!this.ctx || !this.leadAmp) return;
+    const buf = this.getPluckedBuffer(freq, dur + 0.1, 'lead');
+    if (!buf) return;
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+
+    const wah = this.ctx.createBiquadFilter();
+    wah.type = 'bandpass';
+    wah.Q.value = 3.2;
+    wah.frequency.setValueAtTime(460, t);
+    wah.frequency.exponentialRampToValueAtTime(2150, t + Math.min(0.16, dur * 0.45));
+    wah.frequency.exponentialRampToValueAtTime(680, t + dur);
+
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(vol * 1.45, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur + 0.08);
+
+    src.connect(wah).connect(g).connect(this.leadAmp);
+    src.start(t);
+  }
+
+  /**
+   * Dual Harmonized Twin-Guitar Lead (Metallica / Opeth signature minor-3rd harmony!)
+   */
+  private playHarmonizedLead(t: number, f1: number, f2: number, dur: number, vol: number): void {
+    this.playLeadGuitarNote(t, f1, dur, vol);
+    this.playLeadGuitarNote(t + 0.008, f2, dur, vol * 0.82);
+  }
+
+  /**
+   * Atmospheric Dark Minor Rhodes / Strings / Cathedral Organ Pad Chord (NO VOCALS!)
+   */
+  private playDarkPadChord(
+    t: number,
+    freqs: number[],
+    dur: number,
+    vol: number,
+    timbre: 'rhodes' | 'strings' | 'organ'
+  ): void {
+    if (!this.ctx || !this.musicBus) return;
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = timbre === 'rhodes' ? 1850 : timbre === 'organ' ? 1400 : 1600;
+    const outG = this.ctx.createGain();
+    const atk = timbre === 'rhodes' ? 0.015 : 0.16;
+    outG.gain.setValueAtTime(0.001, t);
+    outG.gain.linearRampToValueAtTime(vol, t + atk);
+    outG.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    lp.connect(outG).connect(this.musicBus);
+
+    for (let i = 0; i < freqs.length; i++) {
+      const f = freqs[i];
+      const osc = this.ctx.createOscillator();
+      osc.type = timbre === 'rhodes' ? 'triangle' : timbre === 'organ' ? 'sawtooth' : 'sawtooth';
+      osc.frequency.setValueAtTime(f, t);
+      osc.detune.value = (i % 2 === 0 ? -6 : 6) + (timbre === 'strings' ? 4 : 0);
+      const ng = this.ctx.createGain();
+      ng.gain.value = 1 / Math.max(2, freqs.length);
+      osc.connect(ng).connect(lp);
+      osc.start(t);
+      osc.stop(t + dur + 0.03);
+    }
+  }
+
+  /**
+   * Metallic Ride Cymbal Bell Ping (Tool 7/8, Anathema 12/8, Black Sabbath, Opeth!)
+   */
+  private playRideBell(t: number, vol: number): void {
+    if (!this.ctx || !this.drumBus) return;
+    const dur = 0.28;
+    const bellFreqs = [2280, 3490, 5120];
+    for (let i = 0; i < bellFreqs.length; i++) {
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = i === 0 ? 'triangle' : 'sine';
+      o.frequency.setValueAtTime(bellFreqs[i], t);
+      g.gain.setValueAtTime(vol * (0.28 / (i + 1)), t);
+      g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+      o.connect(g).connect(this.drumBus);
+      o.start(t);
+      o.stop(t + dur + 0.01);
+    }
+  }
+
+  /**
+   * Soft Snare Ghost Note (Radiohead & Tool groove dynamics!)
+   */
+  private playGhostSnare(t: number, vol: number): void {
+    if (!this.ctx || !this.drumBus || !this.noiseBuffer) return;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 2200;
+    bp.Q.value = 1.2;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(vol * 0.34, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.065);
+    src.connect(bp).connect(g).connect(this.drumBus);
+    src.start(t);
+    src.stop(t + 0.075);
+  }
+
+  /**
+   * Woody Snare Rim-Click / Cross-Stick (Tool tribal 7/8, Radiohead eerie verse, SOAD clean breakdown!)
+   */
+  private playRimClick(t: number, vol: number): void {
+    if (!this.ctx || !this.drumBus) return;
+    const o = this.ctx.createOscillator();
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 1580;
+    bp.Q.value = 4.5;
+    const g = this.ctx.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(1480, t);
+    o.frequency.exponentialRampToValueAtTime(520, t + 0.025);
+    g.gain.setValueAtTime(vol * 0.52, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
+    o.connect(bp).connect(g).connect(this.drumBus);
+    o.start(t);
+    o.stop(t + 0.055);
+  }
+
+  /**
    * Synchronized low-HP heartbeat sound + mobile vibration + pulse intensity (0..1) for red vignette!
    */
   public updateLowHpHeartbeat(hpRatio: number, alive: boolean, dt: number): number {
@@ -1104,16 +1755,8 @@ class SoundEngine {
       this.lastBeatCycle = cycle;
       this.playHeartbeatLubDub(0.55 + urgency * 0.45);
 
-      if (
-        this.vibrationEnabled &&
-        typeof navigator !== 'undefined' &&
-        typeof navigator.vibrate === 'function'
-      ) {
-        try {
-          navigator.vibrate([70, 95, 55]);
-        } catch {
-          // ignore
-        }
+      if (this.vibrationEnabled) {
+        this.hapticImpact(70, 180);
       }
     }
 
@@ -2121,6 +2764,145 @@ class SoundEngine {
     sub.connect(sg).connect(this.sfxGain);
     sub.start(t);
     sub.stop(t + 1.05);
+  }
+
+  /** Native Android hardware vibration first, with Web Vibration API fallback */
+  public hapticImpact(durationMs = 35, amplitude = 175): void {
+    if (!this.vibrationEnabled || typeof window === 'undefined') return;
+    const nativeApp = (
+      window as unknown as {
+        NativeApp?: { hapticImpact?: (ms: number, amp: number) => void };
+      }
+    ).NativeApp;
+    if (nativeApp && typeof nativeApp.hapticImpact === 'function') {
+      try {
+        nativeApp.hapticImpact(durationMs, amplitude);
+        return;
+      } catch {
+        // fallback below
+      }
+    }
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      try {
+        navigator.vibrate(durationMs);
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  /** World War Air-Raid Warning Siren (آژیر حمله هوایی!) */
+  public playAirRaidSiren(): void {
+    if (!this.ctx || !this.sfxGain || this.sfxMuted) return;
+    if (this.ctx.state !== 'running') return;
+    const t = this.ctx.currentTime;
+
+    const osc1 = this.ctx.createOscillator();
+    const osc2 = this.ctx.createOscillator();
+    osc1.type = 'sawtooth';
+    osc2.type = 'triangle';
+    osc1.frequency.setValueAtTime(340, t);
+    osc1.frequency.linearRampToValueAtTime(760, t + 1.15);
+    osc1.frequency.linearRampToValueAtTime(420, t + 2.25);
+    osc2.frequency.setValueAtTime(343, t);
+    osc2.frequency.linearRampToValueAtTime(766, t + 1.15);
+    osc2.frequency.linearRampToValueAtTime(424, t + 2.25);
+
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(920, t);
+    bp.Q.value = 1.9;
+
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(0.32, t + 0.25);
+    g.gain.setValueAtTime(0.28, t + 1.65);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 2.35);
+
+    osc1.connect(bp);
+    osc2.connect(bp);
+    bp.connect(g).connect(this.sfxGain);
+    osc1.start(t);
+    osc2.start(t);
+    osc1.stop(t + 2.4);
+    osc2.stop(t + 2.4);
+    this.hapticImpact(90, 200);
+  }
+
+  /** Low-flying Fighter Jet Turbine Roar (غرش جنگنده!) */
+  public playJetFlyover(): void {
+    if (!this.ctx || !this.sfxGain || this.sfxMuted || !this.noiseBuffer) return;
+    if (this.ctx.state !== 'running') return;
+    const t = this.ctx.currentTime;
+
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = this.noiseBuffer;
+    noise.loop = true;
+
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(420, t);
+    bp.frequency.exponentialRampToValueAtTime(1650, t + 1.8);
+    bp.frequency.exponentialRampToValueAtTime(320, t + 3.8);
+    bp.Q.value = 1.4;
+
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(0.46, t + 1.55);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 3.9);
+
+    noise.connect(bp).connect(g).connect(this.sfxGain);
+    noise.start(t);
+    noise.stop(t + 3.95);
+
+    const turbine = this.ctx.createOscillator();
+    const tg = this.ctx.createGain();
+    turbine.type = 'sawtooth';
+    turbine.frequency.setValueAtTime(240, t);
+    turbine.frequency.linearRampToValueAtTime(410, t + 1.75);
+    turbine.frequency.exponentialRampToValueAtTime(135, t + 3.6);
+    tg.gain.setValueAtTime(0.001, t);
+    tg.gain.linearRampToValueAtTime(0.11, t + 1.6);
+    tg.gain.exponentialRampToValueAtTime(0.001, t + 3.65);
+    turbine.connect(tg).connect(this.sfxGain);
+    turbine.start(t);
+    turbine.stop(t + 3.7);
+  }
+
+  /** Heavy Mortar / Airstrike Bomb Detonation with Ground Rumble */
+  public playMortarExplosion(isAirstrike = false): void {
+    if (!this.ctx || !this.sfxGain || this.sfxMuted || !this.noiseBuffer) return;
+    if (this.ctx.state !== 'running') return;
+    const t = this.ctx.currentTime;
+    const power = isAirstrike ? 1.15 : 0.92;
+
+    // 1. Sub-bass shockwave thump
+    const sub = this.ctx.createOscillator();
+    const sg = this.ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(isAirstrike ? 115 : 98, t);
+    sub.frequency.exponentialRampToValueAtTime(26, t + 0.65);
+    sg.gain.setValueAtTime(0.62 * power, t);
+    sg.gain.exponentialRampToValueAtTime(0.001, t + 0.72);
+    sub.connect(sg).connect(this.sfxGain);
+    sub.start(t);
+    sub.stop(t + 0.76);
+
+    // 2. Concussive fiery explosion roar
+    const blast = this.ctx.createBufferSource();
+    blast.buffer = this.noiseBuffer;
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(isAirstrike ? 2400 : 1850, t);
+    lp.frequency.exponentialRampToValueAtTime(110, t + 0.95);
+    const bg = this.ctx.createGain();
+    bg.gain.setValueAtTime(0.58 * power, t);
+    bg.gain.exponentialRampToValueAtTime(0.001, t + 1.0);
+    blast.connect(lp).connect(bg).connect(this.sfxGain);
+    blast.start(t);
+    blast.stop(t + 1.04);
+
+    this.hapticImpact(isAirstrike ? 85 : 55, isAirstrike ? 245 : 195);
   }
 
   /** Pause/resume AudioContext when app is backgrounded to save phone battery */

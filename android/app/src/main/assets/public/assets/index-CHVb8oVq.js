@@ -12640,7 +12640,7 @@ var DEFAULT_UPGRADES = {
 	cooldown: 0
 };
 var DEFAULT_GAME_SETTINGS = {
-	quality: "medium",
+	quality: "high",
 	bloom: true,
 	cameraZoom: 25.5,
 	musicVolume: .72,
@@ -12899,6 +12899,66 @@ var SPECIAL_WEAPONS = [
 		rangeBonus: .4,
 		cooldownMultiplier: .86,
 		badgeColor: "#c084fc"
+	},
+	{
+		id: "solar_halberd",
+		titleFa: "تبرزین خورشیدی",
+		shortNameFa: "تبرزین خورشید",
+		category: "heavy",
+		perkFa: "برد بلند متعادل + موج نورانی که دشمنان روبه‌رو را می‌سوزاند",
+		price: 17600,
+		damageMultiplier: .95,
+		rangeBonus: .65,
+		cooldownMultiplier: .98,
+		badgeColor: "#f59e0b"
+	},
+	{
+		id: "railgun_x",
+		titleFa: "ریل‌گان کوانتومی",
+		shortNameFa: "ریل‌گان",
+		category: "gun",
+		perkFa: "پرتوی الکترومغناطیسی فوق‌سریع با قدرت متعادل که از صف دشمنان رد می‌شود",
+		price: 21e3,
+		damageMultiplier: 1.04,
+		rangeBonus: 0,
+		cooldownMultiplier: 1.04,
+		badgeColor: "#06b6d4"
+	},
+	{
+		id: "void_greatsword",
+		titleFa: "شمشیر کهکشانی",
+		shortNameFa: "شمشیر کهکشان",
+		category: "sword",
+		perkFa: "شمشیر ماده تاریک با برد بالا و موج جاذبه بنفش در هر ضربه",
+		price: 19e3,
+		damageMultiplier: .98,
+		rangeBonus: .62,
+		cooldownMultiplier: 1,
+		badgeColor: "#8b5cf6"
+	},
+	{
+		id: "tesla_cannon",
+		titleFa: "توپ تسلای برقی",
+		shortNameFa: "توپ تسلا",
+		category: "gun",
+		perkFa: "گوی آذرخش پرانرژی با آسیب متعادل که دشمنان اطراف هدف را شوک و کند می‌کند",
+		price: 20400,
+		damageMultiplier: .96,
+		rangeBonus: 0,
+		cooldownMultiplier: .98,
+		badgeColor: "#38bdf8"
+	},
+	{
+		id: "cyber_chainsaw",
+		titleFa: "اره‌برقی سایبری",
+		shortNameFa: "اره‌برقی",
+		category: "heavy",
+		perkFa: "ضربات سریع پیاپی با خونریزی مداوم و ۱۰٪ بازگشت جان به خودت",
+		price: 18800,
+		damageMultiplier: .84,
+		rangeBonus: .42,
+		cooldownMultiplier: .82,
+		badgeColor: "#ef4444"
 	}
 ];
 function getSpecialWeaponPreset(id) {
@@ -13474,6 +13534,42 @@ var HOOK_UPGRADES = [
 		rangeMult: 1.45,
 		badgeColor: "#f59e0b",
 		hexColor: 0xf59e0b
+	},
+	{
+		id: "gravity_hook",
+		titleFa: "قلاب جاذبه",
+		shortNameFa: "جاذبه",
+		perkFa: "سیاه‌چاله فشرده! دشمنان اطراف هدف را به مرکز می‌کشد و ۱.۵ ثانیه گیج می‌کند",
+		price: 14600,
+		damageMult: 1.42,
+		stunSec: 1.5,
+		rangeMult: 1.25,
+		badgeColor: "#818cf8",
+		hexColor: 6514417
+	},
+	{
+		id: "solar_hook",
+		titleFa: "قلاب خورشیدی",
+		shortNameFa: "خورشیدی",
+		perkFa: "نیزه نورانی! حریف را می‌سوزاند، گیج می‌کند و ۱۲٪ جان خودت را برمی‌گرداند",
+		price: 15400,
+		damageMult: 1.32,
+		stunSec: 1.4,
+		rangeMult: 1.3,
+		badgeColor: "#facc15",
+		hexColor: 0xf59e0b
+	},
+	{
+		id: "phantom_hook",
+		titleFa: "قلاب شبح",
+		shortNameFa: "شبح",
+		perkFa: "+۵۵٪ برد فوق‌العاده بلند! حریف را از دور شکار کرده، زخمی و ضعیف می‌کند",
+		price: 16200,
+		damageMult: 1.28,
+		stunSec: 1.2,
+		rangeMult: 1.55,
+		badgeColor: "#2dd4bf",
+		hexColor: 1357990
 	}
 ];
 function getHookUpgradePreset(id) {
@@ -13604,12 +13700,14 @@ var PERSIAN_CHEER_LINES = [
 	"دمت گرم!"
 ];
 var ROCK_TRACK_NAMES = [
-	"راک یخ‌شکن",
-	"متال آتشفشان",
-	"طوفان گیتار",
-	"تندر فولادی",
-	"خشم اژدها",
-	"نبرد وایکینگ‌ها"
+	"متالیکا · شلاق آذرخش",
+	"متالیکا · طوفان سیاه",
+	"توول · مارپیچ ۷/۸",
+	"رادیوهد · پارانوید متال",
+	"آناتما · غروب جاودان",
+	"بلک سبث · سایه آهنین",
+	"سیستم آو ا داون · شورش",
+	"اپث · تاریکی جنگل"
 ];
 var REALM_PRESETS = [
 	{
@@ -13749,6 +13847,24 @@ var REALM_PRESETS = [
 		hemiSkyHex: 6809849,
 		hemiGroundHex: 1976635,
 		ambientParticleHex: 3718648,
+		isEmberRising: true
+	},
+	{
+		id: "world_war",
+		titleFa: "میدان جنگ جهانی",
+		subtitleFa: "بمباران جنگنده‌ها، خمپاره خط مقدم و ۲ موج حمله هوایی",
+		badgeColor: "#84cc16",
+		skyTopHex: 1842980,
+		skyHorizonHex: 5721150,
+		fogHex: 3814444,
+		auroraHex1: 0xf97316,
+		auroraHex2: 0xfacc15,
+		seaHex: 2040865,
+		cliffHex: 4472892,
+		keyLightHex: 0xffe4b5,
+		hemiSkyHex: 0xd6cfc2,
+		hemiGroundHex: 4142893,
+		ambientParticleHex: 0xfb923c,
 		isEmberRising: true
 	}
 ];
@@ -13920,6 +14036,93 @@ var HERO_PRESETS = [
 		portraitUrl: "/src/assets/images/portrait_pirjadoo_1798625248671.jpg",
 		accentHex: "#22d3ee",
 		malletWoodHex: "#0f766e"
+	},
+	{
+		style: "cyrus",
+		titleFa: "کوروش هخامنشی",
+		subtitleFa: "شمشیر هخامنشی · موج طوفان طلایی · اسرار: شفای الهی تیمی",
+		weapon: "sword",
+		weaponNameFa: "شمشیر طلایی",
+		specialNameFa: "طوفان طلایی",
+		specialPhraseFa: "به نام ایران!",
+		mysticPower: "team_heal",
+		speedMultiplier: 1.08,
+		portraitUrl: "/src/assets/images/portrait_cyrus_1798721964336.jpg",
+		accentHex: "#f59e0b",
+		malletWoodHex: "#b45309"
+	},
+	{
+		style: "bahram",
+		titleFa: "بهرام گور",
+		subtitleFa: "تک‌تیر شکاری · رگبار شاهنشاهی · اسرار: سرعت صاعقه",
+		weapon: "rifle",
+		weaponNameFa: "تک‌تیر بهرام",
+		specialNameFa: "رگبار شاهی",
+		specialPhraseFa: "فرار نداره!",
+		mysticPower: "hyper_speed",
+		speedMultiplier: 1.15,
+		portraitUrl: "/src/assets/images/portrait_bahram_1798721966351.jpg",
+		accentHex: "#14b8a6",
+		malletWoodHex: "#0f766e"
+	},
+	{
+		style: "soghra",
+		titleFa: "صغرا آتشین",
+		subtitleFa: "ساطور دوقلو · گردباد آتشین · اسرار: سیلی آتشین",
+		weapon: "cleaver",
+		weaponNameFa: "ساطور آتشین",
+		specialNameFa: "گردباد ساطور",
+		specialPhraseFa: "حسابتو می‌رسم!",
+		mysticPower: "fiery_slap",
+		speedMultiplier: 1.06,
+		portraitUrl: "/src/assets/images/portrait_soghra_1798721975023.jpg",
+		accentHex: "#fb7185",
+		malletWoodHex: "#9f1239"
+	},
+	{
+		style: "simorgh",
+		titleFa: "سیمرغ جاودان",
+		subtitleFa: "★ لجندری · عصای پَر آتشین · انفجار خورشیدی · اسرار: پرواز",
+		weapon: "staff",
+		weaponNameFa: "عصای سیمرغ",
+		specialNameFa: "انفجار سیمرغ",
+		specialPhraseFa: "پَرِ جاودانگی!",
+		mysticPower: "angel_wings",
+		speedMultiplier: 1.14,
+		portraitUrl: "/src/assets/images/portrait_simorgh_1798721977782.jpg",
+		accentHex: "#fbbf24",
+		malletWoodHex: "#047857",
+		rarity: "legendary"
+	},
+	{
+		style: "zahhak",
+		titleFa: "ضحاک ماردوش",
+		subtitleFa: "★ لجندری · گرز ابسیدین · طوفان مارهای سیاه · اسرار: خشم اهریمنی",
+		weapon: "mace",
+		weaponNameFa: "گرز اژدها",
+		specialNameFa: "طوفان مارها",
+		specialPhraseFa: "مارها گرسنه‌اند!",
+		mysticPower: "blood_berserk",
+		speedMultiplier: 1.04,
+		portraitUrl: "/src/assets/images/portrait_zahhak_1798721968374.jpg",
+		accentHex: "#f43f5e",
+		malletWoodHex: "#1e1b4b",
+		rarity: "legendary"
+	},
+	{
+		style: "arash",
+		titleFa: "آرش کمانگیر",
+		subtitleFa: "★ لجندری · کمان نورانی · تیر مرزآفرین · اسرار: نامرئی شدن",
+		weapon: "rifle",
+		weaponNameFa: "کمان نورانی",
+		specialNameFa: "تیر مرزآفرین",
+		specialPhraseFa: "تا مرز آسمان!",
+		mysticPower: "invisibility",
+		speedMultiplier: 1.18,
+		portraitUrl: "/src/assets/images/portrait_arash_1798721977108.jpg",
+		accentHex: "#38bdf8",
+		malletWoodHex: "#1d4ed8",
+		rarity: "legendary"
 	},
 	{
 		style: "custom",
@@ -14207,6 +14410,12 @@ function getSpecialShortLabel(style, customSpecial) {
 	if (eff === "gholam") return "مذاب";
 	if (eff === "parisa") return "سایه";
 	if (eff === "pir_jadoo") return "آذرخش";
+	if (eff === "cyrus") return "طوفان";
+	if (eff === "bahram") return "شکار";
+	if (eff === "soghra") return "گردباد";
+	if (eff === "simorgh") return "سیمرغ";
+	if (eff === "zahhak") return "مارها";
+	if (eff === "arash") return "تیرنور";
 	return "کبوتر";
 }
 function GameHud({ hud, speechClouds, cloudElsRef, settings, musicMuted, sfxMuted, rockTrackIndex, onToggleMusic, onCycleTrack, onToggleSfx, onPause, onTouchMove, onAimStick, onAction, onEmote }) {
@@ -14217,6 +14426,7 @@ function GameHud({ hud, speechClouds, cloudElsRef, settings, musicMuted, sfxMute
 	const myHookPreset = me ? getHookUpgradePreset(me.hookUpgrade) : null;
 	const myMysticPreset = me ? getMysticPowerPreset(me.mysticPower ?? myPreset?.mysticPower) : null;
 	const mountedTurret = me?.mountedTurretId && snapshot.turret?.active && snapshot.turret.mountedById === me.id ? snapshot.turret : null;
+	const isNativeAndroid = Boolean(window.NativeApp?.isNativeAndroid?.());
 	const handleToggleLandscapeFullscreen = () => {
 		try {
 			const docEl = document.documentElement;
@@ -14366,7 +14576,7 @@ function GameHud({ hud, speechClouds, cloudElsRef, settings, musicMuted, sfxMute
 		children: [
 			/* @__PURE__ */ import_jsx_runtime.jsx("div", {
 				className: "pointer-events-none fixed inset-0",
-				style: { background: snapshot.realm === "volcano" ? "radial-gradient(ellipse at center, rgba(0,0,0,0) 64%, rgba(249,115,22,0.14) 92%, rgba(251,146,60,0.24) 100%)" : snapshot.realm === "crystal_forest" ? "radial-gradient(ellipse at center, rgba(0,0,0,0) 64%, rgba(74,222,128,0.12) 92%, rgba(167,243,208,0.22) 100%)" : snapshot.realm === "candy_land" ? "radial-gradient(ellipse at center, rgba(0,0,0,0) 64%, rgba(244,114,182,0.14) 92%, rgba(251,207,232,0.24) 100%)" : snapshot.realm === "graveyard" ? "radial-gradient(ellipse at center, rgba(0,0,0,0) 60%, rgba(168,85,247,0.16) 91%, rgba(88,28,135,0.28) 100%)" : snapshot.realm === "desert" ? "radial-gradient(ellipse at center, rgba(0,0,0,0) 64%, rgba(234,179,8,0.14) 92%, rgba(253,224,71,0.24) 100%)" : snapshot.realm === "storm_temple" ? "radial-gradient(ellipse at center, rgba(0,0,0,0) 60%, rgba(56,189,248,0.16) 90%, rgba(14,116,144,0.3) 100%)" : "radial-gradient(ellipse at center, rgba(0,0,0,0) 62%, rgba(125,211,252,0.16) 91%, rgba(186,230,253,0.3) 100%)" }
+				style: { background: snapshot.realm === "volcano" ? "radial-gradient(ellipse at center, rgba(0,0,0,0) 64%, rgba(249,115,22,0.14) 92%, rgba(251,146,60,0.24) 100%)" : snapshot.realm === "crystal_forest" ? "radial-gradient(ellipse at center, rgba(0,0,0,0) 64%, rgba(74,222,128,0.12) 92%, rgba(167,243,208,0.22) 100%)" : snapshot.realm === "candy_land" ? "radial-gradient(ellipse at center, rgba(0,0,0,0) 64%, rgba(244,114,182,0.14) 92%, rgba(251,207,232,0.24) 100%)" : snapshot.realm === "graveyard" ? "radial-gradient(ellipse at center, rgba(0,0,0,0) 60%, rgba(168,85,247,0.16) 91%, rgba(88,28,135,0.28) 100%)" : snapshot.realm === "desert" ? "radial-gradient(ellipse at center, rgba(0,0,0,0) 64%, rgba(234,179,8,0.14) 92%, rgba(253,224,71,0.24) 100%)" : snapshot.realm === "storm_temple" ? "radial-gradient(ellipse at center, rgba(0,0,0,0) 60%, rgba(56,189,248,0.16) 90%, rgba(14,116,144,0.3) 100%)" : snapshot.realm === "world_war" ? "radial-gradient(ellipse at center, rgba(0,0,0,0) 58%, rgba(239,68,68,0.15) 90%, rgba(120,53,15,0.32) 100%)" : "radial-gradient(ellipse at center, rgba(0,0,0,0) 62%, rgba(125,211,252,0.16) 91%, rgba(186,230,253,0.3) 100%)" }
 			}),
 			/* @__PURE__ */ import_jsx_runtime.jsx("svg", {
 				className: "pointer-events-none fixed top-0 left-0 w-32 h-32 opacity-30",
@@ -14476,266 +14686,272 @@ function GameHud({ hud, speechClouds, cloudElsRef, settings, musicMuted, sfxMute
 			}, c.id)),
 			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "hud-top-bar flex items-start justify-between gap-2 p-2.5 sm:p-3.5",
-				children: [
-					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "flex flex-col gap-1.5 items-start",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "pointer-events-auto flex items-center gap-1",
-							children: [
-								/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-									type: "button",
-									onClick: onPause,
-									"aria-label": "توقف بازی",
-									className: "flex h-8 w-8 items-center justify-center rounded-full bg-slate-950/65 border border-sky-200/20 text-sky-100 hover:bg-sky-900/80 transition cursor-pointer",
-									children: /* @__PURE__ */ import_jsx_runtime.jsx(Pause, { className: "h-3.5 w-3.5" })
-								}),
-								/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-									type: "button",
-									onClick: onToggleMusic,
-									"aria-label": "موسیقی بازی",
-									title: "قطع/وصل موسیقی بازی",
-									className: `flex h-8 w-8 items-center justify-center rounded-full bg-slate-950/65 border border-sky-200/20 transition cursor-pointer ${musicMuted ? "text-slate-500" : "text-amber-300 hover:bg-sky-900/80"}`,
-									children: /* @__PURE__ */ import_jsx_runtime.jsx(Music, { className: "h-3.5 w-3.5" })
-								}),
-								/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-									type: "button",
-									onClick: onCycleTrack,
-									"aria-label": "تعویض موسیقی بازی",
-									title: `تعویض موسیقی بازی: ${ROCK_TRACK_NAMES[rockTrackIndex]}`,
-									className: "flex h-8 items-center gap-1 rounded-full bg-slate-950/65 border border-amber-300/30 px-2 sm:px-2.5 text-[10px] font-black text-amber-200 hover:bg-amber-900/60 transition cursor-pointer tabular-nums-fa whitespace-nowrap",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsx(Disc3, { className: "h-3.5 w-3.5 text-amber-300 shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [
-										/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-											className: "hidden sm:inline",
-											children: "آهنگ "
-										}),
-										formatPersianNumber(rockTrackIndex + 1),
-										"/",
-										formatPersianNumber(ROCK_TRACK_NAMES.length)
-									] })]
-								}),
-								/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-									type: "button",
-									onClick: onToggleSfx,
-									"aria-label": "افکت صوتی",
-									className: `flex h-8 w-8 items-center justify-center rounded-full bg-slate-950/65 border border-sky-200/20 transition cursor-pointer ${sfxMuted ? "text-slate-500" : "text-sky-200 hover:bg-sky-900/80"}`,
-									children: sfxMuted ? /* @__PURE__ */ import_jsx_runtime.jsx(VolumeX, { className: "h-3.5 w-3.5" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Volume2, { className: "h-3.5 w-3.5" })
-								}),
-								/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-									type: "button",
-									onClick: handleToggleLandscapeFullscreen,
-									"aria-label": "تمام‌صفحه و حالت افقی",
-									title: "حالت تمام‌صفحه / افقی",
-									className: "flex h-8 w-8 items-center justify-center rounded-full bg-slate-950/65 border border-sky-200/20 text-sky-200 hover:bg-sky-900/80 transition cursor-pointer",
-									children: /* @__PURE__ */ import_jsx_runtime.jsx(Maximize2, { className: "h-3.5 w-3.5" })
-								})
-							]
-						}), me && myPreset && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "flex items-start gap-2 pt-0.5 tabular-nums-fa drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "flex flex-col gap-1.5 items-start",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "pointer-events-auto flex items-center gap-1",
+						children: [
+							/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 								type: "button",
 								onClick: onPause,
-								title: `قهرمان فعال: ${myPreset.titleFa} (برای تغییر کاراکتر بزنید)`,
-								className: "pointer-events-auto relative h-11 w-11 shrink-0 overflow-hidden rounded-xl border-2 border-amber-300/75 bg-slate-950/80 shadow-[0_0_12px_rgba(56,189,248,0.35)] hover:scale-105 transition cursor-pointer",
-								children: [
-									/* @__PURE__ */ import_jsx_runtime.jsx("img", {
-										src: myPreset.portraitUrl,
-										alt: myPreset.titleFa,
-										referrerPolicy: "no-referrer",
-										className: `h-full w-full object-cover object-top ${!me.alive ? "opacity-45 grayscale" : ""}`
-									}),
-									!me.alive && !snapshot.winner && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-										className: "absolute inset-0 flex items-center justify-center bg-slate-950/65 text-base font-black text-rose-300",
-										children: formatPersianNumber(Math.ceil(me.respawnTimer))
-									}),
+								"aria-label": "توقف بازی",
+								className: "flex h-8 w-8 items-center justify-center rounded-full bg-slate-950/65 border border-sky-200/20 text-sky-100 hover:bg-sky-900/80 transition cursor-pointer",
+								children: /* @__PURE__ */ import_jsx_runtime.jsx(Pause, { className: "h-3.5 w-3.5" })
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								onClick: onToggleMusic,
+								"aria-label": "موسیقی بازی",
+								title: "قطع/وصل موسیقی بازی",
+								className: `flex h-8 w-8 items-center justify-center rounded-full bg-slate-950/65 border border-sky-200/20 transition cursor-pointer ${musicMuted ? "text-slate-500" : "text-amber-300 hover:bg-sky-900/80"}`,
+								children: /* @__PURE__ */ import_jsx_runtime.jsx(Music, { className: "h-3.5 w-3.5" })
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+								type: "button",
+								onClick: onCycleTrack,
+								"aria-label": "تعویض موسیقی بازی",
+								title: `تعویض موسیقی بازی: ${ROCK_TRACK_NAMES[rockTrackIndex]}`,
+								className: "flex h-8 items-center gap-1 rounded-full bg-slate-950/65 border border-amber-300/30 px-2 sm:px-2.5 text-[10px] font-black text-amber-200 hover:bg-amber-900/60 transition cursor-pointer tabular-nums-fa whitespace-nowrap",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx(Disc3, { className: "h-3.5 w-3.5 text-amber-300 shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [
 									/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-										className: "absolute inset-x-0 bottom-0 bg-slate-950/80 text-[8px] font-black text-amber-200 leading-tight py-0.5 truncate px-0.5",
-										children: myPreset.titleFa.split(" ")[0]
-									})
-								]
-							}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "flex flex-col gap-1",
-								children: [
-									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-										className: "flex items-center gap-1.5",
-										children: [
-											/* @__PURE__ */ import_jsx_runtime.jsx(Heart, { className: `h-4 w-4 shrink-0 ${isLowHp ? "text-red-400 fill-red-500" : "text-emerald-400 fill-emerald-400/80"}` }),
-											/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-												className: "h-2 w-24 sm:w-28 overflow-hidden rounded-full bg-slate-950/75 border border-white/15",
-												children: /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-													className: `h-full transition-all duration-100 ${isLowHp ? "bg-red-500" : "bg-emerald-400"}`,
-													style: { width: `${hpRatio * 100}%` }
-												})
-											}),
-											/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-												className: "text-[11px] font-bold text-white/95",
-												children: formatPersianNumber(Math.ceil(me.hp))
-											})
-										]
+										className: "hidden sm:inline",
+										children: "آهنگ "
 									}),
-									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-										className: "flex items-center gap-1.5",
-										children: [
-											/* @__PURE__ */ import_jsx_runtime.jsx(Zap, { className: "h-4 w-4 shrink-0 text-sky-300 fill-sky-300/75" }),
-											/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-												className: "h-1.5 w-24 sm:w-28 overflow-hidden rounded-full bg-slate-950/75 border border-white/15",
-												children: /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-													className: "h-full bg-sky-400 transition-all duration-75",
-													style: { width: `${staRatio * 100}%` }
-												})
-											}),
-											/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-												className: "text-[11px] font-bold text-sky-200",
-												children: formatPersianNumber(Math.floor(me.stamina))
-											})
-										]
-									}),
-									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-										className: "flex items-center gap-2.5 text-[11px] font-bold pt-0.5",
-										children: [
-											/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-												className: "flex items-center gap-1 text-amber-300",
-												title: "سطح و سودو",
-												children: [
-													/* @__PURE__ */ import_jsx_runtime.jsx(Coins, { className: "h-3.5 w-3.5" }),
-													/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: formatPersianNumber(me.totalSudoEarned) }),
-													/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-														className: "text-white/60",
-														children: "·"
-													}),
-													/* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: ["س", formatPersianNumber(me.level)] })
-												]
-											}),
-											/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-												className: "h-1.5 w-12 overflow-hidden rounded-full bg-slate-950/75 border border-amber-300/25",
-												title: `${sudoTowardNext} از ۱۰۰ سودو تا سطح بعد`,
-												children: /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-													className: "h-full bg-amber-400 transition-all duration-150",
-													style: { width: `${sudoProgress}%` }
-												})
-											}),
-											/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-												className: "flex items-center gap-1 text-emerald-300",
-												title: "قدرت حمله",
-												children: [/* @__PURE__ */ import_jsx_runtime.jsx(Swords, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: formatPersianNumber(me.attackPower) })]
-											})
-										]
-									})
-								]
-							})]
-						})]
-					}),
-					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "flex flex-col items-center gap-1",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "flex items-center gap-2.5 sm:gap-3 rounded-full bg-slate-950/72 border border-sky-200/20 px-3.5 sm:px-4 py-1.5 tabular-nums-fa",
+									formatPersianNumber(rockTrackIndex + 1),
+									"/",
+									formatPersianNumber(ROCK_TRACK_NAMES.length)
+								] })]
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								onClick: onToggleSfx,
+								"aria-label": "افکت صوتی",
+								className: `flex h-8 w-8 items-center justify-center rounded-full bg-slate-950/65 border border-sky-200/20 transition cursor-pointer ${sfxMuted ? "text-slate-500" : "text-sky-200 hover:bg-sky-900/80"}`,
+								children: sfxMuted ? /* @__PURE__ */ import_jsx_runtime.jsx(VolumeX, { className: "h-3.5 w-3.5" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Volume2, { className: "h-3.5 w-3.5" })
+							}),
+							!isNativeAndroid && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								onClick: handleToggleLandscapeFullscreen,
+								"aria-label": "تمام‌صفحه و حالت افقی",
+								title: "حالت تمام‌صفحه / افقی",
+								className: "flex h-8 w-8 items-center justify-center rounded-full bg-slate-950/65 border border-sky-200/20 text-sky-200 hover:bg-sky-900/80 transition cursor-pointer",
+								children: /* @__PURE__ */ import_jsx_runtime.jsx(Maximize2, { className: "h-3.5 w-3.5" })
+							})
+						]
+					}), me && myPreset && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "flex items-start gap-2 pt-0.5 tabular-nums-fa drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+							type: "button",
+							onClick: onPause,
+							title: `قهرمان فعال: ${myPreset.titleFa} (برای تغییر کاراکتر بزنید)`,
+							className: "pointer-events-auto relative h-11 w-11 shrink-0 overflow-hidden rounded-xl border-2 border-amber-300/75 bg-slate-950/80 shadow-[0_0_12px_rgba(56,189,248,0.35)] hover:scale-105 transition cursor-pointer",
+							children: [
+								/* @__PURE__ */ import_jsx_runtime.jsx("img", {
+									src: myPreset.portraitUrl,
+									alt: myPreset.titleFa,
+									referrerPolicy: "no-referrer",
+									className: `h-full w-full object-cover object-top ${!me.alive ? "opacity-45 grayscale" : ""}`
+								}),
+								!me.alive && !snapshot.winner && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+									className: "absolute inset-0 flex items-center justify-center bg-slate-950/65 text-base font-black text-rose-300",
+									children: formatPersianNumber(Math.ceil(me.respawnTimer))
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+									className: "absolute inset-x-0 bottom-0 bg-slate-950/80 text-[8px] font-black text-amber-200 leading-tight py-0.5 truncate px-0.5",
+									children: myPreset.titleFa.split(" ")[0]
+								})
+							]
+						}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "flex flex-col gap-1",
 							children: [
 								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 									className: "flex items-center gap-1.5",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { className: "h-2.5 w-2.5 rounded-full bg-teal-400" }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-										className: "flex flex-col items-start leading-none",
-										children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-											className: "text-sm sm:text-base font-black text-white",
-											children: formatPersianNumber(snapshot.teamSudo.blue)
-										}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-											className: "flex items-center gap-0.5 text-[9px] font-bold text-teal-300",
-											children: [
-												/* @__PURE__ */ import_jsx_runtime.jsx(Skull, { className: "h-2.5 w-2.5" }),
-												formatPersianNumber(snapshot.teamKills?.blue ?? 0),
-												"/",
-												formatPersianNumber(snapshot.killGoal ?? 20)
-											]
-										})]
-									})]
-								}),
-								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-									className: "flex flex-col items-center border-x border-white/15 px-2.5 sm:px-3 leading-tight",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-										className: "text-xs sm:text-sm font-black text-amber-300",
-										children: formatTimer(snapshot.timeRemaining)
-									}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-										className: "hidden sm:inline text-[9px] font-bold text-sky-200/65",
-										children: [
-											"هدف ",
-											formatPersianNumber(WIN_SUDO_GOAL),
-											" سودو"
-										]
-									})]
+									children: [
+										/* @__PURE__ */ import_jsx_runtime.jsx(Heart, { className: `h-4 w-4 shrink-0 ${isLowHp ? "text-red-400 fill-red-500" : "text-emerald-400 fill-emerald-400/80"}` }),
+										/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+											className: "h-2 w-24 sm:w-28 overflow-hidden rounded-full bg-slate-950/75 border border-white/15",
+											children: /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+												className: `h-full transition-all duration-100 ${isLowHp ? "bg-red-500" : "bg-emerald-400"}`,
+												style: { width: `${hpRatio * 100}%` }
+											})
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											className: "text-[11px] font-bold text-white/95",
+											children: formatPersianNumber(Math.ceil(me.hp))
+										})
+									]
 								}),
 								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 									className: "flex items-center gap-1.5",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-										className: "flex flex-col items-end leading-none",
-										children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-											className: "text-sm sm:text-base font-black text-white",
-											children: formatPersianNumber(snapshot.teamSudo.red)
-										}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-											className: "flex items-center gap-0.5 text-[9px] font-bold text-rose-300",
+									children: [
+										/* @__PURE__ */ import_jsx_runtime.jsx(Zap, { className: "h-4 w-4 shrink-0 text-sky-300 fill-sky-300/75" }),
+										/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+											className: "h-1.5 w-24 sm:w-28 overflow-hidden rounded-full bg-slate-950/75 border border-white/15",
+											children: /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+												className: "h-full bg-sky-400 transition-all duration-75",
+												style: { width: `${staRatio * 100}%` }
+											})
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											className: "text-[11px] font-bold text-sky-200",
+											children: formatPersianNumber(Math.floor(me.stamina))
+										})
+									]
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "flex items-center gap-2.5 text-[11px] font-bold pt-0.5",
+									children: [
+										/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+											className: "flex items-center gap-1 text-amber-300",
+											title: "سطح و سودو",
 											children: [
-												formatPersianNumber(snapshot.teamKills?.red ?? 0),
-												"/",
-												formatPersianNumber(snapshot.killGoal ?? 20),
-												/* @__PURE__ */ import_jsx_runtime.jsx(Skull, { className: "h-2.5 w-2.5" })
+												/* @__PURE__ */ import_jsx_runtime.jsx(Coins, { className: "h-3.5 w-3.5" }),
+												/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: formatPersianNumber(me.totalSudoEarned) }),
+												/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+													className: "text-white/60",
+													children: "·"
+												}),
+												/* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: ["س", formatPersianNumber(me.level)] })
 											]
-										})]
-									}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { className: "h-2.5 w-2.5 rounded-full bg-rose-400" })]
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+											className: "h-1.5 w-12 overflow-hidden rounded-full bg-slate-950/75 border border-amber-300/25",
+											title: `${sudoTowardNext} از ۱۰۰ سودو تا سطح بعد`,
+											children: /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+												className: "h-full bg-amber-400 transition-all duration-150",
+												style: { width: `${sudoProgress}%` }
+											})
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+											className: "flex items-center gap-1 text-emerald-300",
+											title: "قدرت حمله",
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx(Swords, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: formatPersianNumber(me.attackPower) })]
+										})
+									]
 								})
 							]
-						}), snapshot.weather && snapshot.weather.kind !== "clear" && (() => {
-							const w = snapshot.weather;
-							const inNeutralSafe = me ? (snapshot.safeZones ?? []).some((sz) => {
-								const dx = me.x - sz.x;
-								const dz = me.z - sz.z;
-								return dx * dx + dz * dz <= sz.radius * sz.radius;
-							}) : false;
-							const meta = w.kind === "acid_rain" ? {
-								label: inNeutralSafe ? "باران اسیدی · زمین بی‌طرف (امن)" : "باران اسیدی · برو به زمین بی‌طرف!",
-								cls: inNeutralSafe ? "bg-emerald-950/75 border-emerald-400/50 text-emerald-200" : "bg-lime-950/80 border-lime-400/60 text-lime-200",
-								icon: inNeutralSafe ? ShieldCheck : CloudRain
-							} : w.kind === "ash_rain" ? {
-								label: inNeutralSafe ? "باران خاکستر · زمین بی‌طرف (امن)" : "باران خاکستر · برو به زمین بی‌طرف!",
-								cls: inNeutralSafe ? "bg-emerald-950/75 border-emerald-400/50 text-emerald-200" : "bg-orange-950/80 border-orange-400/60 text-orange-200",
-								icon: inNeutralSafe ? ShieldCheck : Flame
-							} : w.kind === "rain" ? {
-								label: "باران شفابخش (+جان)",
-								cls: "bg-sky-950/75 border-sky-400/50 text-sky-200",
-								icon: CloudRain
-							} : w.kind === "sandstorm" ? {
-								label: "طوفان گرد و غبار",
-								cls: "bg-amber-950/80 border-amber-400/55 text-amber-200",
-								icon: Wind
-							} : w.kind === "thunderstorm" ? {
-								label: inNeutralSafe ? "طوفان آذرخش · زمین بی‌طرف (امن)" : "طوفان آذرخش (+انرژی · صاعقه)",
-								cls: inNeutralSafe ? "bg-emerald-950/85 border-emerald-400/50 text-emerald-200" : "bg-sky-950/88 border-cyan-300/65 text-cyan-100",
-								icon: inNeutralSafe ? ShieldCheck : Zap
-							} : {
-								label: "هوای بادی شدید",
-								cls: "bg-cyan-950/82 border-cyan-300/45 text-cyan-200",
-								icon: Wind
-							};
-							const WIcon = meta.icon;
-							return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: `flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-black shadow-sm tabular-nums-fa ${meta.cls}`,
+						})]
+					})]
+				}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "flex items-start gap-2 shrink-0",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "flex flex-col items-end gap-1",
+						children: [
+							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex items-center gap-2 sm:gap-2.5 rounded-full bg-slate-950/78 border border-sky-200/25 px-3 sm:px-3.5 py-1.5 tabular-nums-fa shadow-md",
 								children: [
-									/* @__PURE__ */ import_jsx_runtime.jsx(WIcon, { className: "h-3 w-3 shrink-0" }),
-									/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: meta.label }),
-									/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-										className: "opacity-80",
-										children: [
-											"(",
-											formatPersianNumber(Math.ceil(w.timeLeft)),
-											"ث)"
-										]
+									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "flex items-center gap-1.5",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { className: "h-2.5 w-2.5 rounded-full bg-teal-400" }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+											className: "flex flex-col items-start leading-none",
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+												className: "text-xs sm:text-sm font-black text-white",
+												children: formatPersianNumber(snapshot.teamSudo.blue)
+											}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+												className: "flex items-center gap-0.5 text-[9px] font-bold text-teal-300",
+												children: [
+													/* @__PURE__ */ import_jsx_runtime.jsx(Skull, { className: "h-2.5 w-2.5" }),
+													formatPersianNumber(snapshot.teamKills?.blue ?? 0),
+													"/",
+													formatPersianNumber(snapshot.killGoal ?? 20)
+												]
+											})]
+										})]
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "flex flex-col items-center border-x border-white/15 px-2 sm:px-2.5 leading-tight",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											className: "text-xs sm:text-sm font-black text-amber-300",
+											children: formatTimer(snapshot.timeRemaining)
+										}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+											className: "hidden sm:inline text-[9px] font-bold text-sky-200/65",
+											children: [
+												"هدف ",
+												formatPersianNumber(WIN_SUDO_GOAL),
+												" سودو"
+											]
+										})]
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "flex items-center gap-1.5",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+											className: "flex flex-col items-end leading-none",
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+												className: "text-xs sm:text-sm font-black text-white",
+												children: formatPersianNumber(snapshot.teamSudo.red)
+											}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+												className: "flex items-center gap-0.5 text-[9px] font-bold text-rose-300",
+												children: [
+													formatPersianNumber(snapshot.teamKills?.red ?? 0),
+													"/",
+													formatPersianNumber(snapshot.killGoal ?? 20),
+													/* @__PURE__ */ import_jsx_runtime.jsx(Skull, { className: "h-2.5 w-2.5" })
+												]
+											})]
+										}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { className: "h-2.5 w-2.5 rounded-full bg-rose-400" })]
 									})
 								]
-							});
-						})()]
-					}),
-					settings.showMinimap && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+							}),
+							snapshot.weather && snapshot.weather.kind !== "clear" && (() => {
+								const w = snapshot.weather;
+								const inNeutralSafe = me ? (snapshot.safeZones ?? []).some((sz) => {
+									const dx = me.x - sz.x;
+									const dz = me.z - sz.z;
+									return dx * dx + dz * dz <= sz.radius * sz.radius;
+								}) : false;
+								const meta = w.kind === "acid_rain" ? {
+									label: inNeutralSafe ? "باران اسیدی · زمین بی‌طرف (امن)" : "باران اسیدی · برو به زمین بی‌طرف!",
+									cls: inNeutralSafe ? "bg-emerald-950/75 border-emerald-400/50 text-emerald-200" : "bg-lime-950/80 border-lime-400/60 text-lime-200",
+									icon: inNeutralSafe ? ShieldCheck : CloudRain
+								} : w.kind === "ash_rain" ? {
+									label: inNeutralSafe ? "باران خاکستر · زمین بی‌طرف (امن)" : "باران خاکستر · برو به زمین بی‌طرف!",
+									cls: inNeutralSafe ? "bg-emerald-950/75 border-emerald-400/50 text-emerald-200" : "bg-orange-950/80 border-orange-400/60 text-orange-200",
+									icon: inNeutralSafe ? ShieldCheck : Flame
+								} : w.kind === "rain" ? {
+									label: "باران شفابخش (+جان)",
+									cls: "bg-sky-950/75 border-sky-400/50 text-sky-200",
+									icon: CloudRain
+								} : w.kind === "sandstorm" ? {
+									label: "طوفان گرد و غبار",
+									cls: "bg-amber-950/80 border-amber-400/55 text-amber-200",
+									icon: Wind
+								} : w.kind === "thunderstorm" ? {
+									label: inNeutralSafe ? "طوفان آذرخش · زمین بی‌طرف (امن)" : "طوفان آذرخش (+انرژی · صاعقه)",
+									cls: inNeutralSafe ? "bg-emerald-950/85 border-emerald-400/50 text-emerald-200" : "bg-sky-950/88 border-cyan-300/65 text-cyan-100",
+									icon: inNeutralSafe ? ShieldCheck : Zap
+								} : {
+									label: "هوای بادی شدید",
+									cls: "bg-cyan-950/82 border-cyan-300/45 text-cyan-200",
+									icon: Wind
+								};
+								const WIcon = meta.icon;
+								return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: `flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-black shadow-sm tabular-nums-fa ${meta.cls}`,
+									children: [
+										/* @__PURE__ */ import_jsx_runtime.jsx(WIcon, { className: "h-3 w-3 shrink-0" }),
+										/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: meta.label }),
+										/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+											className: "opacity-80",
+											children: [
+												"(",
+												formatPersianNumber(Math.ceil(w.timeLeft)),
+												"ث)"
+											]
+										})
+									]
+								});
+							})(),
+							(snapshot.airRaidWave?.active || (snapshot.strikes?.length ?? 0) > 0) && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex items-center gap-1.5 rounded-full border border-red-400/80 bg-red-950/90 px-2.5 py-0.5 text-[10px] font-black text-red-100 shadow-md animate-pulse",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx(Flame, { className: "h-3 w-3 text-amber-300 shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: snapshot.airRaidWave?.active ? `بمباران موج ${snapshot.airRaidWave.wave === 2 ? "دوم" : "اول"} · از دایره‌های قرمز دور شوید!` : "هشدار خمپاره · از دایره قرمز فاصله بگیرید!" })]
+							})
+						]
+					}), settings.showMinimap && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 						className: "shrink-0",
 						children: (() => {
-							const bgFill = snapshot.realm === "volcano" ? "rgba(42, 17, 15, 0.88)" : snapshot.realm === "crystal_forest" ? "rgba(20, 48, 28, 0.88)" : snapshot.realm === "citadel" ? "rgba(30, 41, 59, 0.88)" : snapshot.realm === "candy_land" ? "rgba(78, 26, 56, 0.88)" : snapshot.realm === "graveyard" ? "rgba(18, 16, 34, 0.92)" : snapshot.realm === "desert" ? "rgba(92, 52, 14, 0.88)" : snapshot.realm === "storm_temple" ? "rgba(13, 27, 48, 0.92)" : "rgba(10, 32, 54, 0.86)";
-							const rimStroke = snapshot.realm === "volcano" ? "rgba(249, 115, 22, 0.55)" : snapshot.realm === "crystal_forest" ? "rgba(74, 222, 128, 0.5)" : snapshot.realm === "citadel" ? "rgba(251, 191, 36, 0.5)" : snapshot.realm === "candy_land" ? "rgba(244, 114, 182, 0.6)" : snapshot.realm === "graveyard" ? "rgba(168, 85, 247, 0.58)" : snapshot.realm === "desert" ? "rgba(250, 204, 21, 0.58)" : snapshot.realm === "storm_temple" ? "rgba(34, 211, 238, 0.72)" : "rgba(125, 211, 252, 0.45)";
-							const laneStroke = snapshot.realm === "volcano" ? "rgba(251, 146, 60, 0.25)" : snapshot.realm === "crystal_forest" ? "rgba(180, 140, 80, 0.35)" : snapshot.realm === "candy_land" ? "rgba(251, 207, 232, 0.28)" : snapshot.realm === "graveyard" ? "rgba(148, 163, 184, 0.22)" : snapshot.realm === "desert" ? "rgba(253, 224, 71, 0.28)" : snapshot.realm === "storm_temple" ? "rgba(56, 189, 248, 0.36)" : "rgba(186, 230, 253, 0.22)";
+							const bgFill = snapshot.realm === "volcano" ? "rgba(42, 17, 15, 0.88)" : snapshot.realm === "crystal_forest" ? "rgba(20, 48, 28, 0.88)" : snapshot.realm === "citadel" ? "rgba(30, 41, 59, 0.88)" : snapshot.realm === "candy_land" ? "rgba(78, 26, 56, 0.88)" : snapshot.realm === "graveyard" ? "rgba(18, 16, 34, 0.92)" : snapshot.realm === "desert" ? "rgba(92, 52, 14, 0.88)" : snapshot.realm === "storm_temple" ? "rgba(13, 27, 48, 0.92)" : snapshot.realm === "world_war" ? "rgba(46, 39, 31, 0.92)" : "rgba(10, 32, 54, 0.86)";
+							const rimStroke = snapshot.realm === "volcano" ? "rgba(249, 115, 22, 0.55)" : snapshot.realm === "crystal_forest" ? "rgba(74, 222, 128, 0.5)" : snapshot.realm === "citadel" ? "rgba(251, 191, 36, 0.5)" : snapshot.realm === "candy_land" ? "rgba(244, 114, 182, 0.6)" : snapshot.realm === "graveyard" ? "rgba(168, 85, 247, 0.58)" : snapshot.realm === "desert" ? "rgba(250, 204, 21, 0.58)" : snapshot.realm === "storm_temple" ? "rgba(34, 211, 238, 0.72)" : snapshot.realm === "world_war" ? "rgba(239, 68, 68, 0.7)" : "rgba(125, 211, 252, 0.45)";
+							const laneStroke = snapshot.realm === "volcano" ? "rgba(251, 146, 60, 0.25)" : snapshot.realm === "crystal_forest" ? "rgba(180, 140, 80, 0.35)" : snapshot.realm === "candy_land" ? "rgba(251, 207, 232, 0.28)" : snapshot.realm === "graveyard" ? "rgba(148, 163, 184, 0.22)" : snapshot.realm === "desert" ? "rgba(253, 224, 71, 0.28)" : snapshot.realm === "storm_temple" ? "rgba(56, 189, 248, 0.36)" : snapshot.realm === "world_war" ? "rgba(214, 211, 209, 0.26)" : "rgba(186, 230, 253, 0.22)";
 							return /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 								className: "hud-minimap-box relative h-[78px] w-[78px] sm:h-[104px] sm:w-[104px] rounded-full bg-slate-950/82 border border-sky-200/30 p-1 shadow-[0_4px_16px_rgba(0,0,0,0.55)]",
 								children: /* @__PURE__ */ import_jsx_runtime.jsxs("svg", {
@@ -14767,13 +14983,31 @@ function GameHud({ hud, speechClouds, cloudElsRef, settings, musicMuted, sfxMute
 											strokeWidth: "2.5"
 										}),
 										(snapshot.traps ?? []).map((t) => {
-											const fill = t.kind === "lava_river" ? "rgba(249, 115, 22, 0.72)" : t.kind === "swamp" ? "rgba(132, 204, 22, 0.55)" : t.kind === "grave" ? "rgba(168, 85, 247, 0.62)" : t.kind === "caramel" ? "rgba(245, 158, 11, 0.55)" : t.kind === "quicksand" ? "rgba(217, 119, 6, 0.58)" : t.kind === "lightning_coil" ? "rgba(34, 211, 238, 0.72)" : "rgba(239, 68, 68, 0.45)";
+											const fill = t.kind === "lava_river" ? "rgba(249, 115, 22, 0.72)" : t.kind === "swamp" ? "rgba(132, 204, 22, 0.55)" : t.kind === "grave" ? "rgba(168, 85, 247, 0.62)" : t.kind === "caramel" ? "rgba(245, 158, 11, 0.55)" : t.kind === "quicksand" ? "rgba(217, 119, 6, 0.58)" : t.kind === "lightning_coil" ? "rgba(34, 211, 238, 0.72)" : t.kind === "mortar_mine" ? "rgba(248, 113, 113, 0.78)" : "rgba(239, 68, 68, 0.45)";
 											return /* @__PURE__ */ import_jsx_runtime.jsx("circle", {
 												cx: t.x / 72 * 43,
 												cy: t.z / 72 * 43,
 												r: Math.max(1.5, t.radius / 72 * 43),
 												fill
 											}, t.id);
+										}),
+										(snapshot.strikes ?? []).map((st) => {
+											const ratio = Math.max(.15, st.delay / Math.max(.1, st.maxDelay));
+											return /* @__PURE__ */ import_jsx_runtime.jsxs("g", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("circle", {
+												cx: st.x / 72 * 43,
+												cy: st.z / 72 * 43,
+												r: Math.max(2.6, st.radius / 72 * 43),
+												fill: st.kind === "airstrike" ? "rgba(249, 115, 22, 0.35)" : "rgba(239, 68, 68, 0.35)",
+												stroke: st.kind === "airstrike" ? "#fb923c" : "#ef4444",
+												strokeWidth: "1.2"
+											}), /* @__PURE__ */ import_jsx_runtime.jsx("circle", {
+												cx: st.x / 72 * 43,
+												cy: st.z / 72 * 43,
+												r: Math.max(1.2, st.radius / 72 * 43 * ratio),
+												fill: "none",
+												stroke: "#fef08a",
+												strokeWidth: "1"
+											})] }, st.id);
 										}),
 										(snapshot.safeZones ?? []).map((sz) => {
 											const isDangerRain = snapshot.weather?.kind === "acid_rain" || snapshot.weather?.kind === "ash_rain" || snapshot.weather?.kind === "thunderstorm";
@@ -14882,12 +15116,12 @@ function GameHud({ hud, speechClouds, cloudElsRef, settings, musicMuted, sfxMute
 								})
 							});
 						})()
-					})
-				]
+					})]
+				})]
 			}),
 			!snapshot.winner && speakerFeed.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 				dir: "ltr",
-				className: `pointer-events-none fixed left-2.5 z-30 flex flex-col items-start gap-1.5 max-w-[205px] sm:max-w-[248px] ${settings.showMinimap ? "top-[94px] sm:top-[122px]" : "top-3 sm:top-4"}`,
+				className: `pointer-events-none fixed left-2.5 z-30 flex flex-col items-start gap-1.5 max-w-[205px] sm:max-w-[248px] ${settings.showMinimap ? "top-[98px] sm:top-[126px]" : "top-[76px] sm:top-[84px]"}`,
 				children: speakerFeed.slice(-2).map((msg) => {
 					const fadeOpacity = msg.life < .7 ? Math.max(.15, msg.life / .7) : 1;
 					const ringCls = msg.team === "blue" ? "border-teal-300/85" : msg.team === "red" ? "border-rose-400/85" : "border-amber-300/85";
@@ -15355,10 +15589,11 @@ function MenuOverlays({ screen, playerName, heroStyle, realm, difficulty, teamSi
 									className: "max-h-[268px] sm:max-h-[296px] overflow-y-auto pr-0.5 grid grid-cols-2 sm:grid-cols-4 gap-2",
 									children: [HERO_PRESETS.filter((h) => h.style !== "custom").map((preset) => {
 										const selected = heroStyle === preset.style;
+										const isLegendary = preset.rarity === "legendary";
 										return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 											type: "button",
 											onClick: () => onChangeStyle(preset.style),
-											className: `group flex flex-col items-stretch overflow-hidden rounded-xl text-right transition cursor-pointer border-2 ${selected ? "bg-sky-500/25 border-amber-300 text-white shadow-[0_0_20px_rgba(251,191,36,0.38)] scale-[1.02]" : "bg-slate-950/55 border-white/10 text-sky-100/85 hover:border-sky-300/50"}`,
+											className: `group flex flex-col items-stretch overflow-hidden rounded-xl text-right transition cursor-pointer border-2 ${selected ? isLegendary ? "bg-amber-500/25 border-yellow-300 text-white shadow-[0_0_24px_rgba(251,191,36,0.62)] scale-[1.02]" : "bg-sky-500/25 border-amber-300 text-white shadow-[0_0_20px_rgba(251,191,36,0.38)] scale-[1.02]" : isLegendary ? "bg-gradient-to-b from-amber-950/60 via-slate-950/75 to-slate-950/85 border-amber-400/75 text-amber-50 hover:border-yellow-300 shadow-[0_0_12px_rgba(245,158,11,0.22)]" : "bg-slate-950/55 border-white/10 text-sky-100/85 hover:border-sky-300/50"}`,
 											children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 												className: "relative aspect-[5/4] w-full overflow-hidden bg-gradient-to-br from-slate-800 via-sky-950 to-slate-950",
 												children: [
@@ -15374,6 +15609,10 @@ function MenuOverlays({ screen, playerName, heroStyle, realm, difficulty, teamSi
 														style: { color: preset.accentHex },
 														children: preset.weaponNameFa
 													}),
+													isLegendary && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+														className: "absolute bottom-1 right-1.5 rounded bg-gradient-to-l from-amber-400 to-yellow-300 px-1.5 py-0.5 text-[9px] font-black text-slate-950 shadow",
+														children: "★ لجندری"
+													}),
 													selected && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
 														className: "absolute top-1.5 left-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-amber-400 text-slate-950 shadow",
 														children: /* @__PURE__ */ import_jsx_runtime.jsx(Check, { className: "h-3.5 w-3.5 stroke-[3]" })
@@ -15382,7 +15621,7 @@ function MenuOverlays({ screen, playerName, heroStyle, realm, difficulty, teamSi
 											}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 												className: "px-2 py-1.5 flex flex-col gap-0.5",
 												children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-													className: "text-xs font-black text-white truncate",
+													className: `text-xs font-black truncate ${isLegendary ? "text-amber-300" : "text-white"}`,
 													children: preset.titleFa
 												}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 													className: "text-[10px] font-bold text-amber-200/90 truncate",
@@ -15539,11 +15778,9 @@ function MenuOverlays({ screen, playerName, heroStyle, realm, difficulty, teamSi
 								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 									className: "flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-sky-100/75 border-t border-sky-200/15 pt-2.5",
 									children: [
-										/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "۱۲ قهرمان + ۱۰ حیوان یار + ۱۰ زره + ۱۱ سلاح + ۸ قلاب" }),
+										/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "۱۸ قهرمان (۳ لجندری) + ۱۰ حیوان + ۱۰ زره + ۱۶ سلاح + ۱۱ قلاب" }),
 										/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "·" }),
-										/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "۶ دقیقه نبرد یا ۱۰ کیل به ازای هر بازیکن" }),
-										/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "·" }),
-										/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "آب‌وهوای پویا با اثرات واقعی" })
+										/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "گرافیک Full HD + ۸ ترک متال بی‌کلام" })
 									]
 								})
 							]
@@ -15937,19 +16174,27 @@ function MenuOverlays({ screen, playerName, heroStyle, realm, difficulty, teamSi
 											className: "grid grid-cols-4 gap-1.5",
 											children: [HERO_PRESETS.filter((h) => h.style !== "custom").map((preset) => {
 												const selected = heroStyle === preset.style;
+												const isLegendary = preset.rarity === "legendary";
 												return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 													type: "button",
 													onClick: () => onChangeStyle(preset.style),
-													className: `flex flex-col items-center overflow-hidden rounded-lg border-2 p-1 transition cursor-pointer ${selected ? "bg-sky-500/30 border-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.4)]" : "bg-slate-950/55 border-white/10 hover:border-sky-300/50"}`,
-													children: [/* @__PURE__ */ import_jsx_runtime.jsx("img", {
-														src: preset.portraitUrl,
-														alt: preset.titleFa,
-														referrerPolicy: "no-referrer",
-														className: "h-11 w-full rounded object-cover object-top"
-													}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-														className: "text-[10px] font-black text-white truncate w-full text-center mt-0.5",
-														children: preset.titleFa
-													})]
+													className: `relative flex flex-col items-center overflow-hidden rounded-lg border-2 p-1 transition cursor-pointer ${selected ? "bg-sky-500/30 border-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.4)]" : isLegendary ? "bg-amber-950/50 border-amber-400/70 hover:border-yellow-300" : "bg-slate-950/55 border-white/10 hover:border-sky-300/50"}`,
+													children: [
+														/* @__PURE__ */ import_jsx_runtime.jsx("img", {
+															src: preset.portraitUrl,
+															alt: preset.titleFa,
+															referrerPolicy: "no-referrer",
+															className: "h-11 w-full rounded object-cover object-top"
+														}),
+														isLegendary && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+															className: "absolute top-1 right-1 rounded bg-amber-400 px-1 text-[8px] font-black text-slate-950",
+															children: "★"
+														}),
+														/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+															className: `text-[10px] font-black truncate w-full text-center mt-0.5 ${isLegendary ? "text-amber-300" : "text-white"}`,
+															children: preset.titleFa
+														})
+													]
 												}, preset.style);
 											}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 												type: "button",
@@ -16332,22 +16577,22 @@ function SettingsModal({ open, settings, onChange, onClose, onOpenTutorial }) {
 								children: "کیفیت گرافیک و سرعت فریم"
 							}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
 								className: "text-[11px] text-sky-300/80",
-								children: settings.quality === "fast" ? "بیشترین سرعت روی موبایل" : settings.quality === "medium" ? "متعادل و روان" : "بالاترین وضوح"
+								children: settings.quality === "fast" ? "مصرف باتری کمتر" : settings.quality === "medium" ? "HD روان و متعادل" : "وضوح کامل Full HD 1080p"
 							})]
 						}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 							className: "grid grid-cols-3 gap-2",
 							children: [
 								{
 									id: "fast",
-									label: "سریع (پرفورمنس)"
+									label: "سریع (باتری)"
 								},
 								{
 									id: "medium",
-									label: "متوسط (پیشنهادی)"
+									label: "متوسط (HD)"
 								},
 								{
 									id: "high",
-									label: "عالی (HD)"
+									label: "فول اچ‌دی (Full HD)"
 								}
 							].map((q) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 								type: "button",
@@ -16430,13 +16675,13 @@ function SettingsModal({ open, settings, onChange, onClose, onOpenTutorial }) {
 							})] }),
 							/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
 								className: "text-xs font-bold text-sky-200 mb-1.5",
-								children: "انتخاب موسیقی بازی"
+								children: "انتخاب موسیقی متال بی‌کلام بازی"
 							}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-								className: "grid grid-cols-2 sm:grid-cols-3 gap-1.5",
+								className: "grid grid-cols-1 sm:grid-cols-2 gap-1.5",
 								children: ROCK_TRACK_NAMES.map((name, idx) => /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 									type: "button",
 									onClick: () => update({ trackIndex: idx }),
-									className: `rounded-lg px-2 py-1.5 text-[11px] font-bold transition cursor-pointer ${settings.trackIndex === idx ? "bg-amber-400 text-slate-950" : "bg-white/5 text-sky-100/80 hover:bg-white/10"}`,
+									className: `rounded-lg px-2.5 py-2 text-[11px] font-bold text-right transition cursor-pointer truncate ${settings.trackIndex === idx ? "bg-amber-400 text-slate-950" : "bg-white/5 text-sky-100/80 hover:bg-white/10"}`,
 									children: [
 										formatPersianNumber(idx + 1),
 										". ",
@@ -35279,6 +35524,152 @@ var DodecahedronGeometry = class DodecahedronGeometry extends PolyhedronGeometry
 	}
 };
 /**
+* A geometry class for representing an icosahedron.
+*
+* ```js
+* const geometry = new THREE.IcosahedronGeometry();
+* const material = new THREE.MeshBasicMaterial( { color: 0xffff00 } );
+* const icosahedron = new THREE.Mesh( geometry, material );
+* scene.add( icosahedron );
+* ```
+*
+* @augments PolyhedronGeometry
+* @demo scenes/geometry-browser.html#IcosahedronGeometry
+*/
+var IcosahedronGeometry = class IcosahedronGeometry extends PolyhedronGeometry {
+	/**
+	* Constructs a new icosahedron geometry.
+	*
+	* @param {number} [radius=1] - Radius of the icosahedron.
+	* @param {number} [detail=0] - Setting this to a value greater than `0` adds vertices making it no longer a icosahedron.
+	*/
+	constructor(radius = 1, detail = 0) {
+		const t = (1 + Math.sqrt(5)) / 2;
+		const vertices = [
+			-1,
+			t,
+			0,
+			1,
+			t,
+			0,
+			-1,
+			-t,
+			0,
+			1,
+			-t,
+			0,
+			0,
+			-1,
+			t,
+			0,
+			1,
+			t,
+			0,
+			-1,
+			-t,
+			0,
+			1,
+			-t,
+			t,
+			0,
+			-1,
+			t,
+			0,
+			1,
+			-t,
+			0,
+			-1,
+			-t,
+			0,
+			1
+		];
+		super(vertices, [
+			0,
+			11,
+			5,
+			0,
+			5,
+			1,
+			0,
+			1,
+			7,
+			0,
+			7,
+			10,
+			0,
+			10,
+			11,
+			1,
+			5,
+			9,
+			5,
+			11,
+			4,
+			11,
+			10,
+			2,
+			10,
+			7,
+			6,
+			7,
+			1,
+			8,
+			3,
+			9,
+			4,
+			3,
+			4,
+			2,
+			3,
+			2,
+			6,
+			3,
+			6,
+			8,
+			3,
+			8,
+			9,
+			4,
+			9,
+			5,
+			2,
+			4,
+			11,
+			6,
+			2,
+			10,
+			8,
+			6,
+			7,
+			9,
+			8,
+			1
+		], radius, detail);
+		this.type = "IcosahedronGeometry";
+		/**
+		* Holds the constructor parameters that have been
+		* used to generate the geometry. Any modification
+		* after instantiation does not change the geometry.
+		*
+		* @type {Object}
+		*/
+		this.parameters = {
+			radius,
+			detail
+		};
+	}
+	/**
+	* Factory method for creating an instance of this class from the given
+	* JSON object.
+	*
+	* @param {Object} data - A JSON object representing the serialized geometry.
+	* @return {IcosahedronGeometry} A new instance.
+	*/
+	static fromJSON(data) {
+		return new IcosahedronGeometry(data.radius, data.detail);
+	}
+};
+/**
 * A geometry class for representing an octahedron.
 *
 * ```js
@@ -53372,7 +53763,54 @@ function createVoxelTexturePack(maxAnisotropy) {
 		candy_land: candyLandFloor,
 		graveyard: graveyardFloor,
 		desert: desertFloor,
-		storm_temple: stormTempleFloor
+		storm_temple: stormTempleFloor,
+		world_war: makePixelCanvasTexture(512, (ctx, s) => {
+			const ramp = [
+				"#292520",
+				"#342f28",
+				"#3f3930",
+				"#4b4438",
+				"#574f40",
+				"#635b4a",
+				"#6f6755",
+				"#7d7462"
+			];
+			const px = 2;
+			for (let by = 0; by < s; by += 128) for (let bx = 0; bx < s; bx += 128) {
+				const seed = (bx * 11 + by * 17) / 128 & 7;
+				for (let ly = 0; ly < 128; ly += px) for (let lx = 0; lx < 128; lx += px) {
+					const mudRipple = Math.sin((lx + seed * 13) * .09) * .14 + Math.cos((ly - seed * 9) * .08) * .12 + Math.sin((lx + ly) * .05) * .08;
+					const t = Math.max(.06, Math.min(.94, .52 + mudRipple));
+					ctx.fillStyle = bayerPick((bx + lx) / px, (by + ly) / px, t, ramp);
+					ctx.fillRect(bx + lx, by + ly, px, px);
+				}
+				ctx.fillStyle = "rgba(20, 18, 15, 0.45)";
+				for (let k = 0; k < 128; k += 12) {
+					ctx.fillRect(bx + 18, by + k, 12, 5);
+					ctx.fillRect(bx + 96, by + k, 12, 5);
+				}
+				if ((seed & 1) === 0) {
+					ctx.fillStyle = "rgba(18, 15, 12, 0.58)";
+					ctx.beginPath();
+					ctx.arc(bx + 64, by + 64, 22, 0, Math.PI * 2);
+					ctx.fill();
+					ctx.fillStyle = "rgba(120, 113, 108, 0.32)";
+					ctx.beginPath();
+					ctx.arc(bx + 64, by + 64, 26, 0, Math.PI * 2);
+					ctx.stroke();
+				}
+				ctx.fillStyle = "#3f3529";
+				ctx.fillRect(bx, by + 123, 128, 5);
+				ctx.fillStyle = "#574a38";
+				ctx.fillRect(bx, by + 123, 128, 2);
+			}
+			for (let k = 0; k < 72; k++) {
+				const gx = (k * 43 + 19) % 256 * 2;
+				const gy = (k * 71 + 11) % 256 * 2;
+				ctx.fillStyle = k % 5 === 0 ? "#ca8a04" : "#78716c";
+				ctx.fillRect(gx, gy, k % 5 === 0 ? 4 : 2, 2);
+			}
+		}, 14, maxAnisotropy)
 	};
 	const floorBump = makePixelCanvasTexture(512, (ctx, s) => {
 		ctx.fillStyle = "#828282";
@@ -54184,13 +54622,13 @@ function createHeroVoxelModel(team, style, textures, skinId, specialWeaponId, cu
 		metalness: .24
 	}));
 	const shortsMat = registerMat(new MeshStandardMaterial({
-		color: style === "viking" || style === "rostam" ? 4528643 : style === "crown" || style === "gholam" ? 2696484 : style === "commander" || style === "shahin" ? 1977886 : style === "butcher" ? 2042167 : style === "zoleikha" ? 8591427 : style === "parisa" ? 3868516 : style === "pir_jadoo" ? 1973067 : 1976635,
+		color: style === "viking" || style === "rostam" ? 4528643 : style === "crown" || style === "gholam" ? 2696484 : style === "commander" || style === "shahin" ? 1977886 : style === "butcher" ? 2042167 : style === "zoleikha" ? 8591427 : style === "parisa" || style === "zahhak" ? 3868516 : style === "pir_jadoo" || style === "arash" ? 1973067 : style === "cyrus" || style === "soghra" ? 8330525 : style === "bahram" || style === "simorgh" ? 413243 : 1976635,
 		map: textures.heroCloth,
 		bumpMap: textures.heroDetailBump,
 		bumpScale: .035,
 		roughness: .68
 	}));
-	const torsoW = style === "viking" || style === "rostam" ? 1.06 : style === "butcher" || style === "gholam" ? 1.08 : style === "crown" || style === "zoleikha" || style === "parisa" ? .88 : .94;
+	const torsoW = style === "viking" || style === "rostam" || style === "zahhak" || style === "cyrus" ? 1.06 : style === "butcher" || style === "gholam" ? 1.08 : style === "crown" || style === "zoleikha" || style === "parisa" || style === "soghra" ? .9 : .96;
 	const shorts = new Mesh(new BoxGeometry(torsoW * .92, .28, .62), shortsMat);
 	shorts.position.y = .13;
 	shorts.castShadow = true;
@@ -54248,6 +54686,24 @@ function createHeroVoxelModel(team, style, textures, skinId, specialWeaponId, cu
 	} else if (style === "pir_jadoo") {
 		torsoMat = make64TorsoMat(1973067, .56, .24);
 		sleeveCol = 3223169;
+	} else if (style === "cyrus") {
+		torsoMat = make64TorsoMat(0x991b1b, .36, .58, true, new Color(0xd97706), .14);
+		sleeveCol = 1920728;
+	} else if (style === "bahram") {
+		torsoMat = make64TorsoMat(0xf766e, .46, .44, true);
+		sleeveCol = 9584654;
+	} else if (style === "soghra") {
+		torsoMat = make64TorsoMat(0xb45309, .48, .42, true);
+		sleeveCol = 0x991b1b;
+	} else if (style === "simorgh") {
+		torsoMat = make64TorsoMat(292951, .28, .68, true, new Color(0xfbbf24), .26);
+		sleeveCol = 0xd97706;
+	} else if (style === "zahhak") {
+		torsoMat = make64TorsoMat(1579035, .32, .72, true, new Color(0xe11d48), .26);
+		sleeveCol = 3868516;
+	} else if (style === "arash") {
+		torsoMat = make64TorsoMat(1981066, .3, .66, true, new Color(3718648), .24);
+		sleeveCol = 223649;
 	} else {
 		torsoMat = registerMat(new MeshStandardMaterial({
 			map: armorTex,
@@ -54404,6 +54860,114 @@ function createHeroVoxelModel(team, style, textures, skinId, specialWeaponId, cu
 		const mantle = new Mesh(new BoxGeometry(1.06, .2, .76), goldMat);
 		mantle.position.y = .92;
 		upperBody.add(robeTrim, orb, mantle);
+	} else if (style === "cyrus") {
+		const lionPlate = new Mesh(new BoxGeometry(.42, .38, .72), goldMat);
+		lionPlate.position.set(0, .6, .02);
+		const pL = new Mesh(new BoxGeometry(.36, .24, .5), goldMat);
+		pL.position.set(-.62, .9, 0);
+		const pR = pL.clone();
+		pR.position.x = .62;
+		upperBody.add(lionPlate, pL, pR);
+	} else if (style === "bahram") {
+		const furMat = registerMat(new MeshStandardMaterial({
+			color: 0xcbd5e1,
+			roughness: .9
+		}));
+		const tealGem = new MeshStandardMaterial({
+			color: 3003583,
+			emissive: 889992,
+			emissiveIntensity: .8
+		});
+		const furCollar = new Mesh(new BoxGeometry(1.12, .22, .76), furMat);
+		furCollar.position.y = .92;
+		const gem = new Mesh(new BoxGeometry(.24, .24, .72), tealGem);
+		gem.position.y = .62;
+		upperBody.add(furCollar, gem);
+	} else if (style === "soghra") {
+		const copperMat = registerMat(new MeshStandardMaterial({
+			color: 0xd97706,
+			roughness: .36,
+			metalness: .65
+		}));
+		const apron = new Mesh(new BoxGeometry(.76, .68, .72), copperMat);
+		apron.position.y = .5;
+		const pL = new Mesh(new BoxGeometry(.34, .24, .48), ironArmorMat);
+		pL.position.set(-.56, .88, 0);
+		const pR = pL.clone();
+		pR.position.x = .56;
+		upperBody.add(apron, pL, pR);
+	} else if (style === "simorgh") {
+		const wingGlow = registerMat(new MeshStandardMaterial({
+			color: 0xfde047,
+			emissive: 0xf59e0b,
+			emissiveIntensity: 1.15,
+			roughness: .22,
+			metalness: .6
+		}));
+		const chestPhoenix = new Mesh(new BoxGeometry(.46, .38, .74), wingGlow);
+		chestPhoenix.position.y = .62;
+		const wingBaseL = new Mesh(new BoxGeometry(.78, .48, .14), wingGlow);
+		wingBaseL.position.set(-.82, .94, -.44);
+		wingBaseL.rotation.set(.18, .38, .35);
+		const wingTipL = new Mesh(new BoxGeometry(.68, .34, .12), goldMat);
+		wingTipL.position.set(-1.32, 1.32, -.58);
+		wingTipL.rotation.set(.18, .38, .62);
+		const wingBaseR = wingBaseL.clone();
+		wingBaseR.position.x = .82;
+		wingBaseR.rotation.set(.18, -.38, -.35);
+		const wingTipR = wingTipL.clone();
+		wingTipR.position.x = 1.32;
+		wingTipR.rotation.set(.18, -.38, -.62);
+		upperBody.add(chestPhoenix, wingBaseL, wingTipL, wingBaseR, wingTipR);
+	} else if (style === "zahhak") {
+		const snakeBodyMat = registerMat(new MeshStandardMaterial({
+			color: 3868516,
+			emissive: 0x9f1239,
+			emissiveIntensity: .48,
+			roughness: .35,
+			metalness: .55
+		}));
+		const snakeEyeMat = new MeshBasicMaterial({ color: 3462041 });
+		const runeChest = new Mesh(new BoxGeometry(.46, .36, .74), new MeshStandardMaterial({
+			color: 0xf43f5e,
+			emissive: 0xe11d48,
+			emissiveIntensity: 1.1
+		}));
+		runeChest.position.y = .6;
+		upperBody.add(runeChest);
+		for (const side of [-1, 1]) {
+			const neck1 = new Mesh(new BoxGeometry(.22, .52, .22), snakeBodyMat);
+			neck1.position.set(side * .66, 1.14, -.06);
+			neck1.rotation.z = -side * .25;
+			const neck2 = new Mesh(new BoxGeometry(.2, .42, .2), snakeBodyMat);
+			neck2.position.set(side * .82, 1.54, .04);
+			neck2.rotation.z = side * .18;
+			const sHead = new Mesh(new BoxGeometry(.26, .22, .38), snakeBodyMat);
+			sHead.position.set(side * .78, 1.74, .22);
+			const sEye = new Mesh(new BoxGeometry(.28, .08, .08), snakeEyeMat);
+			sEye.position.set(side * .78, 1.78, .32);
+			upperBody.add(neck1, neck2, sHead, sEye);
+		}
+	} else if (style === "arash") {
+		const starGlow = registerMat(new MeshStandardMaterial({
+			color: 8246268,
+			emissive: 165063,
+			emissiveIntensity: 1.05,
+			roughness: .2
+		}));
+		const chestStar = new Mesh(new BoxGeometry(.36, .36, .74), starGlow);
+		chestStar.position.y = .62;
+		const pL = new Mesh(new BoxGeometry(.34, .24, .48), goldMat);
+		pL.position.set(-.58, .9, 0);
+		const pR = pL.clone();
+		pR.position.x = .58;
+		const quiver = new Mesh(new CylinderGeometry(.14, .11, .95, 6), goldMat);
+		quiver.position.set(-.24, .88, -.45);
+		quiver.rotation.z = -.35;
+		const arrowGlow = new Mesh(new ConeGeometry(.13, .32, 4), starGlow);
+		arrowGlow.position.set(-.42, 1.38, -.45);
+		arrowGlow.rotation.z = -.35;
+		upperBody.add(chestStar, pL, pR, quiver, arrowGlow);
 	} else {
 		const yoke = new Mesh(new BoxGeometry(1.02, .18, .72), whiteTrimMat);
 		yoke.position.y = .92;
@@ -54411,15 +54975,24 @@ function createHeroVoxelModel(team, style, textures, skinId, specialWeaponId, cu
 		upperBody.add(yoke);
 	}
 	const scarfMat = registerMat(new MeshStandardMaterial({
-		color: skin ? new Color(skin.capeHex) : customCfg ? new Color(customCfg.capeHex) : style === "zoleikha" ? 0xbe185d : style === "commander" || style === "shahin" ? 1467700 : style === "rostam" ? 0xb91c1c : style === "parisa" ? 8266446 : style === "pir_jadoo" ? 3223169 : team === "blue" ? 3718648 : 0xf43f5e,
-		emissive: skin ? new Color(skin.glowHex) : new Color(0),
-		emissiveIntensity: skin ? .12 : 0,
+		color: skin ? new Color(skin.capeHex) : customCfg ? new Color(customCfg.capeHex) : style === "zoleikha" ? 0xbe185d : style === "commander" || style === "shahin" ? 1467700 : style === "rostam" || style === "cyrus" ? 0xb91c1c : style === "bahram" ? 0xf766e : style === "soghra" ? 0xe11d48 : style === "simorgh" ? 0xf59e0b : style === "zahhak" ? 4982041 : style === "arash" ? 1920728 : style === "parisa" ? 8266446 : style === "pir_jadoo" ? 3223169 : team === "blue" ? 3718648 : 0xf43f5e,
+		emissive: skin ? new Color(skin.glowHex) : style === "simorgh" ? new Color(0xfbbf24) : style === "zahhak" ? new Color(0xe11d48) : style === "arash" ? new Color(3718648) : new Color(0),
+		emissiveIntensity: skin ? .12 : style === "simorgh" || style === "zahhak" || style === "arash" ? .28 : 0,
 		roughness: .66
 	}));
-	const hasFullCape = skin || customCfg || style === "crown" || style === "ushanka" || style === "zoleikha" || style === "rostam" || style === "shahin" || style === "parisa" || style === "pir_jadoo";
-	const scarfTail = new Mesh(new BoxGeometry(hasFullCape ? .68 : .3, .1, skin || customCfg || style === "zoleikha" || style === "rostam" || style === "pir_jadoo" ? .94 : style === "crown" ? .88 : .68), scarfMat);
-	scarfTail.position.set(hasFullCape ? 0 : .16, .86, -.52);
+	const hasFullCape = skin || customCfg || style === "crown" || style === "ushanka" || style === "zoleikha" || style === "rostam" || style === "shahin" || style === "parisa" || style === "pir_jadoo" || style === "cyrus" || style === "bahram" || style === "simorgh" || style === "zahhak" || style === "arash";
+	const capeW = hasFullCape ? .68 : .3;
+	const capeL = skin || customCfg || style === "zoleikha" || style === "rostam" || style === "pir_jadoo" || style === "cyrus" || style === "simorgh" || style === "zahhak" || style === "arash" ? .98 : style === "crown" ? .88 : .68;
+	const scarfTail = new Mesh(new BoxGeometry(capeW, .1, capeL * .62), scarfMat);
+	scarfTail.position.set(hasFullCape ? 0 : .16, .86, -.42);
 	scarfTail.castShadow = true;
+	const capeHem = new Group();
+	capeHem.position.set(0, -.02, -capeL * .31);
+	const hemMesh = new Mesh(new BoxGeometry(capeW * 1.06, .085, capeL * .48), scarfMat);
+	hemMesh.position.set(0, -.03, -capeL * .24);
+	hemMesh.castShadow = true;
+	capeHem.add(hemMesh);
+	scarfTail.add(capeHem);
 	upperBody.add(scarfTail);
 	if (skin) {
 		const skinTrimMat = registerMat(new MeshStandardMaterial({
@@ -54922,6 +55495,136 @@ function createHeroVoxelModel(team, style, textures, skinId, specialWeaponId, cu
 		const beard2 = new Mesh(new BoxGeometry(.46, .38, .22), beardMat);
 		beard2.position.set(0, .56, .4);
 		upperBody.add(brim, cone, hatBand, beard1, beard2);
+	} else if (style === "cyrus") {
+		const beardMat = registerMat(new MeshStandardMaterial({
+			color: 1976635,
+			roughness: .85
+		}));
+		const helm = new Mesh(new BoxGeometry(.96, .48, .92), goldMat);
+		helm.position.y = 1.76;
+		helm.castShadow = true;
+		const wingL = new Mesh(new BoxGeometry(.14, .64, .34), goldMat);
+		wingL.position.set(-.56, 1.98, -.02);
+		wingL.rotation.z = .26;
+		const wingR = wingL.clone();
+		wingR.position.x = .56;
+		wingR.rotation.z = -.26;
+		const beard = new Mesh(new BoxGeometry(.76, .36, .22), beardMat);
+		beard.position.set(0, 1.06, .38);
+		upperBody.add(helm, wingL, wingR, beard);
+	} else if (style === "bahram") {
+		const capMat = registerMat(new MeshStandardMaterial({
+			color: 0xf766e,
+			roughness: .58
+		}));
+		const furMat = registerMat(new MeshStandardMaterial({
+			color: 0xcbd5e1,
+			roughness: .9
+		}));
+		const beardMat = registerMat(new MeshStandardMaterial({
+			color: 1976635,
+			roughness: .86
+		}));
+		const cap = new Mesh(new BoxGeometry(.92, .44, .88), capMat);
+		cap.position.y = 1.76;
+		const furTrim = new Mesh(new BoxGeometry(1.02, .18, .96), furMat);
+		furTrim.position.y = 1.58;
+		const falcon = new Mesh(new BoxGeometry(.24, .34, .14), goldMat);
+		falcon.position.set(0, 1.76, .46);
+		const beard = new Mesh(new BoxGeometry(.74, .32, .2), beardMat);
+		beard.position.set(0, 1.08, .38);
+		upperBody.add(cap, furTrim, falcon, beard);
+	} else if (style === "soghra") {
+		const bandMat = registerMat(new MeshStandardMaterial({
+			color: 0xdc2626,
+			roughness: .62
+		}));
+		const hairMat = registerMat(new MeshStandardMaterial({
+			color: 1579035,
+			roughness: .85
+		}));
+		const wrap = new Mesh(new BoxGeometry(.96, .42, .9), bandMat);
+		wrap.position.y = 1.74;
+		const tail = new Mesh(new BoxGeometry(.32, .18, .24), bandMat);
+		tail.position.set(-.56, 1.66, -.08);
+		const braidL = new Mesh(new BoxGeometry(.14, .48, .16), hairMat);
+		braidL.position.set(-.46, 1.24, .08);
+		const braidR = braidL.clone();
+		braidR.position.x = .46;
+		const grin = new Mesh(new BoxGeometry(.36, .1, .06), whiteTrimMat);
+		grin.position.set(0, 1.12, .43);
+		upperBody.add(wrap, tail, braidL, braidR, grin);
+	} else if (style === "simorgh") {
+		const sunMat = new MeshStandardMaterial({
+			color: 0xfde047,
+			emissive: 0xf59e0b,
+			emissiveIntensity: 1.35,
+			roughness: .18
+		});
+		const gemMat = new MeshBasicMaterial({ color: 1096065 });
+		const crownBand = new Mesh(new BoxGeometry(.96, .24, .9), goldMat);
+		crownBand.position.y = 1.74;
+		const plumeC = new Mesh(new BoxGeometry(.24, .68, .18), sunMat);
+		plumeC.position.set(0, 2.12, .16);
+		const plumeL = new Mesh(new BoxGeometry(.2, .54, .16), sunMat);
+		plumeL.position.set(-.32, 2.02, .1);
+		plumeL.rotation.z = .28;
+		const plumeR = plumeL.clone();
+		plumeR.position.x = .32;
+		plumeR.rotation.z = -.28;
+		const gem = new Mesh(new BoxGeometry(.18, .22, .12), gemMat);
+		gem.position.set(0, 1.78, .46);
+		const glowEyeL = new Mesh(new BoxGeometry(.16, .1, .06), sunMat);
+		glowEyeL.position.set(-.2, 1.38, .43);
+		const glowEyeR = glowEyeL.clone();
+		glowEyeR.position.x = .2;
+		upperBody.add(crownBand, plumeC, plumeL, plumeR, gem, glowEyeL, glowEyeR);
+	} else if (style === "zahhak") {
+		const obsMat = registerMat(new MeshStandardMaterial({
+			color: 1579035,
+			roughness: .35,
+			metalness: .78
+		}));
+		const redGlow = new MeshBasicMaterial({ color: 0xf43f5e });
+		const baseCrown = new Mesh(new BoxGeometry(.96, .26, .92), goldMat);
+		baseCrown.position.y = 1.74;
+		const spikeC = new Mesh(new BoxGeometry(.2, .64, .2), obsMat);
+		spikeC.position.set(0, 2.12, .28);
+		const spikeL = new Mesh(new BoxGeometry(.18, .5, .18), obsMat);
+		spikeL.position.set(-.34, 2.02, .18);
+		const spikeR = spikeL.clone();
+		spikeR.position.x = .34;
+		const eyeRedL = new Mesh(new BoxGeometry(.18, .1, .06), redGlow);
+		eyeRedL.position.set(-.2, 1.38, .43);
+		const eyeRedR = eyeRedL.clone();
+		eyeRedR.position.x = .2;
+		upperBody.add(baseCrown, spikeC, spikeL, spikeR, eyeRedL, eyeRedR);
+	} else if (style === "arash") {
+		const cyanGlow = new MeshStandardMaterial({
+			color: 6809849,
+			emissive: 440020,
+			emissiveIntensity: 1.25,
+			roughness: .15
+		});
+		const hairMat = registerMat(new MeshStandardMaterial({
+			color: 988970,
+			roughness: .82
+		}));
+		const hair = new Mesh(new BoxGeometry(.94, .38, .9), hairMat);
+		hair.position.y = 1.74;
+		const circlet = new Mesh(new BoxGeometry(.98, .16, .94), goldMat);
+		circlet.position.y = 1.62;
+		const crest = new Mesh(new BoxGeometry(.2, .28, .14), cyanGlow);
+		crest.position.set(0, 1.68, .47);
+		const wingL = new Mesh(new BoxGeometry(.12, .48, .28), cyanGlow);
+		wingL.position.set(-.54, 1.84, 0);
+		wingL.rotation.z = .32;
+		const wingR = wingL.clone();
+		wingR.position.x = .54;
+		wingR.rotation.z = -.32;
+		const beard = new Mesh(new BoxGeometry(.76, .34, .22), hairMat);
+		beard.position.set(0, 1.07, .38);
+		upperBody.add(hair, circlet, crest, wingL, wingR, beard);
 	} else {
 		const dome = new Mesh(new BoxGeometry(.92, .44, .86), helmetBaseMat);
 		dome.position.y = 1.72;
@@ -55227,6 +55930,89 @@ function createHeroVoxelModel(team, style, textures, skinId, specialWeaponId, cu
 		seg2.position.set(.26, 0, 2.24);
 		seg2.rotation.y = .34;
 		malletPivot.add(hilt, guard, seg1, seg2);
+	} else if (activeSpecialWeapon === "solar_halberd") {
+		const sunEdge = new MeshStandardMaterial({
+			color: 0xfef08a,
+			emissive: 0xf59e0b,
+			emissiveIntensity: 1.4,
+			roughness: .14
+		});
+		const shaft = new Mesh(new CylinderGeometry(.08, .09, 2.4, 6), goldMat);
+		shaft.rotation.x = Math.PI / 2;
+		shaft.position.set(0, 0, 1.15);
+		const axeBlade = new Mesh(new BoxGeometry(.86, .12, .72), sunEdge);
+		axeBlade.position.set(.24, 0, 2.15);
+		const spearTip = new Mesh(new ConeGeometry(.18, .65, 4), sunEdge);
+		spearTip.rotation.x = Math.PI / 2;
+		spearTip.position.set(0, 0, 2.68);
+		malletPivot.add(shaft, axeBlade, spearTip);
+	} else if (activeSpecialWeapon === "railgun_x") {
+		const cyanCore = new MeshStandardMaterial({
+			color: 0xa5f3fc,
+			emissive: 440020,
+			emissiveIntensity: 1.5,
+			roughness: .12
+		});
+		const body = new Mesh(new BoxGeometry(.32, .34, .95), darkIronMat);
+		body.position.set(0, .08, .48);
+		const railL = new Mesh(new BoxGeometry(.1, .16, 1.9), steelMat);
+		railL.position.set(-.14, .12, 1.65);
+		const railR = railL.clone();
+		railR.position.x = .14;
+		const beamCore = new Mesh(new BoxGeometry(.1, .1, 1.85), cyanCore);
+		beamCore.position.set(0, .12, 1.68);
+		malletPivot.add(body, railL, railR, beamCore);
+	} else if (activeSpecialWeapon === "void_greatsword") {
+		const voidGlow = new MeshStandardMaterial({
+			color: 0xd8b4fe,
+			emissive: 8141549,
+			emissiveIntensity: 1.45,
+			roughness: .15
+		});
+		const hilt = new Mesh(new BoxGeometry(.14, .14, .62), darkIronMat);
+		hilt.position.set(0, 0, .28);
+		const guard = new Mesh(new BoxGeometry(.98, .22, .22), voidGlow);
+		guard.position.set(0, 0, .62);
+		const bladeL = new Mesh(new BoxGeometry(.14, .1, 2.3), darkIronMat);
+		bladeL.position.set(-.14, 0, 1.88);
+		const bladeR = bladeL.clone();
+		bladeR.position.x = .14;
+		const core = new Mesh(new BoxGeometry(.14, .13, 2.2), voidGlow);
+		core.position.set(0, 0, 1.92);
+		malletPivot.add(hilt, guard, bladeL, bladeR, core);
+	} else if (activeSpecialWeapon === "tesla_cannon") {
+		const arcMat = new MeshStandardMaterial({
+			color: 0xbae6fd,
+			emissive: 165063,
+			emissiveIntensity: 1.5,
+			roughness: .12
+		});
+		const chassis = new Mesh(new BoxGeometry(.38, .36, 1.05), darkIronMat);
+		chassis.position.set(0, .1, .56);
+		const barrel = new Mesh(new CylinderGeometry(.14, .18, 1.35, 8), steelMat);
+		barrel.rotation.x = Math.PI / 2;
+		barrel.position.set(0, .12, 1.52);
+		const coil1 = new Mesh(new TorusGeometry(.24, .05, 6, 12), goldMat);
+		coil1.position.set(0, .12, 1.35);
+		const coil2 = coil1.clone();
+		coil2.position.z = 1.75;
+		const orb = new Mesh(new OctahedronGeometry(.22, 1), arcMat);
+		orb.position.set(0, .12, 2.28);
+		malletPivot.add(chassis, barrel, coil1, coil2, orb);
+	} else if (activeSpecialWeapon === "cyber_chainsaw") {
+		const plasmaRed = new MeshStandardMaterial({
+			color: 0xfca5a5,
+			emissive: 0xef4444,
+			emissiveIntensity: 1.45,
+			roughness: .16
+		});
+		const engine = new Mesh(new BoxGeometry(.42, .4, .78), darkIronMat);
+		engine.position.set(0, .08, .48);
+		const bar = new Mesh(new BoxGeometry(.14, .34, 1.78), steelMat);
+		bar.position.set(0, .06, 1.65);
+		const teeth = new Mesh(new BoxGeometry(.18, .42, 1.72), plasmaRed);
+		teeth.position.set(0, .06, 1.68);
+		malletPivot.add(engine, bar, teeth);
 	} else if (effectiveWeapon === "mace") {
 		const handle = new Mesh(new BoxGeometry(.14, .14, 1.95), woodMat);
 		handle.position.set(0, 0, .92);
@@ -55517,6 +56303,7 @@ function createHeroVoxelModel(team, style, textures, skinId, specialWeaponId, cu
 		bodyGroup,
 		upperBody,
 		scarfTail,
+		capeHem,
 		leftFoot,
 		rightFoot,
 		leftArm,
@@ -56096,6 +56883,78 @@ function createNpcVoxelModel(kind, textures) {
 		coilR.position.y = -1.16;
 		rightArm.add(armR, coilR);
 		bodyGroup.add(legL, legR, chest, pauldronL, pauldronR, reactor, head, hornL, hornR, visor, leftArm, rightArm);
+	} else if (kind === "war_soldier") {
+		const oliveMat = reg(new MeshStandardMaterial({
+			color: 5070139,
+			roughness: .72,
+			metalness: .16
+		}));
+		const khakiMat = reg(new MeshStandardMaterial({
+			color: 7893336,
+			roughness: .78,
+			metalness: .12
+		}));
+		const helmetMat = reg(new MeshStandardMaterial({
+			color: 3555627,
+			roughness: .36,
+			metalness: .62
+		}));
+		const bootMat = reg(new MeshStandardMaterial({
+			color: 2696484,
+			roughness: .65,
+			metalness: .25
+		}));
+		const gunMetal = new MeshStandardMaterial({
+			color: 2042167,
+			roughness: .3,
+			metalness: .85
+		});
+		const goggleGlow = new MeshStandardMaterial({
+			color: 0xfef08a,
+			emissive: 0xf59e0b,
+			emissiveIntensity: .9,
+			roughness: .15
+		});
+		const legL = new Mesh(new BoxGeometry(.42, .78, .44), khakiMat);
+		legL.position.set(-.28, .39, 0);
+		legL.castShadow = true;
+		const bootL = new Mesh(new BoxGeometry(.45, .28, .52), bootMat);
+		bootL.position.set(-.28, .14, .04);
+		const legR = legL.clone();
+		legR.position.x = .28;
+		const bootR = bootL.clone();
+		bootR.position.x = .28;
+		const chest = new Mesh(new BoxGeometry(1.16, 1.08, .72), oliveMat);
+		chest.position.y = 1.32;
+		chest.castShadow = true;
+		const vest = new Mesh(new BoxGeometry(1.22, .62, .8), bootMat);
+		vest.position.y = 1.34;
+		const pack = new Mesh(new BoxGeometry(.82, .84, .42), khakiMat);
+		pack.position.set(0, 1.36, -.52);
+		pack.castShadow = true;
+		const head = new Mesh(new BoxGeometry(.76, .72, .76), khakiMat);
+		head.position.set(0, 2.22, 0);
+		head.castShadow = true;
+		const helmet = new Mesh(new BoxGeometry(.92, .42, .94), helmetMat);
+		helmet.position.set(0, 2.54, 0);
+		helmet.castShadow = true;
+		const brim = new Mesh(new BoxGeometry(.98, .1, 1.02), helmetMat);
+		brim.position.set(0, 2.36, .04);
+		const visor = new Mesh(new BoxGeometry(.58, .18, .12), goggleGlow);
+		visor.position.set(0, 2.24, .41);
+		leftArm.position.set(-.78, 1.66, 0);
+		const armL = new Mesh(new BoxGeometry(.36, .98, .38), oliveMat);
+		armL.position.y = -.38;
+		armL.castShadow = true;
+		leftArm.add(armL);
+		rightArm.position.set(.78, 1.66, 0);
+		const armR = new Mesh(new BoxGeometry(.36, .98, .38), oliveMat);
+		armR.position.y = -.38;
+		armR.castShadow = true;
+		const rifle = new Mesh(new BoxGeometry(.14, .18, 1.38), gunMetal);
+		rifle.position.set(0, -.68, .52);
+		rightArm.add(armR, rifle);
+		bodyGroup.add(legL, bootL, legR, bootR, chest, vest, pack, head, helmet, brim, visor, leftArm, rightArm);
 	} else {
 		const furMat = reg(new MeshStandardMaterial({
 			color: 0xe2f3ff,
@@ -56147,7 +57006,7 @@ function createNpcVoxelModel(kind, textures) {
 		bodyGroup.add(legL, legR, chest, head, eL, eR, hornL, hornR, leftArm, rightArm);
 	}
 	const { sprite: labelSprite, update } = createOverheadLabel();
-	labelSprite.position.y = kind === "yeti" ? 4.3 : kind === "sand_golem" || kind === "storm_golem" ? 4.05 : kind === "demon" ? 3.7 : kind === "snowman" || kind === "gingerbread" ? 3.55 : kind === "skeleton" ? 3.35 : kind === "grizzly" || kind === "polar_bear" || kind === "lion" ? 2.85 : 2.65;
+	labelSprite.position.y = kind === "yeti" ? 4.3 : kind === "sand_golem" || kind === "storm_golem" ? 4.05 : kind === "demon" ? 3.7 : kind === "snowman" || kind === "gingerbread" ? 3.55 : kind === "skeleton" || kind === "war_soldier" ? 3.35 : kind === "grizzly" || kind === "polar_bear" || kind === "lion" ? 2.85 : 2.65;
 	root.add(labelSprite);
 	return {
 		root,
@@ -56298,6 +57157,39 @@ function createResourceVoxelModel(kind, textures, realm = "glacier") {
 			const tip = new Mesh(new OctahedronGeometry(.54, 0), goldBand);
 			tip.position.y = 3.92;
 			group.add(trunk, band1, c1, c2, tip);
+		} else if (realm === "world_war") {
+			const bagMat = new MeshStandardMaterial({
+				color: 0xa89f81,
+				roughness: .88,
+				metalness: .05
+			});
+			const woodMat = new MeshStandardMaterial({
+				color: 6045747,
+				roughness: .86
+			});
+			const steelMat = new MeshStandardMaterial({
+				color: 4674921,
+				roughness: .42,
+				metalness: .72
+			});
+			const crate = new Mesh(new BoxGeometry(1.55, 1.35, 1.55), woodMat);
+			crate.position.y = .68;
+			crate.castShadow = true;
+			crate.receiveShadow = true;
+			const bag1 = new Mesh(new BoxGeometry(1.85, .46, .68), bagMat);
+			bag1.position.set(0, .23, .88);
+			bag1.castShadow = true;
+			const bag2 = new Mesh(new BoxGeometry(1.65, .44, .62), bagMat);
+			bag2.position.set(0, .66, .82);
+			bag2.castShadow = true;
+			const post = new Mesh(new BoxGeometry(.28, 2.55, .28), woodMat);
+			post.position.set(-.55, 1.28, -.45);
+			post.rotation.z = .14;
+			post.castShadow = true;
+			const wire = new Mesh(new TorusGeometry(.55, .05, 6, 12), steelMat);
+			wire.position.set(.2, 1.65, .1);
+			wire.rotation.set(.4, .6, .2);
+			group.add(crate, bag1, bag2, post, wire);
 		} else {
 			const trunkMat = new MeshStandardMaterial({
 				map: textures.pineBark,
@@ -56418,8 +57310,8 @@ function createResourceVoxelModel(kind, textures, realm = "glacier") {
 }
 function createRealmLandmarkPillar(realm, textures) {
 	const group = new Group();
-	const stoneCol = realm === "volcano" ? 2696484 : realm === "crystal_forest" ? 6045747 : realm === "citadel" ? 0xd6d3d1 : realm === "candy_land" ? 0xf9a8d4 : realm === "graveyard" ? 3359061 : realm === "desert" ? 0xd97706 : realm === "storm_temple" ? 1976635 : 3900100;
-	const glowCol = realm === "volcano" ? 0xf97316 : realm === "crystal_forest" ? 0xfacc15 : realm === "citadel" ? 0xfbbf24 : realm === "candy_land" ? 3718648 : realm === "graveyard" ? 3462041 : realm === "desert" ? 0xfde047 : realm === "storm_temple" ? 2282478 : 8246268;
+	const stoneCol = realm === "volcano" ? 2696484 : realm === "crystal_forest" ? 6045747 : realm === "citadel" ? 0xd6d3d1 : realm === "candy_land" ? 0xf9a8d4 : realm === "graveyard" ? 3359061 : realm === "desert" ? 0xd97706 : realm === "storm_temple" ? 1976635 : realm === "world_war" ? 5070139 : 3900100;
+	const glowCol = realm === "volcano" ? 0xf97316 : realm === "crystal_forest" ? 0xfacc15 : realm === "citadel" ? 0xfbbf24 : realm === "candy_land" ? 3718648 : realm === "graveyard" ? 3462041 : realm === "desert" ? 0xfde047 : realm === "storm_temple" ? 2282478 : realm === "world_war" ? 0xf97316 : 8246268;
 	const baseMat = new MeshStandardMaterial({
 		map: textures.ironRock,
 		color: stoneCol,
@@ -57082,6 +57974,45 @@ function createTrapVoxelModel(kind, radius = 2.35) {
 		group.add(ped, spire, coil1, coil2, core, ring);
 		return group;
 	}
+	if (kind === "mortar_mine") {
+		const oliveSteel = new MeshStandardMaterial({
+			color: 4149042,
+			roughness: .42,
+			metalness: .68
+		});
+		const darkMetal = new MeshStandardMaterial({
+			color: 2042167,
+			roughness: .35,
+			metalness: .82
+		});
+		const beaconMat = new MeshStandardMaterial({
+			color: 0xef4444,
+			emissive: 0xdc2626,
+			emissiveIntensity: 1.65,
+			roughness: .18
+		});
+		const base = new Mesh(new CylinderGeometry(.95, 1.15, .24, 12), oliveSteel);
+		base.position.y = .12;
+		base.castShadow = true;
+		const cap = new Mesh(new CylinderGeometry(.55, .72, .16, 10), darkMetal);
+		cap.position.y = .28;
+		const antenna = new Mesh(new CylinderGeometry(.04, .05, .95, 6), darkMetal);
+		antenna.position.set(0, .72, 0);
+		const core = new Mesh(new SphereGeometry(.2, 8, 8), beaconMat);
+		core.position.y = 1.22;
+		core.name = "trapCore";
+		const ring = new Mesh(new RingGeometry(radius - .3, radius, 24).rotateX(-Math.PI / 2), new MeshBasicMaterial({
+			color: 0xef4444,
+			transparent: true,
+			opacity: .45,
+			side: 2,
+			depthWrite: false
+		}));
+		ring.position.y = .05;
+		ring.name = "trapRing";
+		group.add(base, cap, antenna, core, ring);
+		return group;
+	}
 	const baseMat = new MeshStandardMaterial({
 		color: 2696484,
 		roughness: .72,
@@ -57336,6 +58267,81 @@ function createHookHeadModel(team, hookKind = "standard") {
 		spinner.add(orb, r1, r2);
 		g.add(spinner);
 		g.userData.spinPart = spinner;
+		return g;
+	}
+	if (hookKind === "gravity_hook") {
+		const holeMat = new MeshStandardMaterial({
+			color: 592139,
+			emissive: 5195493,
+			emissiveIntensity: 1.55,
+			roughness: .08
+		});
+		const prongMat = new MeshStandardMaterial({
+			color: 0xa5b4fc,
+			emissive: 6514417,
+			emissiveIntensity: 1.25,
+			metalness: .85,
+			roughness: .18
+		});
+		const spinner = new Group();
+		const core = new Mesh(new IcosahedronGeometry(.38, 1), holeMat);
+		const ring = new Mesh(new TorusGeometry(.6, .08, 6, 18), prongMat);
+		spinner.add(core, ring);
+		for (let i = 0; i < 3; i++) {
+			const a = i / 3 * Math.PI * 2;
+			const p = new Mesh(new ConeGeometry(.14, .56, 4), prongMat);
+			p.position.set(Math.cos(a) * .48, Math.sin(a) * .48, .3);
+			p.rotation.x = Math.PI / 2;
+			spinner.add(p);
+		}
+		g.add(spinner);
+		g.userData.spinPart = spinner;
+		return g;
+	}
+	if (hookKind === "solar_hook") {
+		const sunMat = new MeshStandardMaterial({
+			color: 0xfef08a,
+			emissive: 0xf59e0b,
+			emissiveIntensity: 1.55,
+			roughness: .12
+		});
+		const goldBody = new MeshStandardMaterial({
+			color: 0xfbbf24,
+			metalness: .9,
+			roughness: .16
+		});
+		const shaft = new Mesh(new CylinderGeometry(.12, .12, .95, 6), goldBody);
+		shaft.rotation.x = Math.PI / 2;
+		const spear = new Mesh(new ConeGeometry(.24, .82, 5), sunMat);
+		spear.rotation.x = Math.PI / 2;
+		spear.position.z = .62;
+		const halo = new Mesh(new TorusGeometry(.46, .08, 6, 16), sunMat);
+		halo.position.z = .18;
+		g.add(shaft, spear, halo);
+		g.userData.spinPart = halo;
+		return g;
+	}
+	if (hookKind === "phantom_hook") {
+		const ghostMat = new MeshStandardMaterial({
+			color: 0x99f6e4,
+			emissive: 1357990,
+			emissiveIntensity: 1.45,
+			roughness: .14,
+			transparent: true,
+			opacity: .92
+		});
+		const darkMetal = new MeshStandardMaterial({
+			color: 988970,
+			metalness: .8,
+			roughness: .3
+		});
+		const hub = new Mesh(new OctahedronGeometry(.3, 0), darkMetal);
+		const crescent = new Mesh(new TorusGeometry(.48, .1, 6, 14, Math.PI * 1.35), ghostMat);
+		crescent.rotation.x = Math.PI / 2;
+		crescent.rotation.z = -Math.PI * .18;
+		crescent.position.z = .28;
+		g.add(hub, crescent);
+		g.userData.spinPart = crescent;
 		return g;
 	}
 	const iron = new MeshStandardMaterial({
@@ -58103,7 +59109,7 @@ function createSpecialWeaponModel(weaponId) {
 		tip.rotation.x = Math.PI / 2;
 		tip.position.set(0, 0, 1.56);
 		pivot.add(hilt, guard, blade, tip);
-	} else {
+	} else if (weaponId === "shadow_scimitar") {
 		const shadowEdge = new MeshStandardMaterial({
 			color: 0xe9d5ff,
 			emissive: 9647082,
@@ -58121,6 +59127,88 @@ function createSpecialWeaponModel(weaponId) {
 		seg2.position.set(.26, 0, .92);
 		seg2.rotation.y = .34;
 		pivot.add(hilt, guard, seg1, seg2);
+	} else if (weaponId === "solar_halberd") {
+		const sunEdge = new MeshStandardMaterial({
+			color: 0xfef08a,
+			emissive: 0xf59e0b,
+			emissiveIntensity: 1.45,
+			roughness: .14
+		});
+		const shaft = new Mesh(new CylinderGeometry(.09, .1, 2.55, 6), goldMat);
+		shaft.rotation.x = Math.PI / 2;
+		const axeBlade = new Mesh(new BoxGeometry(.92, .14, .78), sunEdge);
+		axeBlade.position.set(.26, 0, .88);
+		const spearTip = new Mesh(new ConeGeometry(.2, .72, 4), sunEdge);
+		spearTip.rotation.x = Math.PI / 2;
+		spearTip.position.set(0, 0, 1.48);
+		pivot.add(shaft, axeBlade, spearTip);
+	} else if (weaponId === "railgun_x") {
+		const cyanCore = new MeshStandardMaterial({
+			color: 0xa5f3fc,
+			emissive: 440020,
+			emissiveIntensity: 1.5,
+			roughness: .12
+		});
+		const body = new Mesh(new BoxGeometry(.36, .38, 1), darkIronMat);
+		body.position.set(0, .04, -.82);
+		const railL = new Mesh(new BoxGeometry(.11, .18, 2), steelMat);
+		railL.position.set(-.15, .08, .42);
+		const railR = railL.clone();
+		railR.position.x = .15;
+		const beamCore = new Mesh(new BoxGeometry(.11, .11, 1.94), cyanCore);
+		beamCore.position.set(0, .08, .44);
+		pivot.add(body, railL, railR, beamCore);
+	} else if (weaponId === "void_greatsword") {
+		const voidGlow = new MeshStandardMaterial({
+			color: 0xd8b4fe,
+			emissive: 8141549,
+			emissiveIntensity: 1.5,
+			roughness: .15
+		});
+		const hilt = new Mesh(new BoxGeometry(.15, .15, .64), darkIronMat);
+		hilt.position.set(0, 0, -1.24);
+		const guard = new Mesh(new BoxGeometry(1.04, .24, .24), voidGlow);
+		guard.position.set(0, 0, -.88);
+		const bladeL = new Mesh(new BoxGeometry(.15, .11, 2.35), darkIronMat);
+		bladeL.position.set(-.15, 0, .42);
+		const bladeR = bladeL.clone();
+		bladeR.position.x = .15;
+		const core = new Mesh(new BoxGeometry(.16, .14, 2.24), voidGlow);
+		core.position.set(0, 0, .46);
+		pivot.add(hilt, guard, bladeL, bladeR, core);
+	} else if (weaponId === "tesla_cannon") {
+		const arcMat = new MeshStandardMaterial({
+			color: 0xbae6fd,
+			emissive: 165063,
+			emissiveIntensity: 1.55,
+			roughness: .12
+		});
+		const chassis = new Mesh(new BoxGeometry(.42, .4, 1.08), darkIronMat);
+		chassis.position.set(0, .04, -.78);
+		const barrel = new Mesh(new CylinderGeometry(.15, .2, 1.42, 8), steelMat);
+		barrel.rotation.x = Math.PI / 2;
+		barrel.position.set(0, .08, .24);
+		const coil1 = new Mesh(new TorusGeometry(.26, .055, 6, 12), goldMat);
+		coil1.position.set(0, .08, .06);
+		const coil2 = coil1.clone();
+		coil2.position.z = .48;
+		const orb = new Mesh(new OctahedronGeometry(.24, 1), arcMat);
+		orb.position.set(0, .08, 1.04);
+		pivot.add(chassis, barrel, coil1, coil2, orb);
+	} else {
+		const plasmaRed = new MeshStandardMaterial({
+			color: 0xfca5a5,
+			emissive: 0xef4444,
+			emissiveIntensity: 1.5,
+			roughness: .15
+		});
+		const engine = new Mesh(new BoxGeometry(.46, .44, .84), darkIronMat);
+		engine.position.set(0, .06, -.86);
+		const bar = new Mesh(new BoxGeometry(.16, .36, 1.88), steelMat);
+		bar.position.set(0, .04, .4);
+		const teeth = new Mesh(new BoxGeometry(.2, .46, 1.82), plasmaRed);
+		teeth.position.set(0, .04, .44);
+		pivot.add(engine, bar, teeth);
 	}
 	pivot.rotation.set(-.28, .45, .35);
 	pivot.scale.setScalar(.95);
@@ -58193,6 +59281,92 @@ function createArmorPreviewModel(armorId) {
 	root.scale.setScalar(.95);
 	return root;
 }
+/**
+* Detailed 3D Multi-Part Fighter Jet Model for World War Air Raid Bombardment Waves!
+* Features swept delta wings, twin tail stabilizers, glass cockpit canopy, under-wing bombs & twin afterburners.
+*/
+function createFighterJetModel() {
+	const jet = new Group();
+	const hullMat = new MeshPhysicalMaterial({
+		color: 4674921,
+		roughness: .32,
+		metalness: .78,
+		clearcoat: .6,
+		clearcoatRoughness: .2
+	});
+	const camoTrimMat = new MeshStandardMaterial({
+		color: 4149042,
+		roughness: .55,
+		metalness: .42
+	});
+	const darkMetal = new MeshStandardMaterial({
+		color: 1976635,
+		roughness: .38,
+		metalness: .85
+	});
+	const glassMat = new MeshPhysicalMaterial({
+		color: 3718648,
+		emissive: 165063,
+		emissiveIntensity: .35,
+		roughness: .08,
+		metalness: .18,
+		clearcoat: 1
+	});
+	const burnerMat = new MeshStandardMaterial({
+		color: 0xfef08a,
+		emissive: 0xf97316,
+		emissiveIntensity: 2.2,
+		roughness: .15
+	});
+	const wingMarkMat = new MeshStandardMaterial({
+		color: 0xdc2626,
+		emissive: 0x991b1b,
+		emissiveIntensity: .35,
+		roughness: .4
+	});
+	const fuselage = new Mesh(new BoxGeometry(1.5, 1.05, 8.2), hullMat);
+	fuselage.castShadow = true;
+	const nose = new Mesh(new ConeGeometry(.78, 2.8, 6), darkMetal);
+	nose.rotation.x = Math.PI / 2;
+	nose.position.set(0, -.04, 5.4);
+	nose.castShadow = true;
+	const cockpit = new Mesh(new BoxGeometry(.92, .58, 2.4), glassMat);
+	cockpit.position.set(0, .68, 1.85);
+	const wingCenter = new Mesh(new BoxGeometry(11.4, .24, 2.8), camoTrimMat);
+	wingCenter.position.set(0, -.1, -.5);
+	wingCenter.castShadow = true;
+	const wingFront = new Mesh(new BoxGeometry(7.8, .22, 1.9), hullMat);
+	wingFront.position.set(0, -.08, 1.15);
+	const stripeL = new Mesh(new BoxGeometry(1.2, .27, .9), wingMarkMat);
+	stripeL.position.set(-4, -.09, -.5);
+	const stripeR = stripeL.clone();
+	stripeR.position.x = 4;
+	const tailWing = new Mesh(new BoxGeometry(5.2, .2, 1.5), hullMat);
+	tailWing.position.set(0, .05, -3.55);
+	const finL = new Mesh(new BoxGeometry(.2, 1.85, 1.75), camoTrimMat);
+	finL.position.set(-1.15, .95, -3.2);
+	finL.rotation.z = .24;
+	const finR = finL.clone();
+	finR.position.x = 1.15;
+	finR.rotation.z = -.24;
+	const nozzleL = new Mesh(new CylinderGeometry(.36, .42, .85, 8).rotateX(Math.PI / 2), darkMetal);
+	nozzleL.position.set(-.46, -.05, -4.35);
+	const nozzleR = nozzleL.clone();
+	nozzleR.position.x = .46;
+	const flameL = new Mesh(new ConeGeometry(.32, 2.2, 8).rotateX(-Math.PI / 2), burnerMat);
+	flameL.position.set(-.46, -.05, -5.65);
+	flameL.name = "afterburnerL";
+	const flameR = flameL.clone();
+	flameR.position.x = .46;
+	flameR.name = "afterburnerR";
+	const bombL = new Mesh(new CylinderGeometry(.18, .22, 1.45, 8).rotateX(Math.PI / 2), darkMetal);
+	bombL.position.set(-2.4, -.46, .1);
+	const bombR = bombL.clone();
+	bombR.position.x = 2.4;
+	jet.add(fuselage, nose, cockpit, wingCenter, wingFront, stripeL, stripeR, tailWing, finL, finR, nozzleL, nozzleR, flameL, flameR, bombL, bombR);
+	jet.scale.setScalar(1.35);
+	return jet;
+}
 // src/components/HeroPreviewCanvas.tsx
 function detectSoftwareGl$2() {
 	try {
@@ -58233,9 +59407,9 @@ function HeroPreviewCanvas({ customHero, equippedWeapon = "none", equippedArmor 
 		renderer.outputColorSpace = SRGBColorSpace;
 		renderer.toneMapping = 4;
 		renderer.toneMappingExposure = 1.12;
-		renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
+		renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
 		renderer.shadowMap.enabled = !isSoftwareGl;
-		renderer.shadowMap.type = 1;
+		renderer.shadowMap.type = 2;
 		const width = Math.max(180, container.clientWidth || 260);
 		const height = Math.max(180, container.clientHeight || 240);
 		renderer.setSize(width, height);
@@ -58257,7 +59431,7 @@ function HeroPreviewCanvas({ customHero, equippedWeapon = "none", equippedArmor 
 		const key = new DirectionalLight(0xfff5e0, 1.65);
 		key.position.set(4.5, 7.5, 5.5);
 		key.castShadow = !isSoftwareGl;
-		key.shadow.mapSize.set(512, 512);
+		key.shadow.mapSize.set(1024, 1024);
 		key.shadow.camera.near = 1;
 		key.shadow.camera.far = 20;
 		key.shadow.camera.left = -3;
@@ -58538,7 +59712,7 @@ var ShopShowcaseCanvas = ({ item, titleFa, subtitleFa, badgeTextFa, accentHex })
 		renderer.outputColorSpace = SRGBColorSpace;
 		renderer.toneMapping = 4;
 		renderer.toneMappingExposure = 1.28;
-		renderer.setPixelRatio(isSoftware ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
+		renderer.setPixelRatio(isSoftware ? 1 : Math.min(window.devicePixelRatio || 1, 2));
 		const w = host.clientWidth || 320;
 		const h = host.clientHeight || 200;
 		renderer.setSize(w, h);
@@ -59033,12 +60207,12 @@ function ShopModal({ open, initialTab = "skins", account, currentHeroStyle, onCl
 						},
 						{
 							id: "weapons",
-							label: "۱۱ سلاح",
+							label: "۱۶ سلاح",
 							icon: Swords
 						},
 						{
 							id: "hooks",
-							label: "۸ قلاب",
+							label: "۱۱ قلاب",
 							icon: Anchor
 						},
 						{
@@ -60239,7 +61413,13 @@ var ALL_HERO_STYLES = [
 	"shahin",
 	"gholam",
 	"parisa",
-	"pir_jadoo"
+	"pir_jadoo",
+	"cyrus",
+	"bahram",
+	"soghra",
+	"simorgh",
+	"zahhak",
+	"arash"
 ];
 var BASE_HP = 700;
 var BASE_STAMINA = 110;
@@ -60295,12 +61475,22 @@ var GameSimulation = class {
 		this.safeZones = [];
 		this.projectiles = [];
 		this.turret = null;
+		this.strikes = [];
+		this.airRaidWave = null;
 		this.pendingEvents = [];
 		this.nextEventId = 1;
 		this.nextDropId = 1;
 		this.nextHookId = 1;
 		this.nextProjId = 1;
 		this.nextTurretId = 1;
+		this.nextStrikeId = 1;
+		this.airRaidWaveTriggered = [false, false];
+		this.jetBombQueue = [];
+		this.mortarQueue = [];
+		this.jetStartX = -96;
+		this.jetStartZ = -24;
+		this.jetEndX = 96;
+		this.jetEndZ = 24;
 		this.inputs = /* @__PURE__ */ new Map();
 		this.bleedState = /* @__PURE__ */ new Map();
 		this.burnState = /* @__PURE__ */ new Map();
@@ -60340,7 +61530,7 @@ var GameSimulation = class {
 			id: this.nextEventId++
 		});
 	}
-	initOffline(playerName, playerStyle, difficulty = "normal", realm = "glacier", loadout, teamSize = 2) {
+	initOffline(playerName, playerStyle, difficulty = "normal", realm = "glacier", loadout, teamSize = 4) {
 		this.difficulty = difficulty;
 		const preset = getHeroPreset(playerStyle, loadout?.customHero);
 		const human = {
@@ -60354,7 +61544,7 @@ var GameSimulation = class {
 		if (loadout) this.applyFighterLoadout(human.id, playerStyle, human.name, loadout, true);
 		return human.id;
 	}
-	initMatch(humanPlayers, realm = "glacier", teamSize = 2) {
+	initMatch(humanPlayers, realm = "glacier", teamSize = 4) {
 		this.tick = 0;
 		this.realm = realm;
 		this.timeRemaining = 360;
@@ -60376,6 +61566,11 @@ var GameSimulation = class {
 		this.hooks = [];
 		this.animals = [];
 		this.traps = [];
+		this.strikes = [];
+		this.airRaidWave = null;
+		this.airRaidWaveTriggered = [false, false];
+		this.jetBombQueue = [];
+		this.mortarQueue = [];
 		this.safeZones = [
 			{
 				id: "safe_n",
@@ -60419,7 +61614,7 @@ var GameSimulation = class {
 		this.petCooldowns.clear();
 		this.centerTickAccum = 0;
 		this.rngSeed = Date.now() & 0xfffffff || 4242;
-		const initClearDur = 14 + Math.floor(this.rand() * 8);
+		const initClearDur = realm === "world_war" ? 10 : 12 + Math.floor(this.rand() * 7);
 		this.weather = {
 			kind: "clear",
 			timeLeft: initClearDur,
@@ -60428,7 +61623,7 @@ var GameSimulation = class {
 			windDirX: .85,
 			windDirZ: .52
 		};
-		const safeTeamSize = Math.max(1, Math.min(5, Math.floor(teamSize || 2)));
+		const safeTeamSize = Math.max(1, Math.min(5, Math.floor(teamSize || 4)));
 		this.killGoal = safeTeamSize * 10;
 		const bluePlayers = humanPlayers.filter((p) => p.team === "blue").slice(0, safeTeamSize);
 		const redPlayers = humanPlayers.filter((p) => p.team === "red").slice(0, safeTeamSize);
@@ -60988,6 +62183,88 @@ var GameSimulation = class {
 				z: 34
 			}
 		];
+		else if (this.realm === "world_war") spots = [
+			{
+				kind: "war_soldier",
+				x: -26,
+				z: -22
+			},
+			{
+				kind: "war_soldier",
+				x: 26,
+				z: 22
+			},
+			{
+				kind: "war_soldier",
+				x: -26,
+				z: 22
+			},
+			{
+				kind: "war_soldier",
+				x: 26,
+				z: -22
+			},
+			{
+				kind: "war_soldier",
+				x: -18,
+				z: 38
+			},
+			{
+				kind: "war_soldier",
+				x: 18,
+				z: -38
+			},
+			{
+				kind: "war_soldier",
+				x: -36,
+				z: 10
+			},
+			{
+				kind: "war_soldier",
+				x: 36,
+				z: -10
+			},
+			{
+				kind: "war_soldier",
+				x: 0,
+				z: -34
+			},
+			{
+				kind: "war_soldier",
+				x: 0,
+				z: 34
+			},
+			{
+				kind: "war_soldier",
+				x: -14,
+				z: -12
+			},
+			{
+				kind: "war_soldier",
+				x: 14,
+				z: 12
+			},
+			{
+				kind: "war_soldier",
+				x: -14,
+				z: 12
+			},
+			{
+				kind: "war_soldier",
+				x: 14,
+				z: -12
+			},
+			{
+				kind: "war_soldier",
+				x: -42,
+				z: -24
+			},
+			{
+				kind: "war_soldier",
+				x: 42,
+				z: 24
+			}
+		];
 		else spots = [
 			{
 				kind: "polar_bear",
@@ -61040,6 +62317,27 @@ var GameSimulation = class {
 				z: 34
 			}
 		];
+		if (this.realm !== "world_war") {
+			const extraKind = spots[0].kind;
+			const altKind = spots[Math.min(spots.length - 1, 6)].kind;
+			spots.push({
+				kind: extraKind,
+				x: -15,
+				z: -14
+			}, {
+				kind: extraKind,
+				x: 15,
+				z: 14
+			}, {
+				kind: altKind,
+				x: -42,
+				z: -26
+			}, {
+				kind: altKind,
+				x: 42,
+				z: 26
+			});
+		}
 		spots.forEach((spot, idx) => {
 			const cfg = this.getNpcConfig(spot.kind);
 			const toughHp = Math.round(cfg.maxHp * 1.2);
@@ -61138,6 +62436,13 @@ var GameSimulation = class {
 				attackPower: 39,
 				sudoReward: 92,
 				radius: 1.65
+			};
+			case "war_soldier": return {
+				nameFa: "سرباز خط مقدم",
+				maxHp: 355,
+				attackPower: 33,
+				sudoReward: 78,
+				radius: 1.28
 			};
 			case "yeti": return {
 				nameFa: "غارنشین یخی",
@@ -61677,6 +62982,38 @@ var GameSimulation = class {
 				z: -24
 			}
 		];
+		else if (this.realm === "world_war") spots = [
+			{
+				kind: "fox",
+				x: -30,
+				z: -22
+			},
+			{
+				kind: "fox",
+				x: 30,
+				z: 22
+			},
+			{
+				kind: "fox",
+				x: -26,
+				z: 26
+			},
+			{
+				kind: "fox",
+				x: 26,
+				z: -26
+			},
+			{
+				kind: "rabbit",
+				x: -42,
+				z: 12
+			},
+			{
+				kind: "rabbit",
+				x: 42,
+				z: -12
+			}
+		];
 		else spots = [
 			{
 				kind: "polar_bear",
@@ -61985,6 +63322,18 @@ var GameSimulation = class {
 			[-22, -32],
 			[22, 32]
 		].forEach(([x, z]) => pushTrap("lightning_coil", x, z, 2.75));
+		else if (this.realm === "world_war") [
+			[-16, -12],
+			[16, 12],
+			[-16, 12],
+			[16, -12],
+			[0, -22],
+			[0, 22],
+			[-30, -6],
+			[30, 6],
+			[-22, -32],
+			[22, 32]
+		].forEach(([x, z]) => pushTrap("mortar_mine", x, z, 3.2));
 	}
 	setInput(fighterId, input) {
 		const prev = this.inputs.get(fighterId);
@@ -62079,6 +63428,7 @@ var GameSimulation = class {
 		this.updateDrops(clampedDt);
 		this.updateCenterControl(clampedDt);
 		this.updateWeather(clampedDt);
+		this.updateBombardment(clampedDt);
 		if (this.teamKills.blue >= this.killGoal || this.teamSudo.blue >= 3e3) this.winner = "blue";
 		else if (this.teamKills.red >= this.killGoal || this.teamSudo.red >= 3e3) this.winner = "red";
 		else if (this.timeRemaining <= 0) {
@@ -62095,8 +63445,12 @@ var GameSimulation = class {
 		if (this.realm === "volcano") return "ash_rain";
 		if (this.realm === "desert") return "sandstorm";
 		if (this.realm === "storm_temple") return "thunderstorm";
+		if (this.realm === "world_war") {
+			const r = this.rand();
+			return r < .55 ? "rain" : r < .85 ? "thunderstorm" : "ash_rain";
+		}
 		if (this.realm === "crystal_forest") return this.rand() < .78 ? "rain" : "wind";
-		return this.rand() < .62 ? "wind" : "rain";
+		return this.rand() < .52 ? "rain" : "wind";
 	}
 	updateWeather(dt) {
 		this.weather.timeLeft -= dt;
@@ -62775,6 +64129,52 @@ var GameSimulation = class {
 						actorId: f.id,
 						team: f.team
 					});
+				} else if (sw?.id === "railgun_x") {
+					const spd = 62;
+					this.projectiles.push({
+						id: `proj_${this.nextProjId++}`,
+						ownerId: f.id,
+						kind: "sniper_beam",
+						team: f.team,
+						x: f.x + fx * 1.45,
+						z: f.z + fz * 1.45,
+						vx: fx * spd,
+						vz: fz * spd,
+						damage: Math.round(f.attackPower * sw.damageMultiplier),
+						life: .6,
+						facing: f.facing,
+						piercing: true
+					});
+					this.emitEvent({
+						type: "thunder_strike",
+						x: f.x + fx * 1.35,
+						z: f.z + fz * 1.35,
+						actorId: f.id,
+						team: f.team
+					});
+				} else if (sw?.id === "tesla_cannon") {
+					const spd = 34;
+					this.projectiles.push({
+						id: `proj_${this.nextProjId++}`,
+						ownerId: f.id,
+						kind: "arcane_bolt",
+						team: f.team,
+						x: f.x + fx * 1.35,
+						z: f.z + fz * 1.35,
+						vx: fx * spd,
+						vz: fz * spd,
+						damage: Math.round(f.attackPower * sw.damageMultiplier),
+						life: .64,
+						splashRadius: 3.4,
+						facing: f.facing
+					});
+					this.emitEvent({
+						type: "thunder_strike",
+						x: f.x + fx * 1.35,
+						z: f.z + fz * 1.35,
+						actorId: f.id,
+						team: f.team
+					});
 				} else if (!sw && weapon === "rifle") {
 					const spd = 44;
 					this.projectiles.push({
@@ -63144,6 +64544,175 @@ var GameSimulation = class {
 					facing: ang
 				});
 			}
+		} else if (effectiveStyle === "cyrus") {
+			f.swingTimer = .4;
+			f.swingCombo = 2;
+			f.stamina = Math.min(f.maxStamina, f.stamina + 25);
+			const spd = 33;
+			for (const off of [
+				-.25,
+				0,
+				.25
+			]) {
+				const ang = f.facing + off;
+				const bx = Math.sin(ang);
+				const bz = Math.cos(ang);
+				this.projectiles.push({
+					id: `proj_${this.nextProjId++}`,
+					ownerId: f.id,
+					kind: "plasma_wave",
+					team: f.team,
+					x: f.x + bx * 1.4,
+					z: f.z + bz * 1.4,
+					vx: bx * spd,
+					vz: bz * spd,
+					damage: Math.round(f.attackPower * 1.55),
+					life: .55,
+					facing: ang
+				});
+			}
+		} else if (effectiveStyle === "bahram") {
+			f.swingTimer = .34;
+			f.hasteTimer = Math.max(f.hasteTimer, 2.2);
+			const spd = 54;
+			for (const off of [
+				-.14,
+				0,
+				.14
+			]) {
+				const ang = f.facing + off;
+				const bx = Math.sin(ang);
+				const bz = Math.cos(ang);
+				this.projectiles.push({
+					id: `proj_${this.nextProjId++}`,
+					ownerId: f.id,
+					kind: "sniper_beam",
+					team: f.team,
+					x: f.x + bx * 1.4,
+					z: f.z + bz * 1.4,
+					vx: bx * spd,
+					vz: bz * spd,
+					damage: Math.round(f.attackPower * 1.35),
+					life: .62,
+					facing: ang,
+					piercing: false
+				});
+			}
+		} else if (effectiveStyle === "soghra") {
+			f.smashTimer = .5;
+			const spd = 30;
+			for (const off of [-.22, .22]) {
+				const ang = f.facing + off;
+				const bx = Math.sin(ang);
+				const bz = Math.cos(ang);
+				this.projectiles.push({
+					id: `proj_${this.nextProjId++}`,
+					ownerId: f.id,
+					kind: "cleaver_proj",
+					team: f.team,
+					x: f.x + bx * 1.35,
+					z: f.z + bz * 1.35,
+					vx: bx * spd,
+					vz: bz * spd,
+					damage: Math.round(f.attackPower * 1.7),
+					life: .68,
+					splashRadius: 3.8,
+					facing: ang
+				});
+			}
+		} else if (effectiveStyle === "simorgh") {
+			f.smashTimer = .56;
+			f.hp = Math.min(f.maxHp, f.hp + Math.round(f.maxHp * .12));
+			const spd = 33;
+			for (let i = 0; i < 6; i++) {
+				const ang = f.facing + i / 6 * Math.PI * 2;
+				const bx = Math.sin(ang);
+				const bz = Math.cos(ang);
+				this.projectiles.push({
+					id: `proj_${this.nextProjId++}`,
+					ownerId: f.id,
+					kind: "flame_bolt",
+					team: f.team,
+					x: f.x + bx * 1.4,
+					z: f.z + bz * 1.4,
+					vx: bx * spd,
+					vz: bz * spd,
+					damage: Math.round(f.attackPower * 1.65),
+					life: .62,
+					splashRadius: 3.4,
+					facing: ang
+				});
+			}
+		} else if (effectiveStyle === "zahhak") {
+			f.swingTimer = .44;
+			f.swingCombo = 2;
+			this.projectiles.push({
+				id: `proj_${this.nextProjId++}`,
+				ownerId: f.id,
+				kind: "magma_ball",
+				team: f.team,
+				x: f.x + fx * 1.5,
+				z: f.z + fz * 1.5,
+				vx: fx * 26,
+				vz: fz * 26,
+				damage: Math.round(f.attackPower * 1.85),
+				life: .78,
+				splashRadius: 5,
+				facing: f.facing
+			});
+			for (const off of [-.32, .32]) {
+				const ang = f.facing + off;
+				const bx = Math.sin(ang);
+				const bz = Math.cos(ang);
+				this.projectiles.push({
+					id: `proj_${this.nextProjId++}`,
+					ownerId: f.id,
+					kind: "arcane_bolt",
+					team: f.team,
+					x: f.x + bx * 1.35,
+					z: f.z + bz * 1.35,
+					vx: bx * 34,
+					vz: bz * 34,
+					damage: Math.round(f.attackPower * 1.25),
+					life: .64,
+					facing: ang
+				});
+			}
+		} else if (effectiveStyle === "arash") {
+			f.swingTimer = .36;
+			const spd = 62;
+			this.projectiles.push({
+				id: `proj_${this.nextProjId++}`,
+				ownerId: f.id,
+				kind: "sniper_beam",
+				team: f.team,
+				x: f.x + fx * 1.45,
+				z: f.z + fz * 1.45,
+				vx: fx * spd,
+				vz: fz * spd,
+				damage: Math.round(f.attackPower * 2.05),
+				life: .78,
+				facing: f.facing,
+				piercing: true
+			});
+			for (const off of [-.18, .18]) {
+				const ang = f.facing + off;
+				const bx = Math.sin(ang);
+				const bz = Math.cos(ang);
+				this.projectiles.push({
+					id: `proj_${this.nextProjId++}`,
+					ownerId: f.id,
+					kind: "arcane_bolt",
+					team: f.team,
+					x: f.x + bx * 1.3,
+					z: f.z + bz * 1.3,
+					vx: bx * 44,
+					vz: bz * 44,
+					damage: Math.round(f.attackPower * 1.15),
+					life: .56,
+					facing: ang
+				});
+			}
 		} else {
 			f.smashTimer = .62;
 			this.performAttack(f, true);
@@ -63196,15 +64765,21 @@ var GameSimulation = class {
 				target.vz += nz * knockback;
 				if (isSmash) target.stunTimer = Math.max(target.stunTimer, .55);
 			}
-			if (sw?.id === "inferno_blade") {
-				target.burnTimer = Math.max(target.burnTimer, 2.2);
+			if (sw?.id === "inferno_blade" || sw?.id === "solar_halberd") {
+				target.burnTimer = Math.max(target.burnTimer, 2.5);
 				this.burnState.set(target.id, {
 					ownerId: attacker.id,
 					accum: 0
 				});
 			} else if (sw?.id === "frostbite_claymore") target.slowTimer = Math.max(target.slowTimer ?? 0, 2);
-			else if (sw?.id === "shadow_scimitar") {
-				target.bleedTimer = Math.max(target.bleedTimer, 2.4);
+			else if (sw?.id === "void_greatsword") {
+				target.slowTimer = Math.max(target.slowTimer ?? 0, 2.2);
+				if (target.berserkTimer <= 0) {
+					target.vx -= nx * 6.5;
+					target.vz -= nz * 6.5;
+				}
+			} else if (sw?.id === "shadow_scimitar" || sw?.id === "cyber_chainsaw") {
+				target.bleedTimer = Math.max(target.bleedTimer, 2.6);
 				this.bleedState.set(target.id, {
 					ownerId: attacker.id,
 					accum: 0
@@ -63212,6 +64787,7 @@ var GameSimulation = class {
 			}
 			landedAny = true;
 			if (sw?.id === "vampire_scythe") totalLifesteal += Math.max(6, Math.round(dealtDamage * .14));
+			else if (sw?.id === "cyber_chainsaw") totalLifesteal += Math.max(5, Math.round(dealtDamage * .1));
 			const word = isSmash ? COMIC_SMASH_WORDS[Math.floor(this.rand() * COMIC_SMASH_WORDS.length)] : COMIC_HIT_WORDS[Math.floor(this.rand() * COMIC_HIT_WORDS.length)];
 			this.emitEvent({
 				type: "hit",
@@ -63606,7 +65182,7 @@ var GameSimulation = class {
 	handleNpcDefeated(killer, npc) {
 		npc.alive = false;
 		npc.windupTimer = 0;
-		npc.respawnTimer = npc.kind === "yeti" ? 28 : npc.kind === "snowman" ? 20 : 15;
+		npc.respawnTimer = npc.kind === "yeti" ? 18 : npc.kind === "snowman" ? 13 : 9.5;
 		killer.npcKills++;
 		this.grantSplitSudo(killer, npc.sudoReward, "npc_killed", npc.x, npc.z, {
 			targetId: npc.id,
@@ -63616,7 +65192,7 @@ var GameSimulation = class {
 	handleFighterDefeated(killer, victim) {
 		victim.alive = false;
 		victim.hp = 0;
-		victim.respawnTimer = 4.5;
+		victim.respawnTimer = 3.2;
 		victim.stunTimer = 0;
 		killer.kills++;
 		this.teamKills[killer.team]++;
@@ -63625,16 +65201,16 @@ var GameSimulation = class {
 		this.teamSudo[victim.team] = Math.max(0, this.teamSudo[victim.team] - Math.floor(stolen * .5));
 		const instantBounty = 34 + Math.floor(stolen * .45);
 		this.grantSplitSudo(killer, instantBounty, "player_killed", victim.x, victim.z, { targetId: victim.id });
-		const coinCount = 3;
-		const perCoin = Math.max(8, Math.floor((stolen * .55 + 18) / coinCount));
+		const coinCount = 5;
+		const perCoin = Math.max(8, Math.floor((stolen * .55 + 24) / coinCount));
 		for (let i = 0; i < coinCount; i++) {
 			const a = Math.PI * 2 * i / coinCount + this.rand() * .6;
 			this.drops.push({
 				id: `drop_${this.nextDropId++}`,
 				x: victim.x,
 				z: victim.z,
-				vx: Math.cos(a) * (7 + this.rand() * 4),
-				vz: Math.sin(a) * (7 + this.rand() * 4),
+				vx: Math.cos(a) * (8.5 + this.rand() * 4.5),
+				vz: Math.sin(a) * (8.5 + this.rand() * 4.5),
 				amount: perCoin,
 				age: 0,
 				fromTeam: victim.team
@@ -63889,6 +65465,40 @@ var GameSimulation = class {
 									other.stunTimer = Math.max(other.stunTimer, .7);
 								}
 							}
+						} else if (h.hookKind === "gravity_hook") {
+							comic = "سیاه‌چاله! 🌌";
+							const crushDmg = Math.round(owner.attackPower * .55);
+							for (const other of this.fighters) {
+								if (other.id === target.id || !other.alive || other.team === h.team || other.invulnTimer > 0) continue;
+								if (distSq(target.x, target.z, other.x, other.z) <= 6.4 * 6.4) {
+									const pdx = target.x - other.x;
+									const pdz = target.z - other.z;
+									const pd = Math.max(.1, Math.hypot(pdx, pdz));
+									other.vx += pdx / pd * 22;
+									other.vz += pdz / pd * 22;
+									other.hp -= this.applyArmorDefense(other, crushDmg, owner);
+									other.stunTimer = Math.max(other.stunTimer, 1);
+									if (other.hp <= 0) this.handleFighterDefeated(owner, other);
+								}
+							}
+						} else if (h.hookKind === "solar_hook") {
+							comic = "نیزه خورشید! ☀️";
+							target.burnTimer = Math.max(target.burnTimer, 4);
+							this.burnState.set(target.id, {
+								ownerId: owner.id,
+								accum: 0
+							});
+							const healAmt = Math.round(owner.maxHp * .12);
+							owner.hp = Math.min(owner.maxHp, owner.hp + healAmt);
+						} else if (h.hookKind === "phantom_hook") {
+							comic = "شکار شبح! 👻";
+							target.bleedTimer = Math.max(target.bleedTimer, 4.5);
+							target.crippledTimer = Math.max(target.crippledTimer, 3.5);
+							this.bleedState.set(target.id, {
+								ownerId: owner.id,
+								accum: 0
+							});
+							owner.hasteTimer = Math.max(owner.hasteTimer, 2.2);
 						}
 						this.emitEvent({
 							type: "hook_hit",
@@ -64740,6 +66350,21 @@ var GameSimulation = class {
 				}
 			}
 			if (triggered) {
+				if (trap.kind === "mortar_mine") {
+					trap.armed = false;
+					trap.cooldown = 12;
+					this.strikes.push({
+						id: `strike_${this.nextStrikeId++}`,
+						kind: "mortar",
+						x: trap.x,
+						z: trap.z,
+						radius: 4.3,
+						delay: 2,
+						maxDelay: 2,
+						waveNumber: this.airRaidWaveTriggered[1] ? 2 : 1
+					});
+					continue;
+				}
 				const isGrave = trap.kind === "grave";
 				const isCoil = trap.kind === "lightning_coil";
 				trap.armed = false;
@@ -64775,7 +66400,7 @@ var GameSimulation = class {
 						if (f.hp <= 0) {
 							f.alive = false;
 							f.hp = 0;
-							f.respawnTimer = 4.2;
+							f.respawnTimer = 3.2;
 							this.emitEvent({
 								type: "player_killed",
 								x: f.x,
@@ -64786,6 +66411,185 @@ var GameSimulation = class {
 					}
 				}
 			}
+		}
+	}
+	launchWorldWarWave(waveNumber) {
+		const angle = waveNumber === 1 ? .32 : Math.PI - .38;
+		const span = 104;
+		this.jetStartX = -Math.cos(angle) * span;
+		this.jetStartZ = -Math.sin(angle) * span;
+		this.jetEndX = Math.cos(angle) * span;
+		this.jetEndZ = Math.sin(angle) * span;
+		const jetFacing = Math.atan2(this.jetEndX - this.jetStartX, this.jetEndZ - this.jetStartZ);
+		this.airRaidWave = {
+			wave: waveNumber,
+			active: true,
+			jetX: this.jetStartX,
+			jetZ: this.jetStartZ,
+			jetAngle: jetFacing,
+			jetY: 22,
+			progress: 0
+		};
+		this.emitEvent({
+			type: "air_raid_wave",
+			x: 0,
+			z: 0,
+			waveNumber,
+			comicWord: waveNumber === 1 ? "موج اول بمباران جنگنده و خمپاره! ✈️💣" : "موج دوم بمباران سنگین جنگنده‌ها! ✈️🔥"
+		});
+		this.jetBombQueue = [];
+		const carpetCount = 6;
+		for (let i = 0; i < carpetCount; i++) {
+			const p = .24 + i / 5 * .52;
+			const lateral = (this.rand() - .5) * 14;
+			const perpX = -Math.sin(angle);
+			const perpZ = Math.cos(angle);
+			const bx = this.jetStartX + (this.jetEndX - this.jetStartX) * p + perpX * lateral;
+			const bz = this.jetStartZ + (this.jetEndZ - this.jetStartZ) * p + perpZ * lateral;
+			this.jetBombQueue.push({
+				fireAtProgress: p - .04,
+				x: clamp(bx, -54, 54),
+				z: clamp(bz, -54, 54),
+				waveNumber
+			});
+		}
+		const livingFighters = this.fighters.filter((f) => f.alive);
+		const mortarCount = 9;
+		for (let i = 0; i < mortarCount; i++) {
+			let mx = (this.rand() - .5) * 76;
+			let mz = (this.rand() - .5) * 76;
+			if (livingFighters.length > 0 && i < 6) {
+				const focus = livingFighters[i % livingFighters.length];
+				mx = focus.x + (this.rand() - .5) * 14;
+				mz = focus.z + (this.rand() - .5) * 14;
+			}
+			const dist = Math.hypot(mx, mz);
+			if (dist > 62) {
+				const sc = 62 / dist;
+				mx *= sc;
+				mz *= sc;
+			}
+			this.mortarQueue.push({
+				delayBeforeLaunch: .4 + i * .65,
+				x: mx,
+				z: mz,
+				waveNumber
+			});
+		}
+	}
+	updateBombardment(dt) {
+		if (this.realm === "world_war") {
+			const elapsed = 360 - this.timeRemaining;
+			if (!this.airRaidWaveTriggered[0] && elapsed >= 28) {
+				this.airRaidWaveTriggered[0] = true;
+				this.launchWorldWarWave(1);
+			} else if (!this.airRaidWaveTriggered[1] && elapsed >= 120) {
+				this.airRaidWaveTriggered[1] = true;
+				this.launchWorldWarWave(2);
+			}
+		}
+		if (this.airRaidWave && this.airRaidWave.active) {
+			this.airRaidWave.progress += dt * .145;
+			const p = this.airRaidWave.progress;
+			this.airRaidWave.jetX = this.jetStartX + (this.jetEndX - this.jetStartX) * p;
+			this.airRaidWave.jetZ = this.jetStartZ + (this.jetEndZ - this.jetStartZ) * p;
+			this.airRaidWave.jetY = 23 - Math.sin(Math.min(1, p) * Math.PI) * 5.5;
+			for (let i = this.jetBombQueue.length - 1; i >= 0; i--) {
+				const b = this.jetBombQueue[i];
+				if (p >= b.fireAtProgress) {
+					this.strikes.push({
+						id: `strike_${this.nextStrikeId++}`,
+						kind: "airstrike",
+						x: b.x,
+						z: b.z,
+						radius: 5,
+						delay: 2,
+						maxDelay: 2,
+						waveNumber: b.waveNumber
+					});
+					this.jetBombQueue.splice(i, 1);
+				}
+			}
+			if (p >= 1.08) {
+				this.airRaidWave.active = false;
+				this.airRaidWave = null;
+			}
+		}
+		for (let i = this.mortarQueue.length - 1; i >= 0; i--) {
+			const m = this.mortarQueue[i];
+			m.delayBeforeLaunch -= dt;
+			if (m.delayBeforeLaunch <= 0) {
+				this.strikes.push({
+					id: `strike_${this.nextStrikeId++}`,
+					kind: "mortar",
+					x: m.x,
+					z: m.z,
+					radius: 4.1,
+					delay: 2,
+					maxDelay: 2,
+					waveNumber: m.waveNumber
+				});
+				this.mortarQueue.splice(i, 1);
+			}
+		}
+		for (let i = this.strikes.length - 1; i >= 0; i--) {
+			const s = this.strikes[i];
+			s.delay -= dt;
+			if (s.delay > 0) continue;
+			const isAirstrike = s.kind === "airstrike";
+			const baseDmg = isAirstrike ? 148 : 118;
+			const knockForce = isAirstrike ? 24 : 18;
+			for (const f of this.fighters) {
+				if (!f.alive || f.invulnTimer > 0 || f.flyTimer > 0) continue;
+				const dx = f.x - s.x;
+				const dz = f.z - s.z;
+				const d = Math.hypot(dx, dz);
+				if (d <= s.radius) {
+					const falloff = 1 - d / s.radius * .35;
+					const dealt = this.applyArmorDefense(f, Math.round(baseDmg * falloff));
+					f.hp -= dealt;
+					f.hitFlashTimer = .34;
+					f.stunTimer = Math.max(f.stunTimer, isAirstrike ? .65 : .45);
+					const nx = d > .05 ? dx / d : 1;
+					const nz = d > .05 ? dz / d : 0;
+					f.vx += nx * knockForce * falloff;
+					f.vz += nz * knockForce * falloff;
+					if (f.hp <= 0) {
+						f.alive = false;
+						f.hp = 0;
+						f.respawnTimer = 3.2;
+						this.emitEvent({
+							type: "player_killed",
+							x: f.x,
+							z: f.z,
+							targetId: f.id
+						});
+					}
+				}
+			}
+			for (const npc of this.npcs) {
+				if (!npc.alive) continue;
+				const dx = npc.x - s.x;
+				const dz = npc.z - s.z;
+				if (Math.hypot(dx, dz) <= s.radius + npc.radius * .5) {
+					npc.hp -= Math.round(baseDmg * 1.15);
+					npc.hitFlashTimer = .25;
+					if (npc.hp <= 0) {
+						npc.alive = false;
+						npc.respawnTimer = 9.5;
+					}
+				}
+			}
+			this.emitEvent({
+				type: "bomb_impact",
+				x: s.x,
+				z: s.z,
+				bombKind: s.kind,
+				waveNumber: s.waveNumber,
+				radius: s.radius,
+				comicWord: isAirstrike ? "بمباران! 💥" : "خمپاره! 💣"
+			});
+			this.strikes.splice(i, 1);
 		}
 	}
 	updateAnimals(dt) {
@@ -65034,8 +66838,8 @@ var GameSimulation = class {
 		const d = Math.hypot(dx, dz);
 		const aimJitter = this.difficulty === "easy" ? (this.rand() - .5) * .28 : this.difficulty === "normal" ? (this.rand() - .5) * .14 : (this.rand() - .5) * .05;
 		const botWeapon = getHeroPreset(bot.style, bot.customHero).weapon;
-		const botIsRanged = botWeapon === "pistol" || botWeapon === "rifle" || botWeapon === "staff" || bot.specialWeaponId === "dragon_flamethrower" || bot.specialWeaponId === "frost_minigun" || bot.specialWeaponId === "hell_shotgun" || bot.specialWeaponId === "laser_sniper" || bot.specialWeaponId === "plasma_rpg";
-		if (d > (bot.specialWeaponId === "laser_sniper" || botWeapon === "rifle" ? 15.2 : bot.specialWeaponId === "hell_shotgun" ? 8.5 : botIsRanged ? 11.4 : targetRadius + 2.05)) {
+		const botIsRanged = botWeapon === "pistol" || botWeapon === "rifle" || botWeapon === "staff" || bot.specialWeaponId === "dragon_flamethrower" || bot.specialWeaponId === "frost_minigun" || bot.specialWeaponId === "hell_shotgun" || bot.specialWeaponId === "laser_sniper" || bot.specialWeaponId === "plasma_rpg" || bot.specialWeaponId === "railgun_x" || bot.specialWeaponId === "tesla_cannon";
+		if (d > (bot.specialWeaponId === "laser_sniper" || bot.specialWeaponId === "railgun_x" || botWeapon === "rifle" ? 15.2 : bot.specialWeaponId === "hell_shotgun" ? 8.5 : botIsRanged ? 11.4 : targetRadius + 2.05)) {
 			out.moveX = dx / Math.max(.1, d) * moveScale;
 			out.moveZ = dz / Math.max(.1, d) * moveScale;
 			out.aimAngle = Math.atan2(dx, dz) + aimJitter;
@@ -65087,6 +66891,8 @@ var GameSimulation = class {
 			safeZones: this.safeZones.map((sz) => ({ ...sz })),
 			projectiles: this.projectiles.map((p) => ({ ...p })),
 			turret: this.turret ? { ...this.turret } : null,
+			strikes: this.strikes.map((s) => ({ ...s })),
+			airRaidWave: this.airRaidWave ? { ...this.airRaidWave } : null,
 			events
 		};
 	}
@@ -104628,12 +106434,12 @@ function sanitizeAccountData(raw) {
 	};
 	const st = raw.settings ?? base.settings;
 	const settings = {
-		quality: st.quality === "high" || st.quality === "medium" || st.quality === "fast" ? st.quality : "medium",
+		quality: st.quality === "high" || st.quality === "medium" || st.quality === "fast" ? st.quality : "high",
 		bloom: typeof st.bloom === "boolean" ? st.bloom : DEFAULT_GAME_SETTINGS.bloom,
 		cameraZoom: clampNum(st.cameraZoom, 20, 34, DEFAULT_GAME_SETTINGS.cameraZoom),
 		musicVolume: clampNum(st.musicVolume, 0, 1, DEFAULT_GAME_SETTINGS.musicVolume),
 		sfxVolume: clampNum(st.sfxVolume, 0, 1, DEFAULT_GAME_SETTINGS.sfxVolume),
-		trackIndex: clampInt(st.trackIndex, 0, 5, DEFAULT_GAME_SETTINGS.trackIndex),
+		trackIndex: clampInt(st.trackIndex, 0, 7, DEFAULT_GAME_SETTINGS.trackIndex),
 		vibration: typeof st.vibration === "boolean" ? st.vibration : DEFAULT_GAME_SETTINGS.vibration,
 		showMinimap: typeof st.showMinimap === "boolean" ? st.showMinimap : DEFAULT_GAME_SETTINGS.showMinimap,
 		showIndicators: typeof st.showIndicators === "boolean" ? st.showIndicators : DEFAULT_GAME_SETTINGS.showIndicators
@@ -104825,6 +106631,22 @@ function makeTubeAmpCurve(drive = 62) {
 	return curve;
 }
 /**
+* Thick Big-Muff / Doom Fuzz Pedal Curve (woolly sustain + heavy sub-harmonic crunch for Radiohead, Anathema & Black Sabbath!)
+*/
+function makeFuzzCurve(drive = 118) {
+	const samples = 512;
+	const buffer = new ArrayBuffer(samples * 4);
+	const curve = new Float32Array(buffer);
+	for (let i = 0; i < samples; i++) {
+		const x = i * 2 / samples - 1;
+		const k = drive * .22;
+		const hard = Math.tanh((x + .14) * k) - Math.tanh(.14 * k);
+		const clip = Math.max(-.88, Math.min(.88, hard * 1.25));
+		curve[i] = clip;
+	}
+	return curve;
+}
+/**
 * Synthesizes a realistic 4x12 Guitar Speaker Cabinet Impulse Response (Celestion V30-style resonance).
 * Convolving a distorted electric guitar through this removes harsh fizz and gives authentic wooden cab punch!
 */
@@ -104934,7 +106756,10 @@ var SoundEngine = class {
 		this.rhythmAmpL = null;
 		this.rhythmAmpR = null;
 		this.leadAmp = null;
+		this.fuzzAmp = null;
+		this.cleanDelayBus = null;
 		this.bassBus = null;
+		this.toolBassBus = null;
 		this.drumBus = null;
 		this.drumRoomSend = null;
 		this.noiseBuffer = null;
@@ -105012,6 +106837,65 @@ var SoundEngine = class {
 			this.rhythmAmpL = buildGuitarStack(-.68, 74, .44, -2.5);
 			this.rhythmAmpR = buildGuitarStack(.68, 68, .44, -2.5);
 			this.leadAmp = buildGuitarStack(.08, 84, .42, 4);
+			{
+				const fShaper = this.ctx.createWaveShaper();
+				fShaper.curve = makeFuzzCurve(118);
+				fShaper.oversample = "2x";
+				const fHp = this.ctx.createBiquadFilter();
+				fHp.type = "highpass";
+				fHp.frequency.value = 68;
+				const fCab = this.ctx.createConvolver();
+				fCab.buffer = cabIR;
+				const fLowMid = this.ctx.createBiquadFilter();
+				fLowMid.type = "peaking";
+				fLowMid.frequency.value = 340;
+				fLowMid.Q.value = .9;
+				fLowMid.gain.value = 4.5;
+				const fLp = this.ctx.createBiquadFilter();
+				fLp.type = "lowpass";
+				fLp.frequency.value = 3400;
+				const fOut = this.ctx.createGain();
+				fOut.gain.value = .54;
+				fShaper.connect(fHp).connect(fCab).connect(fLowMid).connect(fLp).connect(fOut).connect(this.musicBus);
+				this.fuzzAmp = fShaper;
+			}
+			{
+				const cleanIn = this.ctx.createGain();
+				cleanIn.gain.value = .85;
+				const cleanEq = this.ctx.createBiquadFilter();
+				cleanEq.type = "highshelf";
+				cleanEq.frequency.value = 2400;
+				cleanEq.gain.value = 3.2;
+				const dryOut = this.ctx.createGain();
+				dryOut.gain.value = .72;
+				cleanIn.connect(cleanEq).connect(dryOut).connect(this.musicBus);
+				const dL = this.ctx.createDelay(1);
+				dL.delayTime.value = .31;
+				const dR = this.ctx.createDelay(1);
+				dR.delayTime.value = .44;
+				const dLp = this.ctx.createBiquadFilter();
+				dLp.type = "lowpass";
+				dLp.frequency.value = 2700;
+				const fbL = this.ctx.createGain();
+				fbL.gain.value = .34;
+				const fbR = this.ctx.createGain();
+				fbR.gain.value = .32;
+				const panL = this.ctx.createStereoPanner();
+				panL.pan.value = -.58;
+				const panR = this.ctx.createStereoPanner();
+				panR.pan.value = .58;
+				const wetOut = this.ctx.createGain();
+				wetOut.gain.value = .42;
+				cleanEq.connect(dLp);
+				dLp.connect(dL);
+				dLp.connect(dR);
+				dL.connect(fbL).connect(dR);
+				dR.connect(fbR).connect(dL);
+				dL.connect(panL).connect(wetOut);
+				dR.connect(panR).connect(wetOut);
+				wetOut.connect(this.musicBus);
+				this.cleanDelayBus = cleanIn;
+			}
 			this.bassBus = this.ctx.createBiquadFilter();
 			this.bassBus.type = "lowpass";
 			this.bassBus.frequency.value = 820;
@@ -105019,6 +106903,22 @@ var SoundEngine = class {
 			const bassOut = this.ctx.createGain();
 			bassOut.gain.value = .56;
 			this.bassBus.connect(bassOut).connect(this.musicBus);
+			{
+				const tShaper = this.ctx.createWaveShaper();
+				tShaper.curve = makeTubeAmpCurve(34);
+				const tPeak = this.ctx.createBiquadFilter();
+				tPeak.type = "peaking";
+				tPeak.frequency.value = 1320;
+				tPeak.Q.value = 1.4;
+				tPeak.gain.value = 7.5;
+				const tLp = this.ctx.createBiquadFilter();
+				tLp.type = "lowpass";
+				tLp.frequency.value = 2800;
+				const tOut = this.ctx.createGain();
+				tOut.gain.value = .58;
+				tShaper.connect(tPeak).connect(tLp).connect(tOut).connect(this.musicBus);
+				this.toolBassBus = tShaper;
+			}
 			this.drumBus = this.ctx.createGain();
 			this.drumBus.gain.value = .85;
 			this.drumBus.connect(this.musicBus);
@@ -105115,16 +107015,30 @@ var SoundEngine = class {
 			while (this.nextNoteTime < this.ctx.currentTime + scheduleAheadTime) {
 				if (!this.musicMuted) this.scheduleMetalBandStep(this.musicStep, this.trackIndex, this.nextNoteTime);
 				const trackStepDurs = [
-					.205,
-					.242,
-					.19,
-					.174,
-					.224,
-					.197
+					.165,
+					.258,
+					.214,
+					.234,
+					.228,
+					.288,
+					.176,
+					.224
 				];
-				const stepDur = trackStepDurs[this.trackIndex % trackStepDurs.length];
+				const trackStepCounts = [
+					64,
+					64,
+					56,
+					64,
+					48,
+					64,
+					64,
+					64
+				];
+				const idx = this.trackIndex % trackStepDurs.length;
+				const stepDur = trackStepDurs[idx];
+				const totalSteps = trackStepCounts[idx];
 				this.nextNoteTime += stepDur;
-				this.musicStep = (this.musicStep + 1) % 64;
+				this.musicStep = (this.musicStep + 1) % totalSteps;
 				if (this.musicStep === 0) {
 					this.loopsOnCurrentTrack++;
 					if (this.loopsOnCurrentTrack >= 3) {
@@ -105144,234 +107058,80 @@ var SoundEngine = class {
 		}
 	}
 	/**
-	* 3 Natural-Instrument Heavy Metal Arrangements (64 steps = 4 full bars A/B/C/D per track!)
-	* Features double-tracked Karplus-Strong guitars, electric bass, acoustic metal drums & fills.
+	* 8 Distinct Instrumental Heavy-Metal Arrangements (NO VOCALS!)
+	* Inspired by Metallica, Tool (7/8), Radiohead (clean-to-fuzz alt-metal),
+	* Anathema (12/8 atmospheric doom), Black Sabbath (tritone doom),
+	* System of a Down (Drop-C Hijaz chaos), and Opeth (dark progressive metal).
 	*/
 	scheduleMetalBandStep(step, track, t) {
-		const bar = Math.floor(step / 16);
-		const beat = step % 8;
-		const isFill = step >= 60;
 		if (track === 0) {
+			const bar = Math.floor(step / 16);
+			const beat = step % 8;
+			const isFill = step >= 60;
 			const riff64 = [
 				82.41,
 				-82.41,
 				-82.41,
-				82.41,
-				-82.41,
-				98,
-				110,
-				0,
-				82.41,
-				-82.41,
-				-82.41,
-				82.41,
-				123.47,
-				110,
-				98,
-				-82.41,
-				65.41,
-				-65.41,
-				-65.41,
-				65.41,
-				73.42,
-				-73.42,
-				82.41,
-				0,
-				73.42,
-				-73.42,
-				98,
-				0,
-				82.41,
-				73.42,
-				65.41,
-				73.42,
-				82.41,
-				0,
-				82.41,
-				-82.41,
-				123.47,
-				0,
-				110,
-				98,
-				65.41,
-				0,
-				65.41,
-				-65.41,
-				73.42,
-				0,
-				98,
-				82.41,
 				87.31,
-				-87.31,
+				-82.41,
+				-82.41,
+				92.5,
+				-82.41,
+				98,
+				-82.41,
+				92.5,
+				-82.41,
+				87.31,
+				-82.41,
 				82.41,
 				-82.41,
-				73.42,
-				-73.42,
-				65.41,
-				0,
-				73.42,
-				0,
 				82.41,
-				0,
+				-82.41,
 				98,
+				-82.41,
 				110,
-				123.47,
-				0
-			];
-			const lead64 = [
-				0,
-				0,
-				0,
-				0,
-				0,
-				0,
-				0,
-				0,
-				329.63,
-				0,
-				392,
-				440,
-				493.88,
-				0,
-				440,
-				392,
-				523.25,
-				0,
-				493.88,
-				440,
-				392,
-				0,
-				329.63,
-				0,
-				293.66,
-				329.63,
-				392,
-				440,
-				493.88,
-				0,
-				0,
-				0,
-				659.25,
-				0,
-				587.33,
-				493.88,
-				523.25,
-				0,
-				493.88,
-				440,
-				392,
-				440,
-				493.88,
-				587.33,
-				659.25,
-				0,
-				783.99,
-				0,
-				659.25,
-				587.33,
-				523.25,
-				493.88,
-				440,
-				493.88,
-				523.25,
-				440,
-				493.88,
-				0,
-				587.33,
-				0,
-				659.25,
-				0,
-				0,
-				0
-			];
-			if (isFill) {
-				this.playTom(t, [
-					210,
-					170,
-					132,
-					98
-				][step - 60], .72);
-				if (step === 60 || step === 62) this.playMetalKick(t, .85);
-			} else {
-				if (beat === 0 || beat === 1 || beat === 4 || bar >= 2 && beat === 5) this.playMetalKick(t, beat === 0 ? .92 : .74);
-				if (beat === 2 || beat === 6) this.playMetalSnare(t, .82);
-				if (step % 16 === 0 || bar === 2 && step % 8 === 0) this.playBronzeCrash(t, .34);
-				else this.playBronzeHiHat(t, beat % 2 === 0 ? .22 : .13, beat === 7);
-			}
-			const r = riff64[step];
-			if (r !== 0) {
-				const muted = r < 0;
-				const freq = Math.abs(r);
-				this.playDoubleTrackedPowerChord(t, freq, muted ? .19 : .44, muted, muted ? .65 : .88);
-				this.playElectricBass(t, freq * .5, muted ? .2 : .42, .76);
-			}
-			const lead = lead64[step];
-			if (lead > 0) this.playLeadGuitarNote(t, lead, .48, .52);
-		} else if (track === 1) {
-			const riff64 = [
-				73.42,
-				-73.42,
-				73.42,
-				77.78,
-				73.42,
-				-73.42,
-				87.31,
-				77.78,
-				73.42,
-				-73.42,
-				73.42,
-				110,
-				103.83,
-				98,
-				87.31,
-				77.78,
-				73.42,
-				0,
-				-73.42,
-				-73.42,
-				87.31,
-				0,
-				77.78,
-				0,
-				110,
-				-110,
-				103.83,
-				98,
-				87.31,
-				77.78,
-				73.42,
-				0,
-				73.42,
-				0,
-				110,
-				0,
+				-82.41,
 				116.54,
 				0,
 				110,
+				-110,
 				98,
+				-98,
+				92.5,
 				87.31,
-				0,
-				77.78,
-				0,
+				82.41,
+				-82.41,
+				65.41,
+				-65.41,
+				-65.41,
+				65.41,
 				73.42,
 				-73.42,
-				87.31,
-				77.78,
-				73.42,
 				-73.42,
-				0,
-				77.78,
 				73.42,
-				-73.42,
-				0,
+				82.41,
+				-82.41,
+				-82.41,
 				98,
+				110,
+				-110,
+				123.47,
+				0,
 				87.31,
-				0,
-				77.78,
-				0,
-				73.42,
-				-73.42,
-				73.42,
+				-82.41,
+				92.5,
+				-82.41,
+				98,
+				-82.41,
+				116.54,
+				110,
+				98,
+				-82.41,
+				87.31,
+				-82.41,
+				82.41,
+				-82.41,
+				82.41,
 				0
 			];
 			const lead64 = [
@@ -105383,382 +107143,74 @@ var SoundEngine = class {
 				0,
 				0,
 				0,
-				293.66,
-				311.13,
-				293.66,
 				0,
-				440,
-				466.16,
-				440,
 				0,
+				0,
+				0,
+				329.63,
 				349.23,
-				311.13,
-				293.66,
-				0,
-				587.33,
-				0,
-				554.37,
-				466.16,
-				440,
-				0,
-				349.23,
-				311.13,
-				293.66,
+				369.99,
+				392,
 				0,
 				0,
 				0,
-				587.33,
 				0,
-				622.25,
-				587.33,
-				466.16,
+				0,
+				0,
+				0,
 				0,
 				440,
+				466.16,
+				440,
+				392,
 				369.99,
 				349.23,
-				311.13,
-				293.66,
-				0,
-				440,
-				466.16,
-				587.33,
-				0,
-				622.25,
-				587.33,
-				466.16,
-				440,
-				369.99,
-				440,
-				466.16,
-				0,
-				587.33,
-				0,
-				466.16,
-				440,
-				293.66,
-				0,
-				0,
-				0
-			];
-			if (isFill) {
-				this.playMetalSnare(t, .78);
-				if (step >= 62) this.playTom(t, step === 62 ? 140 : 102, .78);
-				this.playMetalKick(t, .88);
-			} else {
-				if (beat === 0 || beat === 3 || beat === 4 || step % 16 === 15) this.playMetalKick(t, .96);
-				if (beat === 2 || beat === 6) this.playMetalSnare(t, .88);
-				if (step % 8 === 0) this.playBronzeCrash(t, .36);
-				else this.playBronzeHiHat(t, .18, beat === 5);
-			}
-			const r = riff64[step];
-			if (r !== 0) {
-				const muted = r < 0;
-				const freq = Math.abs(r);
-				this.playDoubleTrackedPowerChord(t, freq, muted ? .22 : .54, muted, muted ? .7 : .92);
-				this.playElectricBass(t, freq * .5, muted ? .24 : .5, .84);
-			}
-			const lead = lead64[step];
-			if (lead > 0) this.playLeadGuitarNote(t, lead, .56, .54);
-		} else if (track === 2) {
-			const riff64 = [
-				110,
-				-110,
-				-110,
-				110,
-				130.81,
-				-130.81,
-				146.83,
-				0,
-				110,
-				-110,
-				164.81,
-				0,
-				146.83,
-				130.81,
-				123.47,
-				98,
-				87.31,
-				-87.31,
-				-87.31,
-				87.31,
-				98,
-				-98,
-				110,
-				0,
-				130.81,
-				146.83,
-				164.81,
-				146.83,
-				130.81,
-				123.47,
-				110,
-				98,
-				110,
-				0,
-				110,
-				-110,
-				87.31,
-				0,
-				98,
-				0,
-				130.81,
-				0,
-				146.83,
-				0,
-				164.81,
-				-164.81,
-				146.83,
-				130.81,
-				87.31,
-				-87.31,
-				98,
-				-98,
-				110,
-				-110,
-				130.81,
-				0,
-				146.83,
-				0,
-				164.81,
-				0,
-				110,
-				-110,
-				110,
-				0
-			];
-			const lead64 = [
-				440,
+				329.63,
 				0,
 				523.25,
-				587.33,
-				659.25,
 				0,
 				587.33,
-				523.25,
-				440,
-				0,
-				659.25,
-				783.99,
-				880,
-				0,
-				783.99,
-				659.25,
-				698.46,
-				0,
 				659.25,
 				587.33,
-				523.25,
-				587.33,
-				659.25,
-				0,
-				880,
-				783.99,
-				698.46,
-				659.25,
-				587.33,
-				523.25,
-				440,
-				0,
-				880,
-				0,
-				783.99,
-				659.25,
-				698.46,
-				0,
-				783.99,
 				0,
 				523.25,
-				587.33,
+				493.88,
 				659.25,
+				0,
 				783.99,
+				0,
 				880,
 				0,
 				987.77,
 				0,
 				1046.5,
 				987.77,
+				932.33,
 				880,
 				783.99,
-				698.46,
+				739.99,
 				659.25,
 				587.33,
-				523.25,
-				587.33,
-				0,
 				659.25,
 				0,
-				880,
+				783.99,
+				0,
+				659.25,
 				0,
 				0,
 				0
 			];
 			if (isFill) {
 				this.playTom(t, [
-					225,
-					185,
-					145,
-					108
-				][step - 60], .75);
-				this.playMetalKick(t, .82);
+					235,
+					190,
+					148,
+					102
+				][step - 60], .84);
+				this.playMetalKick(t, .92);
 			} else {
-				if (beat === 0 || beat === 1 || beat === 4 || beat === 5) this.playMetalKick(t, beat === 0 || beat === 4 ? .9 : .72);
-				if (beat === 2 || beat === 6) this.playMetalSnare(t, .85);
-				if (step % 8 === 0) this.playBronzeCrash(t, .34);
-				else this.playBronzeHiHat(t, .19, beat === 3 || beat === 7);
-			}
-			const r = riff64[step];
-			if (r !== 0) {
-				const muted = r < 0;
-				const freq = Math.abs(r);
-				this.playDoubleTrackedPowerChord(t, freq, muted ? .18 : .4, muted, muted ? .65 : .85);
-				this.playElectricBass(t, freq * .5, muted ? .18 : .38, .74);
-			}
-			const lead = lead64[step];
-			if (lead > 0) this.playLeadGuitarNote(t, lead, .42, .48);
-		} else if (track === 3) {
-			const riff64 = [
-				69.3,
-				-69.3,
-				-69.3,
-				-69.3,
-				73.42,
-				-69.3,
-				82.41,
-				-69.3,
-				69.3,
-				-69.3,
-				-69.3,
-				98,
-				92.5,
-				82.41,
-				73.42,
-				-69.3,
-				69.3,
-				-69.3,
-				103.83,
-				-69.3,
-				98,
-				-69.3,
-				92.5,
-				0,
-				82.41,
-				-82.41,
-				73.42,
-				-73.42,
-				69.3,
-				-69.3,
-				61.74,
-				65.41,
-				69.3,
-				0,
-				82.41,
-				0,
-				103.83,
-				-103.83,
-				98,
-				92.5,
-				82.41,
-				0,
-				73.42,
-				0,
-				69.3,
-				-69.3,
-				82.41,
-				98,
-				69.3,
-				-69.3,
-				-69.3,
-				73.42,
-				69.3,
-				-69.3,
-				-69.3,
-				92.5,
-				98,
-				0,
-				82.41,
-				0,
-				73.42,
-				-69.3,
-				69.3,
-				0
-			];
-			const lead64 = [
-				0,
-				0,
-				0,
-				0,
-				0,
-				0,
-				0,
-				0,
-				554.37,
-				0,
-				659.25,
-				554.37,
-				739.99,
-				0,
-				659.25,
-				554.37,
-				587.33,
-				554.37,
-				493.88,
-				0,
-				554.37,
-				659.25,
-				783.99,
-				0,
-				830.61,
-				783.99,
-				739.99,
-				659.25,
-				587.33,
-				554.37,
-				493.88,
-				0,
-				1108.73,
-				0,
-				987.77,
-				830.61,
-				880,
-				830.61,
-				739.99,
-				659.25,
-				554.37,
-				659.25,
-				739.99,
-				830.61,
-				987.77,
-				0,
-				1108.73,
-				0,
-				987.77,
-				830.61,
-				783.99,
-				739.99,
-				659.25,
-				587.33,
-				554.37,
-				493.88,
-				554.37,
-				0,
-				659.25,
-				0,
-				830.61,
-				0,
-				0,
-				0
-			];
-			if (isFill) {
-				this.playTom(t, [
-					240,
-					195,
-					152,
-					108
-				][step - 60], .8);
-				this.playMetalKick(t, .9);
-			} else {
-				if (beat === 0 || beat === 1 || beat === 3 || beat === 4 || beat === 5) this.playMetalKick(t, beat === 0 || beat === 4 ? .94 : .72);
-				if (beat === 2 || beat === 6) this.playMetalSnare(t, .9);
+				if (beat === 0 || beat === 1 || beat === 3 || beat === 4 || beat === 5 || bar >= 2 && beat === 7) this.playMetalKick(t, beat === 0 || beat === 4 ? .95 : .72);
+				if (beat === 2 || beat === 6) this.playMetalSnare(t, .92);
 				if (step % 8 === 0) this.playBronzeCrash(t, .36);
 				else this.playBronzeHiHat(t, .21, beat === 7);
 			}
@@ -105766,320 +107218,1143 @@ var SoundEngine = class {
 			if (r !== 0) {
 				const muted = r < 0;
 				const freq = Math.abs(r);
-				this.playDoubleTrackedPowerChord(t, freq, muted ? .16 : .36, muted, muted ? .72 : .9);
-				this.playElectricBass(t, freq * .5, muted ? .17 : .35, .78);
+				this.playDoubleTrackedPowerChord(t, freq, muted ? .14 : .34, muted, muted ? .74 : .92);
+				this.playElectricBass(t, freq * .5, muted ? .15 : .32, .8);
 			}
 			const lead = lead64[step];
-			if (lead > 0) this.playLeadGuitarNote(t, lead, .38, .5);
-		} else if (track === 4) {
-			const riff64 = [
-				65.41,
-				0,
-				-65.41,
-				65.41,
-				77.78,
-				0,
-				87.31,
-				-65.41,
-				65.41,
-				-65.41,
-				92.5,
-				87.31,
-				77.78,
-				0,
-				65.41,
-				0,
-				65.41,
-				-65.41,
-				0,
-				65.41,
-				92.5,
-				0,
-				87.31,
-				77.78,
-				65.41,
-				-65.41,
-				77.78,
-				-65.41,
-				87.31,
-				92.5,
-				98,
-				0,
-				65.41,
-				0,
-				98,
-				0,
-				92.5,
-				0,
-				87.31,
-				77.78,
-				65.41,
-				-65.41,
-				65.41,
-				0,
-				77.78,
-				0,
-				87.31,
-				0,
-				65.41,
-				0,
-				-65.41,
-				-65.41,
-				92.5,
-				0,
-				0,
-				87.31,
-				77.78,
-				0,
-				69.3,
-				0,
-				65.41,
-				-65.41,
-				65.41,
-				0
-			];
-			const lead64 = [
-				0,
-				0,
-				0,
-				0,
-				0,
-				0,
-				0,
-				0,
-				261.63,
-				0,
-				311.13,
-				0,
-				369.99,
-				349.23,
-				311.13,
-				0,
-				523.25,
-				0,
-				466.16,
-				392,
-				369.99,
-				349.23,
-				311.13,
-				0,
-				261.63,
-				311.13,
-				349.23,
-				369.99,
-				392,
-				0,
-				0,
-				0,
-				523.25,
-				0,
-				622.25,
-				0,
-				698.46,
-				739.99,
-				698.46,
-				622.25,
-				523.25,
-				0,
-				466.16,
-				392,
-				523.25,
-				0,
-				622.25,
-				0,
-				739.99,
-				698.46,
-				622.25,
-				523.25,
-				466.16,
-				392,
-				369.99,
-				349.23,
-				311.13,
-				0,
-				392,
-				0,
-				523.25,
-				0,
-				0,
-				0
-			];
-			if (isFill) {
-				this.playMetalSnare(t, .86);
-				if (step >= 61) this.playTom(t, step === 61 ? 165 : step === 62 ? 128 : 92, .85);
-				this.playMetalKick(t, .95);
+			if (lead > 0) {
+				if (bar === 2) this.playHarmonizedLead(t, lead, lead * 1.1892, .38, .44);
+				else if (bar === 3) this.playWahLeadNote(t, lead, .36, .52);
+				else this.playLeadGuitarNote(t, lead, .32, .46);
+			}
+		} else if (track === 1) {
+			const bar = Math.floor(step / 16);
+			const beat = step % 8;
+			const isFill = step >= 60;
+			if (bar === 0) {
+				const note = [
+					164.81,
+					329.63,
+					392,
+					233.08,
+					220,
+					329.63,
+					392,
+					233.08,
+					164.81,
+					329.63,
+					392,
+					233.08,
+					220,
+					196,
+					185,
+					164.81
+				][step];
+				this.playCleanArpNote(t, note, .65, .72);
+				if (step % 4 === 0) {
+					this.playElectricBass(t, 41.2, .95, .72);
+					this.playMetalKick(t, .85);
+				}
+				if (step >= 8) this.playTom(t, step % 2 === 0 ? 112 : 94, .56 + (step - 8) * .03);
+				if (step === 15) {
+					this.playMetalSnare(t, .95);
+					this.playBronzeCrash(t, .42);
+				}
 			} else {
-				if (beat === 0 || beat === 2 || beat === 3 || beat === 5 || step % 16 === 14) this.playMetalKick(t, .98);
-				if (beat === 4 || bar === 1 && beat === 6 || bar === 3 && beat === 4) this.playMetalSnare(t, .94);
-				if (step % 8 === 0 || bar >= 2 && beat === 4) this.playBronzeCrash(t, .38);
-				else this.playBronzeHiHat(t, .2, beat === 3 || beat === 7);
+				const heavyRiff48 = [
+					82.41,
+					0,
+					-82.41,
+					98,
+					92.5,
+					0,
+					82.41,
+					-82.41,
+					82.41,
+					0,
+					116.54,
+					110,
+					98,
+					0,
+					92.5,
+					82.41,
+					92.5,
+					0,
+					98,
+					0,
+					110,
+					-110,
+					123.47,
+					0,
+					82.41,
+					-82.41,
+					82.41,
+					0,
+					116.54,
+					110,
+					98,
+					0,
+					82.41,
+					0,
+					-82.41,
+					-82.41,
+					116.54,
+					0,
+					110,
+					0,
+					98,
+					0,
+					92.5,
+					0,
+					82.41,
+					-82.41,
+					82.41,
+					0
+				];
+				const wahLead48 = [
+					0,
+					0,
+					0,
+					0,
+					329.63,
+					0,
+					392,
+					440,
+					466.16,
+					440,
+					392,
+					0,
+					329.63,
+					0,
+					0,
+					0,
+					659.25,
+					0,
+					587.33,
+					523.25,
+					587.33,
+					659.25,
+					783.99,
+					0,
+					659.25,
+					0,
+					587.33,
+					466.16,
+					440,
+					392,
+					329.63,
+					0,
+					783.99,
+					0,
+					698.46,
+					659.25,
+					587.33,
+					0,
+					466.16,
+					440,
+					392,
+					0,
+					440,
+					0,
+					659.25,
+					0,
+					0,
+					0
+				];
+				const idx = step - 16;
+				if (isFill) {
+					this.playTom(t, [
+						175,
+						142,
+						115,
+						88
+					][step - 60], .88);
+					this.playMetalKick(t, .96);
+				} else {
+					if (beat === 0 || beat === 3 || beat === 4) this.playMetalKick(t, .98);
+					if (beat === 2 || beat === 6) this.playMetalSnare(t, .94);
+					if (step % 8 === 0) this.playBronzeCrash(t, .38);
+					else this.playBronzeHiHat(t, .22, beat === 5 || beat === 7);
+				}
+				const r = heavyRiff48[idx];
+				if (r !== 0) {
+					const muted = r < 0;
+					const freq = Math.abs(r);
+					this.playDoubleTrackedPowerChord(t, freq, muted ? .24 : .62, muted, muted ? .72 : .96);
+					this.playElectricBass(t, freq * .5, muted ? .24 : .58, .88);
+				}
+				const lead = wahLead48[idx];
+				if (lead > 0) this.playWahLeadNote(t, lead, .58, .58);
 			}
-			const r = riff64[step];
-			if (r !== 0) {
-				const muted = r < 0;
-				const freq = Math.abs(r);
-				this.playDoubleTrackedPowerChord(t, freq, muted ? .22 : .56, muted, muted ? .74 : .96);
-				this.playElectricBass(t, freq * .5, muted ? .24 : .52, .88);
+		} else if (track === 2) {
+			const bar7 = Math.floor(step / 7);
+			const beat7 = step % 7;
+			const isHeavyHalf = bar7 >= 4;
+			const bassBarA = [
+				73.42,
+				0,
+				87.31,
+				98,
+				110,
+				87.31,
+				82.41
+			];
+			const bassBarB = [
+				73.42,
+				82.41,
+				87.31,
+				0,
+				116.54,
+				110,
+				98
+			];
+			const bassBarC = [
+				73.42,
+				0,
+				110,
+				98,
+				87.31,
+				82.41,
+				65.41
+			];
+			const bassFreq = [
+				bassBarA,
+				bassBarB,
+				bassBarA,
+				bassBarC,
+				bassBarA,
+				bassBarB,
+				[
+					73.42,
+					73.42,
+					87.31,
+					98,
+					110,
+					116.54,
+					110
+				],
+				bassBarC
+			][bar7][beat7];
+			if (bassFreq > 0) this.playToolBassNote(t, bassFreq, .34, isHeavyHalf ? .88 : .96);
+			if (bar7 === 7 && beat7 >= 4) {
+				this.playTom(t, [
+					220,
+					165,
+					118
+				][beat7 - 4], .86);
+				if (beat7 === 4 || beat7 === 6) this.playMetalKick(t, .92);
+			} else if (!isHeavyHalf) {
+				if (beat7 === 0 || beat7 === 4) this.playMetalKick(t, .84);
+				if (beat7 === 2) this.playRimClick(t, .64);
+				if (beat7 === 5) this.playGhostSnare(t, .48);
+				if (beat7 === 1 || beat7 === 3 || beat7 === 6) this.playTom(t, beat7 === 1 ? 195 : beat7 === 3 ? 142 : 98, .66);
+				if (beat7 === 0 && bar7 % 2 === 0) this.playRideBell(t, .42);
+				else this.playBronzeHiHat(t, .14, beat7 === 6);
+			} else {
+				if (beat7 === 0 || beat7 === 2 || beat7 === 4 || beat7 === 6) this.playMetalKick(t, beat7 === 0 || beat7 === 4 ? .98 : .78);
+				if (beat7 === 3 || bar7 % 2 === 1 && beat7 === 5) this.playMetalSnare(t, .92);
+				if (beat7 === 1 || beat7 === 5) this.playTom(t, beat7 === 1 ? 156 : 104, .68);
+				if (beat7 === 0) this.playBronzeCrash(t, .36);
+				else this.playRideBell(t, beat7 % 2 === 0 ? .34 : .2);
 			}
-			const lead = lead64[step];
-			if (lead > 0) this.playLeadGuitarNote(t, lead, .54, .52);
-		} else {
-			const riff64 = [
+			if (!isHeavyHalf) {
+				const ch = [
+					293.66,
+					0,
+					440,
+					0,
+					523.25,
+					0,
+					329.63
+				][beat7];
+				if (ch > 0 && (bar7 >= 1 || beat7 === 0 || beat7 === 4)) this.playCleanArpNote(t, ch, .72, .56);
+				if (beat7 === 0 && bar7 % 2 === 0) this.playDarkPadChord(t, [
+					146.83,
+					220,
+					261.63
+				], 1.5, .22, "strings");
+			} else {
+				if ((beat7 === 0 || beat7 === 2 || beat7 === 4 || beat7 === 5) && bassFreq > 0) {
+					const muted = beat7 === 2 || beat7 === 5;
+					this.playDoubleTrackedPowerChord(t, bassFreq, muted ? .19 : .44, muted, muted ? .76 : .96);
+				}
+				if (bar7 >= 6) {
+					const ml = (bar7 === 6 ? [
+						587.33,
+						0,
+						698.46,
+						659.25,
+						587.33,
+						523.25,
+						440
+					] : [
+						466.16,
+						0,
+						440,
+						392,
+						349.23,
+						329.63,
+						293.66
+					])[beat7];
+					if (ml > 0) this.playWahLeadNote(t, ml, .46, .48);
+				}
+			}
+		} else if (track === 3) {
+			const bar = Math.floor(step / 16);
+			const beat = step % 8;
+			const isFuzzExplosion = bar >= 2;
+			const isFill = step >= 60;
+			if (!isFuzzExplosion) {
+				this.playCleanArpNote(t, [
+					261.63,
+					311.13,
+					392,
+					523.25,
+					246.94,
+					311.13,
+					392,
+					493.88,
+					233.08,
+					311.13,
+					392,
+					466.16,
+					220,
+					311.13,
+					369.99,
+					440,
+					207.65,
+					261.63,
+					311.13,
+					392,
+					196,
+					246.94,
+					311.13,
+					392,
+					261.63,
+					311.13,
+					392,
+					466.16,
+					493.88,
+					523.25,
+					587.33,
+					622.25
+				][step], .56, .7);
+				if (step % 4 === 0) {
+					const chord = [
+						[
+							130.81,
+							155.56,
+							196
+						],
+						[
+							123.47,
+							155.56,
+							196
+						],
+						[
+							116.54,
+							155.56,
+							196
+						],
+						[
+							110,
+							155.56,
+							185
+						],
+						[
+							103.83,
+							130.81,
+							155.56
+						],
+						[
+							98,
+							123.47,
+							155.56
+						],
+						[
+							130.81,
+							155.56,
+							196
+						],
+						[
+							98,
+							146.83,
+							185
+						]
+					][Math.floor(step / 4)];
+					this.playDarkPadChord(t, chord, .96, .34, "rhodes");
+					this.playElectricBass(t, chord[0] * .5, .85, .7);
+				}
+				if (beat === 0 || beat === 3 || beat === 5) this.playMetalKick(t, .72);
+				if (beat === 2 || beat === 6) this.playRimClick(t, .58);
+				if (beat === 7) this.playGhostSnare(t, .42);
+				this.playBronzeHiHat(t, beat % 2 === 0 ? .17 : .1, beat === 7);
+				if (step >= 28) {
+					this.playMetalSnare(t, .55 + (step - 28) * .12);
+					if (step === 31) this.playBronzeCrash(t, .45);
+				}
+			} else {
+				const fuzzRiff32 = [
+					65.41,
+					0,
+					65.41,
+					77.78,
+					92.5,
+					0,
+					98,
+					77.78,
+					103.83,
+					0,
+					98,
+					0,
+					92.5,
+					77.78,
+					73.42,
+					65.41,
+					65.41,
+					65.41,
+					0,
+					98,
+					103.83,
+					0,
+					98,
+					92.5,
+					77.78,
+					0,
+					73.42,
+					0,
+					98,
+					92.5,
+					77.78,
+					0
+				];
+				const angularLead32 = [
+					523.25,
+					0,
+					622.25,
+					739.99,
+					783.99,
+					0,
+					622.25,
+					523.25,
+					830.61,
+					783.99,
+					739.99,
+					622.25,
+					587.33,
+					0,
+					523.25,
+					0,
+					1046.5,
+					0,
+					932.33,
+					830.61,
+					783.99,
+					739.99,
+					622.25,
+					523.25,
+					783.99,
+					0,
+					739.99,
+					622.25,
+					523.25,
+					0,
+					0,
+					0
+				];
+				const idx = step - 32;
+				if (isFill) {
+					this.playMetalSnare(t, .88);
+					this.playTom(t, [
+						190,
+						150,
+						118,
+						90
+					][step - 60], .84);
+					this.playMetalKick(t, .94);
+				} else {
+					if (beat === 0 || beat === 2 || beat === 3 || beat === 5) this.playMetalKick(t, .95);
+					if (beat === 2 || beat === 6) this.playMetalSnare(t, .92);
+					if (step % 8 === 0 || beat === 4) this.playBronzeCrash(t, .38);
+					else this.playBronzeHiHat(t, .22, true);
+				}
+				const f = fuzzRiff32[idx];
+				if (f > 0) {
+					this.playFuzzPowerChord(t, f, .56, .96);
+					this.playDoubleTrackedPowerChord(t, f, .44, false, .58);
+					this.playElectricBass(t, f * .5, .54, .9);
+				}
+				const al = angularLead32[idx];
+				if (al > 0) this.playLeadGuitarNote(t, al, .48, .54);
+			}
+		} else if (track === 4) {
+			const bar12 = Math.floor(step / 12);
+			const beat12 = step % 12;
+			const isDoomDrop = bar12 >= 2;
+			const isFill = step >= 45;
+			if (!isDoomDrop) {
+				this.playCleanArpNote(t, [
+					220,
+					261.63,
+					329.63,
+					440,
+					329.63,
+					261.63,
+					174.61,
+					220,
+					261.63,
+					329.63,
+					261.63,
+					220,
+					146.83,
+					220,
+					261.63,
+					329.63,
+					293.66,
+					220,
+					164.81,
+					207.65,
+					246.94,
+					329.63,
+					246.94,
+					207.65
+				][step], .85, .74);
+				if (beat12 === 0 || beat12 === 6) {
+					const ch = [
+						[
+							110,
+							130.81,
+							164.81,
+							220
+						],
+						[
+							87.31,
+							130.81,
+							164.81,
+							220
+						],
+						[
+							73.42,
+							110,
+							146.83,
+							174.61
+						],
+						[
+							82.41,
+							123.47,
+							164.81,
+							207.65
+						]
+					][bar12 * 2 + (beat12 === 6 ? 1 : 0)];
+					this.playDarkPadChord(t, ch, 1.48, .36, "strings");
+					this.playDarkPadChord(t, ch.slice(1), 1.2, .24, "rhodes");
+					this.playElectricBass(t, ch[0] * .5, 1.35, .74);
+				}
+				if (beat12 === 0 || beat12 === 8) this.playMetalKick(t, .76);
+				if (beat12 === 6) this.playGhostSnare(t, .56);
+				if (beat12 % 3 === 0) this.playRideBell(t, .26);
+				if (step === 23) {
+					this.playMetalSnare(t, .92);
+					this.playBronzeCrash(t, .44);
+				}
+			} else {
+				const root = [
+					110,
+					87.31,
+					73.42,
+					82.41
+				][(bar12 - 2) * 2 + (beat12 >= 6 ? 1 : 0)];
+				if (isFill) {
+					this.playTom(t, [
+						160,
+						125,
+						90
+					][step - 45], .9);
+					this.playMetalKick(t, .96);
+				} else {
+					if (beat12 === 0 || beat12 === 2 || beat12 === 6 || beat12 === 8) this.playMetalKick(t, .98);
+					if (beat12 === 3 || beat12 === 9) this.playMetalSnare(t, .96);
+					if (beat12 === 0 || beat12 === 6) this.playBronzeCrash(t, .42);
+					else if (beat12 % 3 === 0) this.playRideBell(t, .34);
+				}
+				if (beat12 === 0 || beat12 === 6 || beat12 === 11) {
+					const isPickup = beat12 === 11;
+					const dur = isPickup ? .26 : 1.32;
+					this.playFuzzPowerChord(t, root, dur, isPickup ? .72 : .96);
+					this.playDoubleTrackedPowerChord(t, root, dur, false, isPickup ? .56 : .84);
+					this.playElectricBass(t, root * .5, dur, .92);
+				}
+				if (beat12 === 0 || beat12 === 6) this.playDarkPadChord(t, [
+					root,
+					root * 1.1892,
+					root * 1.5
+				], 1.4, .28, "strings");
+				const wl = [
+					659.25,
+					0,
+					0,
+					587.33,
+					0,
+					523.25,
+					440,
+					0,
+					0,
+					523.25,
+					0,
+					659.25,
+					587.33,
+					0,
+					0,
+					523.25,
+					0,
+					440,
+					415.3,
+					0,
+					0,
+					493.88,
+					0,
+					440
+				][step - 24];
+				if (wl > 0) this.playLeadGuitarNote(t, wl, .88, .62);
+			}
+		} else if (track === 5) {
+			Math.floor(step / 16);
+			const beat = step % 8;
+			const isFill = step >= 60;
+			const doomRiff64 = [
 				61.74,
-				-61.74,
-				-61.74,
-				61.74,
-				98,
-				-98,
-				110,
 				0,
 				73.42,
-				-73.42,
-				-73.42,
+				0,
 				73.42,
+				0,
+				82.41,
+				82.41,
+				98,
 				92.5,
+				98,
+				92.5,
+				73.42,
+				0,
+				82.41,
+				0,
+				61.74,
+				0,
+				-61.74,
+				61.74,
+				87.31,
+				0,
+				82.41,
+				0,
+				73.42,
+				0,
+				61.74,
+				-61.74,
+				87.31,
+				82.41,
+				73.42,
+				0,
+				61.74,
+				0,
+				0,
+				82.41,
+				61.74,
+				0,
+				0,
+				87.31,
+				98,
+				0,
+				92.5,
+				0,
+				82.41,
+				0,
+				73.42,
+				0,
+				61.74,
+				-61.74,
+				73.42,
+				0,
+				82.41,
+				87.31,
 				82.41,
 				73.42,
 				61.74,
-				98,
-				-98,
-				-98,
-				98,
-				110,
-				-110,
-				123.47,
 				0,
-				98,
+				87.31,
 				0,
-				110,
-				0,
-				92.5,
-				-92.5,
 				82.41,
 				73.42,
-				61.74,
-				0,
-				61.74,
-				-61.74,
-				73.42,
-				0,
-				110,
-				98,
-				98,
-				0,
-				98,
-				-98,
-				110,
-				0,
-				92.5,
-				0,
-				73.42,
-				-73.42,
-				82.41,
-				-82.41,
-				98,
-				-98,
-				110,
-				0,
-				123.47,
-				0,
-				110,
-				0,
-				92.5,
-				98,
 				61.74,
 				0
 			];
-			const lead64 = [
+			const iommiLead64 = [
+				0,
+				0,
+				0,
+				0,
+				0,
+				0,
+				0,
+				0,
+				0,
+				0,
+				0,
+				0,
+				246.94,
+				293.66,
+				329.63,
+				0,
+				0,
+				0,
+				0,
+				0,
+				349.23,
+				329.63,
+				293.66,
+				0,
+				246.94,
+				0,
+				293.66,
+				329.63,
+				349.23,
+				329.63,
+				293.66,
+				0,
 				493.88,
 				0,
 				587.33,
 				659.25,
+				698.46,
+				659.25,
+				587.33,
+				0,
+				493.88,
+				587.33,
+				659.25,
+				698.46,
 				739.99,
 				0,
 				659.25,
-				587.33,
-				587.33,
 				0,
-				554.37,
+				698.46,
+				659.25,
+				587.33,
 				493.88,
 				440,
-				0,
-				493.88,
-				0,
-				392,
-				440,
 				493.88,
 				587.33,
+				0,
 				659.25,
 				0,
-				739.99,
-				0,
-				783.99,
-				739.99,
-				659.25,
 				587.33,
-				554.37,
+				0,
 				493.88,
-				440,
-				0,
-				987.77,
-				0,
-				880,
-				739.99,
-				783.99,
-				0,
-				739.99,
-				659.25,
-				587.33,
-				659.25,
-				739.99,
-				880,
-				987.77,
-				0,
-				1108.73,
-				0,
-				1174.66,
-				1108.73,
-				987.77,
-				880,
-				783.99,
-				739.99,
-				659.25,
-				587.33,
-				659.25,
-				0,
-				739.99,
-				0,
-				987.77,
 				0,
 				0,
 				0
 			];
+			if (step % 16 === 0) this.playDarkPadChord(t, [
+				123.47,
+				174.61,
+				246.94
+			], 2.2, .24, "organ");
 			if (isFill) {
 				this.playTom(t, [
-					215,
-					175,
-					138,
-					96
-				][step - 60], .84);
-				this.playMetalKick(t, .9);
+					170,
+					136,
+					108,
+					82
+				][step - 60], .92);
+				this.playMetalKick(t, .98);
 			} else {
-				if (beat === 0 || beat === 1 || beat === 4 || beat === 5) this.playMetalKick(t, beat === 0 ? .94 : .74);
-				if (beat === 2 || beat === 6) this.playMetalSnare(t, .86);
-				if (bar === 0 && (beat === 3 || beat === 7)) this.playTom(t, beat === 3 ? 132 : 98, .62);
-				if (step % 8 === 0) this.playBronzeCrash(t, .36);
-				else this.playBronzeHiHat(t, .2, beat === 7);
+				if (beat === 0 || beat === 3 || beat === 4) this.playMetalKick(t, .98);
+				if (beat === 2 || beat === 6) this.playMetalSnare(t, .94);
+				if (beat === 5 || beat === 7) this.playTom(t, beat === 5 ? 128 : 96, .52);
+				if (step % 8 === 0) this.playBronzeCrash(t, .4);
+				else this.playRideBell(t, beat % 2 === 0 ? .3 : .16);
 			}
-			const r = riff64[step];
+			const r = doomRiff64[step];
 			if (r !== 0) {
 				const muted = r < 0;
 				const freq = Math.abs(r);
-				this.playDoubleTrackedPowerChord(t, freq, muted ? .19 : .45, muted, muted ? .68 : .9);
-				this.playElectricBass(t, freq * .5, muted ? .2 : .43, .8);
+				this.playFuzzPowerChord(t, freq, muted ? .24 : .72, muted ? .68 : .92);
+				this.playDoubleTrackedPowerChord(t, freq, muted ? .22 : .65, muted, muted ? .6 : .74);
+				this.playElectricBass(t, freq * .5, muted ? .24 : .68, .92);
 			}
-			const lead = lead64[step];
-			if (lead > 0) this.playLeadGuitarNote(t, lead, .46, .52);
+			const lead = iommiLead64[step];
+			if (lead > 0) this.playWahLeadNote(t, lead, .62, .56);
+		} else if (track === 6) {
+			const bar = Math.floor(step / 16);
+			const beat = step % 8;
+			const isFill = step >= 60;
+			if (bar === 1) {
+				this.playCleanArpNote(t, [
+					261.63,
+					277.18,
+					329.63,
+					349.23,
+					392,
+					349.23,
+					329.63,
+					277.18,
+					261.63,
+					329.63,
+					392,
+					415.3,
+					392,
+					349.23,
+					329.63,
+					277.18
+				][step - 16], .48, .76);
+				if (step === 16 || step === 24) {
+					this.playElectricBass(t, 65.41, .95, .75);
+					this.playMetalKick(t, .88);
+				}
+				if (step === 20 || step === 28) this.playRimClick(t, .62);
+				if (step >= 30) {
+					this.playMetalSnare(t, .92);
+					this.playMetalKick(t, .94);
+				}
+			} else {
+				const hijazRiff = [
+					65.41,
+					-65.41,
+					69.3,
+					-65.41,
+					82.41,
+					-65.41,
+					87.31,
+					69.3,
+					65.41,
+					-65.41,
+					98,
+					103.83,
+					98,
+					87.31,
+					82.41,
+					69.3,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+					65.41,
+					0,
+					69.3,
+					82.41,
+					87.31,
+					0,
+					103.83,
+					98,
+					87.31,
+					82.41,
+					69.3,
+					65.41,
+					98,
+					0,
+					103.83,
+					98,
+					65.41,
+					-65.41,
+					-65.41,
+					82.41,
+					69.3,
+					-65.41,
+					-65.41,
+					87.31,
+					98,
+					103.83,
+					98,
+					87.31,
+					82.41,
+					69.3,
+					65.41,
+					0
+				];
+				const hijazLead = [
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+					523.25,
+					554.37,
+					659.25,
+					698.46,
+					659.25,
+					554.37,
+					523.25,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+					523.25,
+					554.37,
+					659.25,
+					698.46,
+					783.99,
+					830.61,
+					783.99,
+					698.46,
+					659.25,
+					554.37,
+					523.25,
+					554.37,
+					659.25,
+					698.46,
+					783.99,
+					0,
+					830.61,
+					783.99,
+					698.46,
+					659.25,
+					554.37,
+					523.25,
+					659.25,
+					698.46,
+					783.99,
+					0,
+					830.61,
+					0,
+					1046.5,
+					0,
+					0,
+					0
+				];
+				if (isFill) {
+					this.playTom(t, [
+						245,
+						200,
+						155,
+						105
+					][step - 60], .88);
+					this.playMetalSnare(t, .84);
+					this.playMetalKick(t, .94);
+				} else {
+					if (beat === 0 || beat === 2 || beat === 4 || beat === 5 || bar >= 2 && beat === 7) this.playMetalKick(t, .94);
+					if (beat === 1 || beat === 3 || beat === 6) this.playMetalSnare(t, beat === 3 ? .94 : .78);
+					if (step % 8 === 0) this.playBronzeCrash(t, .36);
+					else this.playBronzeHiHat(t, .2, beat === 7);
+				}
+				const r = hijazRiff[step];
+				if (r !== 0) {
+					const muted = r < 0;
+					const freq = Math.abs(r);
+					this.playDoubleTrackedPowerChord(t, freq, muted ? .14 : .34, muted, muted ? .78 : .94);
+					this.playToolBassNote(t, freq * .5, muted ? .15 : .32, .82);
+				}
+				const hl = hijazLead[step];
+				if (hl > 0) this.playLeadGuitarNote(t, hl, .3, .52);
+			}
+		} else {
+			const bar = Math.floor(step / 16);
+			const beat = step % 8;
+			const isFill = step >= 60;
+			if (bar === 0) {
+				this.playCleanArpNote(t, [
+					146.83,
+					220,
+					293.66,
+					349.23,
+					233.08,
+					293.66,
+					349.23,
+					440,
+					196,
+					233.08,
+					293.66,
+					349.23,
+					220,
+					277.18,
+					329.63,
+					466.16
+				][step], .76, .76);
+				if (step % 4 === 0) {
+					const pads = [
+						[
+							146.83,
+							174.61,
+							220
+						],
+						[
+							116.54,
+							174.61,
+							220
+						],
+						[
+							98,
+							146.83,
+							174.61
+						],
+						[
+							110,
+							138.59,
+							174.61
+						]
+					];
+					this.playDarkPadChord(t, pads[step / 4], 1.1, .32, "strings");
+					this.playElectricBass(t, pads[step / 4][0] * .5, .95, .68);
+				}
+				if (step === 14 || step === 15) {
+					this.playTom(t, step === 14 ? 145 : 96, .85);
+					this.playMetalKick(t, .95);
+				}
+			} else {
+				const opethRiff48 = [
+					73.42,
+					-73.42,
+					87.31,
+					82.41,
+					69.3,
+					-69.3,
+					73.42,
+					0,
+					116.54,
+					-116.54,
+					110,
+					87.31,
+					82.41,
+					69.3,
+					73.42,
+					-73.42,
+					73.42,
+					0,
+					-73.42,
+					116.54,
+					110,
+					0,
+					98,
+					87.31,
+					82.41,
+					-82.41,
+					69.3,
+					0,
+					73.42,
+					-73.42,
+					87.31,
+					110,
+					116.54,
+					0,
+					110,
+					-110,
+					98,
+					0,
+					87.31,
+					82.41,
+					69.3,
+					0,
+					73.42,
+					-73.42,
+					110,
+					87.31,
+					73.42,
+					0
+				];
+				const opethLead48 = [
+					0,
+					0,
+					0,
+					0,
+					277.18,
+					293.66,
+					349.23,
+					0,
+					466.16,
+					440,
+					349.23,
+					329.63,
+					277.18,
+					0,
+					293.66,
+					0,
+					587.33,
+					0,
+					698.46,
+					659.25,
+					554.37,
+					0,
+					587.33,
+					466.16,
+					440,
+					0,
+					554.37,
+					587.33,
+					698.46,
+					0,
+					880,
+					0,
+					932.33,
+					880,
+					698.46,
+					659.25,
+					587.33,
+					554.37,
+					466.16,
+					440,
+					554.37,
+					0,
+					659.25,
+					0,
+					587.33,
+					0,
+					0,
+					0
+				];
+				const idx = step - 16;
+				if (isFill) {
+					this.playTom(t, [
+						215,
+						172,
+						134,
+						94
+					][step - 60], .88);
+					this.playMetalKick(t, .94);
+				} else {
+					if (beat === 0 || beat === 1 || beat === 3 || beat === 4 || bar === 3 && beat === 5) this.playMetalKick(t, beat === 0 || beat === 4 ? .96 : .78);
+					if (beat === 2 || beat === 6) this.playMetalSnare(t, .9);
+					if (step % 8 === 0) this.playBronzeCrash(t, .38);
+					else this.playRideBell(t, beat % 2 === 0 ? .28 : .16);
+				}
+				const r = opethRiff48[idx];
+				if (r !== 0) {
+					const muted = r < 0;
+					const freq = Math.abs(r);
+					this.playDoubleTrackedPowerChord(t, freq, muted ? .2 : .48, muted, muted ? .72 : .94);
+					this.playToolBassNote(t, freq * .5, muted ? .22 : .46, .84);
+				}
+				const ol = opethLead48[idx];
+				if (ol > 0) {
+					if (bar >= 2) this.playHarmonizedLead(t, ol, ol * 1.1892, .52, .44);
+					else this.playLeadGuitarNote(t, ol, .48, .5);
+				}
+			}
 		}
 	}
 	/**
@@ -106337,6 +108612,203 @@ var SoundEngine = class {
 		});
 	}
 	/**
+	* Shimmering Stereo Clean Electric Guitar Arpeggio Note (Metallica clean, Radiohead, Anathema, Opeth)
+	*/
+	playCleanArpNote(t, freq, dur, vol) {
+		if (!this.ctx || !this.cleanDelayBus) return;
+		const buf = this.getPluckedBuffer(freq, dur + .12, "lead");
+		if (!buf) return;
+		const src = this.ctx.createBufferSource();
+		src.buffer = buf;
+		const src2 = this.ctx.createBufferSource();
+		src2.buffer = buf;
+		src2.detune.value = 9;
+		const g = this.ctx.createGain();
+		g.gain.setValueAtTime(vol * .58, t);
+		g.gain.exponentialRampToValueAtTime(.001, t + dur + .1);
+		src.connect(g);
+		src2.connect(g);
+		g.connect(this.cleanDelayBus);
+		src.start(t);
+		src2.start(t + .004);
+	}
+	/**
+	* Woolly Sub-Heavy Big-Muff Fuzz Power Chord (Radiohead explosive chorus, Anathema doom, Black Sabbath)
+	*/
+	playFuzzPowerChord(t, rootFreq, dur, vol) {
+		if (!this.ctx || !this.fuzzAmp) return;
+		const notes = [
+			{
+				freq: rootFreq,
+				gain: vol * .58
+			},
+			{
+				freq: rootFreq * 1.4983,
+				gain: vol * .42
+			},
+			{
+				freq: rootFreq * 2,
+				gain: vol * .28
+			}
+		];
+		for (let i = 0; i < notes.length; i++) {
+			const n = notes[i];
+			const buf = this.getPluckedBuffer(n.freq, dur + .1, "open");
+			if (!buf) continue;
+			const src = this.ctx.createBufferSource();
+			src.buffer = buf;
+			src.detune.value = i === 1 ? -5 : 4;
+			const g = this.ctx.createGain();
+			const startT = t + i * .003;
+			g.gain.setValueAtTime(n.gain, startT);
+			g.gain.exponentialRampToValueAtTime(.001, startT + dur + .08);
+			src.connect(g).connect(this.fuzzAmp);
+			src.start(startT);
+		}
+	}
+	/**
+	* Justin Chancellor Picked Prog-Metal Growl Bass (Tool 7/8 & Opeth/SOAD punch!)
+	*/
+	playToolBassNote(t, freq, dur, vol) {
+		if (!this.ctx || !this.toolBassBus || !this.bassBus) return;
+		const buf = this.getPluckedBuffer(freq, dur + .08, "bass");
+		if (buf) {
+			const src = this.ctx.createBufferSource();
+			src.buffer = buf;
+			const g = this.ctx.createGain();
+			g.gain.setValueAtTime(vol * .85, t);
+			g.gain.exponentialRampToValueAtTime(.001, t + dur + .06);
+			src.connect(g).connect(this.toolBassBus);
+			src.start(t);
+		}
+		const sub = this.ctx.createOscillator();
+		const sg = this.ctx.createGain();
+		sub.type = "sine";
+		sub.frequency.setValueAtTime(freq, t);
+		sg.gain.setValueAtTime(.001, t);
+		sg.gain.linearRampToValueAtTime(vol * .38, t + .008);
+		sg.gain.exponentialRampToValueAtTime(.001, t + dur);
+		sub.connect(sg).connect(this.bassBus);
+		sub.start(t);
+		sub.stop(t + dur + .02);
+	}
+	/**
+	* CryBaby Wah-Pedal Swept Lead Guitar (Metallica solos, Black Sabbath Tony Iommi, Tool modal lead)
+	*/
+	playWahLeadNote(t, freq, dur, vol) {
+		if (!this.ctx || !this.leadAmp) return;
+		const buf = this.getPluckedBuffer(freq, dur + .1, "lead");
+		if (!buf) return;
+		const src = this.ctx.createBufferSource();
+		src.buffer = buf;
+		const wah = this.ctx.createBiquadFilter();
+		wah.type = "bandpass";
+		wah.Q.value = 3.2;
+		wah.frequency.setValueAtTime(460, t);
+		wah.frequency.exponentialRampToValueAtTime(2150, t + Math.min(.16, dur * .45));
+		wah.frequency.exponentialRampToValueAtTime(680, t + dur);
+		const g = this.ctx.createGain();
+		g.gain.setValueAtTime(vol * 1.45, t);
+		g.gain.exponentialRampToValueAtTime(.001, t + dur + .08);
+		src.connect(wah).connect(g).connect(this.leadAmp);
+		src.start(t);
+	}
+	/**
+	* Dual Harmonized Twin-Guitar Lead (Metallica / Opeth signature minor-3rd harmony!)
+	*/
+	playHarmonizedLead(t, f1, f2, dur, vol) {
+		this.playLeadGuitarNote(t, f1, dur, vol);
+		this.playLeadGuitarNote(t + .008, f2, dur, vol * .82);
+	}
+	/**
+	* Atmospheric Dark Minor Rhodes / Strings / Cathedral Organ Pad Chord (NO VOCALS!)
+	*/
+	playDarkPadChord(t, freqs, dur, vol, timbre) {
+		if (!this.ctx || !this.musicBus) return;
+		const lp = this.ctx.createBiquadFilter();
+		lp.type = "lowpass";
+		lp.frequency.value = timbre === "rhodes" ? 1850 : timbre === "organ" ? 1400 : 1600;
+		const outG = this.ctx.createGain();
+		const atk = timbre === "rhodes" ? .015 : .16;
+		outG.gain.setValueAtTime(.001, t);
+		outG.gain.linearRampToValueAtTime(vol, t + atk);
+		outG.gain.exponentialRampToValueAtTime(.001, t + dur);
+		lp.connect(outG).connect(this.musicBus);
+		for (let i = 0; i < freqs.length; i++) {
+			const f = freqs[i];
+			const osc = this.ctx.createOscillator();
+			osc.type = timbre === "rhodes" ? "triangle" : timbre === "organ" ? "sawtooth" : "sawtooth";
+			osc.frequency.setValueAtTime(f, t);
+			osc.detune.value = (i % 2 === 0 ? -6 : 6) + (timbre === "strings" ? 4 : 0);
+			const ng = this.ctx.createGain();
+			ng.gain.value = 1 / Math.max(2, freqs.length);
+			osc.connect(ng).connect(lp);
+			osc.start(t);
+			osc.stop(t + dur + .03);
+		}
+	}
+	/**
+	* Metallic Ride Cymbal Bell Ping (Tool 7/8, Anathema 12/8, Black Sabbath, Opeth!)
+	*/
+	playRideBell(t, vol) {
+		if (!this.ctx || !this.drumBus) return;
+		const dur = .28;
+		const bellFreqs = [
+			2280,
+			3490,
+			5120
+		];
+		for (let i = 0; i < bellFreqs.length; i++) {
+			const o = this.ctx.createOscillator();
+			const g = this.ctx.createGain();
+			o.type = i === 0 ? "triangle" : "sine";
+			o.frequency.setValueAtTime(bellFreqs[i], t);
+			g.gain.setValueAtTime(vol * (.28 / (i + 1)), t);
+			g.gain.exponentialRampToValueAtTime(5e-4, t + dur);
+			o.connect(g).connect(this.drumBus);
+			o.start(t);
+			o.stop(t + dur + .01);
+		}
+	}
+	/**
+	* Soft Snare Ghost Note (Radiohead & Tool groove dynamics!)
+	*/
+	playGhostSnare(t, vol) {
+		if (!this.ctx || !this.drumBus || !this.noiseBuffer) return;
+		const src = this.ctx.createBufferSource();
+		src.buffer = this.noiseBuffer;
+		const bp = this.ctx.createBiquadFilter();
+		bp.type = "bandpass";
+		bp.frequency.value = 2200;
+		bp.Q.value = 1.2;
+		const g = this.ctx.createGain();
+		g.gain.setValueAtTime(vol * .34, t);
+		g.gain.exponentialRampToValueAtTime(.001, t + .065);
+		src.connect(bp).connect(g).connect(this.drumBus);
+		src.start(t);
+		src.stop(t + .075);
+	}
+	/**
+	* Woody Snare Rim-Click / Cross-Stick (Tool tribal 7/8, Radiohead eerie verse, SOAD clean breakdown!)
+	*/
+	playRimClick(t, vol) {
+		if (!this.ctx || !this.drumBus) return;
+		const o = this.ctx.createOscillator();
+		const bp = this.ctx.createBiquadFilter();
+		bp.type = "bandpass";
+		bp.frequency.value = 1580;
+		bp.Q.value = 4.5;
+		const g = this.ctx.createGain();
+		o.type = "triangle";
+		o.frequency.setValueAtTime(1480, t);
+		o.frequency.exponentialRampToValueAtTime(520, t + .025);
+		g.gain.setValueAtTime(vol * .52, t);
+		g.gain.exponentialRampToValueAtTime(.001, t + .045);
+		o.connect(bp).connect(g).connect(this.drumBus);
+		o.start(t);
+		o.stop(t + .055);
+	}
+	/**
 	* Synchronized low-HP heartbeat sound + mobile vibration + pulse intensity (0..1) for red vignette!
 	*/
 	updateLowHpHeartbeat(hpRatio, alive, dt) {
@@ -106353,13 +108825,7 @@ var SoundEngine = class {
 		if (cycle !== this.lastBeatCycle) {
 			this.lastBeatCycle = cycle;
 			this.playHeartbeatLubDub(.55 + urgency * .45);
-			if (this.vibrationEnabled && typeof navigator !== "undefined" && typeof navigator.vibrate === "function") try {
-				navigator.vibrate([
-					70,
-					95,
-					55
-				]);
-			} catch {}
+			if (this.vibrationEnabled) this.hapticImpact(70, 180);
 		}
 		const lub = Math.exp(-Math.pow((frac - .08) / .075, 2));
 		const dub = .72 * Math.exp(-Math.pow((frac - .25) / .07, 2));
@@ -107330,6 +109796,115 @@ var SoundEngine = class {
 		sub.connect(sg).connect(this.sfxGain);
 		sub.start(t);
 		sub.stop(t + 1.05);
+	}
+	/** Native Android hardware vibration first, with Web Vibration API fallback */
+	hapticImpact(durationMs = 35, amplitude = 175) {
+		if (!this.vibrationEnabled || typeof window === "undefined") return;
+		const nativeApp = window.NativeApp;
+		if (nativeApp && typeof nativeApp.hapticImpact === "function") try {
+			nativeApp.hapticImpact(durationMs, amplitude);
+			return;
+		} catch {}
+		if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") try {
+			navigator.vibrate(durationMs);
+		} catch {}
+	}
+	/** World War Air-Raid Warning Siren (آژیر حمله هوایی!) */
+	playAirRaidSiren() {
+		if (!this.ctx || !this.sfxGain || this.sfxMuted) return;
+		if (this.ctx.state !== "running") return;
+		const t = this.ctx.currentTime;
+		const osc1 = this.ctx.createOscillator();
+		const osc2 = this.ctx.createOscillator();
+		osc1.type = "sawtooth";
+		osc2.type = "triangle";
+		osc1.frequency.setValueAtTime(340, t);
+		osc1.frequency.linearRampToValueAtTime(760, t + 1.15);
+		osc1.frequency.linearRampToValueAtTime(420, t + 2.25);
+		osc2.frequency.setValueAtTime(343, t);
+		osc2.frequency.linearRampToValueAtTime(766, t + 1.15);
+		osc2.frequency.linearRampToValueAtTime(424, t + 2.25);
+		const bp = this.ctx.createBiquadFilter();
+		bp.type = "bandpass";
+		bp.frequency.setValueAtTime(920, t);
+		bp.Q.value = 1.9;
+		const g = this.ctx.createGain();
+		g.gain.setValueAtTime(.001, t);
+		g.gain.linearRampToValueAtTime(.32, t + .25);
+		g.gain.setValueAtTime(.28, t + 1.65);
+		g.gain.exponentialRampToValueAtTime(.001, t + 2.35);
+		osc1.connect(bp);
+		osc2.connect(bp);
+		bp.connect(g).connect(this.sfxGain);
+		osc1.start(t);
+		osc2.start(t);
+		osc1.stop(t + 2.4);
+		osc2.stop(t + 2.4);
+		this.hapticImpact(90, 200);
+	}
+	/** Low-flying Fighter Jet Turbine Roar (غرش جنگنده!) */
+	playJetFlyover() {
+		if (!this.ctx || !this.sfxGain || this.sfxMuted || !this.noiseBuffer) return;
+		if (this.ctx.state !== "running") return;
+		const t = this.ctx.currentTime;
+		const noise = this.ctx.createBufferSource();
+		noise.buffer = this.noiseBuffer;
+		noise.loop = true;
+		const bp = this.ctx.createBiquadFilter();
+		bp.type = "bandpass";
+		bp.frequency.setValueAtTime(420, t);
+		bp.frequency.exponentialRampToValueAtTime(1650, t + 1.8);
+		bp.frequency.exponentialRampToValueAtTime(320, t + 3.8);
+		bp.Q.value = 1.4;
+		const g = this.ctx.createGain();
+		g.gain.setValueAtTime(.001, t);
+		g.gain.linearRampToValueAtTime(.46, t + 1.55);
+		g.gain.exponentialRampToValueAtTime(.001, t + 3.9);
+		noise.connect(bp).connect(g).connect(this.sfxGain);
+		noise.start(t);
+		noise.stop(t + 3.95);
+		const turbine = this.ctx.createOscillator();
+		const tg = this.ctx.createGain();
+		turbine.type = "sawtooth";
+		turbine.frequency.setValueAtTime(240, t);
+		turbine.frequency.linearRampToValueAtTime(410, t + 1.75);
+		turbine.frequency.exponentialRampToValueAtTime(135, t + 3.6);
+		tg.gain.setValueAtTime(.001, t);
+		tg.gain.linearRampToValueAtTime(.11, t + 1.6);
+		tg.gain.exponentialRampToValueAtTime(.001, t + 3.65);
+		turbine.connect(tg).connect(this.sfxGain);
+		turbine.start(t);
+		turbine.stop(t + 3.7);
+	}
+	/** Heavy Mortar / Airstrike Bomb Detonation with Ground Rumble */
+	playMortarExplosion(isAirstrike = false) {
+		if (!this.ctx || !this.sfxGain || this.sfxMuted || !this.noiseBuffer) return;
+		if (this.ctx.state !== "running") return;
+		const t = this.ctx.currentTime;
+		const power = isAirstrike ? 1.15 : .92;
+		const sub = this.ctx.createOscillator();
+		const sg = this.ctx.createGain();
+		sub.type = "sine";
+		sub.frequency.setValueAtTime(isAirstrike ? 115 : 98, t);
+		sub.frequency.exponentialRampToValueAtTime(26, t + .65);
+		sg.gain.setValueAtTime(.62 * power, t);
+		sg.gain.exponentialRampToValueAtTime(.001, t + .72);
+		sub.connect(sg).connect(this.sfxGain);
+		sub.start(t);
+		sub.stop(t + .76);
+		const blast = this.ctx.createBufferSource();
+		blast.buffer = this.noiseBuffer;
+		const lp = this.ctx.createBiquadFilter();
+		lp.type = "lowpass";
+		lp.frequency.setValueAtTime(isAirstrike ? 2400 : 1850, t);
+		lp.frequency.exponentialRampToValueAtTime(110, t + .95);
+		const bg = this.ctx.createGain();
+		bg.gain.setValueAtTime(.58 * power, t);
+		bg.gain.exponentialRampToValueAtTime(.001, t + 1);
+		blast.connect(lp).connect(bg).connect(this.sfxGain);
+		blast.start(t);
+		blast.stop(t + 1.04);
+		this.hapticImpact(isAirstrike ? 85 : 55, isAirstrike ? 245 : 195);
 	}
 	/** Pause/resume AudioContext when app is backgrounded to save phone battery */
 	setBackgroundPaused(paused) {
@@ -108864,6 +111439,16 @@ var IceArenaEngine = class {
 		this.projectileMeshes = /* @__PURE__ */ new Map();
 		this.hookVisuals = /* @__PURE__ */ new Map();
 		this.turretRig = null;
+		this.strikeVisuals = /* @__PURE__ */ new Map();
+		this.fighterJetMesh = null;
+		this.nativeReadyNotified = false;
+		this.baseFloorRoughness = .28;
+		this.baseFloorClearcoat = .48;
+		this.surfaceWetness = 0;
+		this.puddles = [];
+		this.rainSplashes = [];
+		this.rainSplashAccum = 0;
+		this.craters = [];
 		this.voxelClouds = [];
 		this.hearthFlames = [];
 		this.particles = [];
@@ -108987,6 +111572,13 @@ var IceArenaEngine = class {
 			if (this.isMobile && !this.isSoftwareGl && this.renderer.shadowMap.enabled && (this.frameCounter & 1) === 0) this.renderer.shadowMap.needsUpdate = true;
 			if (this.composer && this.bloomEnabled && !this.isSoftwareGl) this.composer.render();
 			else this.renderer.render(this.scene, this.camera);
+			if (!this.nativeReadyNotified) {
+				this.nativeReadyNotified = true;
+				const nativeApp = window.NativeApp;
+				if (nativeApp && typeof nativeApp.onGameReady === "function") try {
+					nativeApp.onGameReady();
+				} catch {}
+			}
 			if (this.isSoftwareGl) this.afterDraw(this.tick);
 			else this.frameId = requestAnimationFrame(this.tick);
 		};
@@ -109071,16 +111663,16 @@ var IceArenaEngine = class {
 			this.weatherCount = 105;
 		}
 		this.renderer = new WebGLRenderer({
-			antialias: !this.isSoftwareGl && !this.isMobile,
-			powerPreference: this.isMobile ? "default" : "high-performance",
+			antialias: !this.isSoftwareGl,
+			powerPreference: "high-performance",
 			stencil: false
 		});
 		this.renderer.outputColorSpace = SRGBColorSpace;
 		this.renderer.toneMapping = 4;
-		this.renderer.toneMappingExposure = 1.32;
-		this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.15 : 1.75));
+		this.renderer.toneMappingExposure = 1.34;
+		this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.85 : 2));
 		this.renderer.shadowMap.enabled = !this.isSoftwareGl;
-		this.renderer.shadowMap.type = this.isMobile ? 1 : 2;
+		this.renderer.shadowMap.type = 2;
 		if (this.isMobile && !this.isSoftwareGl) {
 			this.renderer.shadowMap.autoUpdate = false;
 			this.renderer.shadowMap.needsUpdate = true;
@@ -109108,11 +111700,40 @@ var IceArenaEngine = class {
 			composer.addPass(new RenderPass(this.scene, this.camera));
 			const bloom = new UnrealBloomPass(new Vector2(initW, initH), .28, .36, .9);
 			composer.addPass(bloom);
+			const cinematicPass = new ShaderPass({
+				uniforms: {
+					tDiffuse: { value: null },
+					uVignette: { value: .26 },
+					uContrast: { value: 1.05 }
+				},
+				vertexShader: `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+				fragmentShader: `
+          uniform sampler2D tDiffuse;
+          uniform float uVignette;
+          uniform float uContrast;
+          varying vec2 vUv;
+          void main() {
+            vec4 tex = texture2D(tDiffuse, vUv);
+            vec3 col = (tex.rgb - 0.5) * uContrast + 0.5;
+            vec2 d = vUv - 0.5;
+            float vig = smoothstep(0.92, 0.28, dot(d, d) * 1.45);
+            col *= mix(1.0 - uVignette, 1.0, vig);
+            gl_FragColor = vec4(max(col, 0.0), tex.a);
+          }
+        `
+			});
+			composer.addPass(cinematicPass);
 			composer.addPass(new OutputPass());
 			this.composer = composer;
 			this.bloomPass = bloom;
 		}
-		const maxAniso = this.isMobile ? Math.min(4, this.renderer.capabilities.getMaxAnisotropy()) : this.renderer.capabilities.getMaxAnisotropy();
+		const maxAniso = this.isMobile ? Math.min(8, this.renderer.capabilities.getMaxAnisotropy()) : this.renderer.capabilities.getMaxAnisotropy();
 		this.textures = createVoxelTexturePack(maxAniso);
 		this.sharedCoinGeo = new CylinderGeometry(.48, .48, .16, 8).rotateX(Math.PI / 2);
 		this.sharedCoinMat = new MeshStandardMaterial({
@@ -109139,7 +111760,7 @@ var IceArenaEngine = class {
 		const key = new DirectionalLight(0xfff7e6, 2.55);
 		key.position.set(30, 50, 24);
 		key.castShadow = !this.isSoftwareGl;
-		const shadowRes = this.isMobile ? 768 : 2048;
+		const shadowRes = this.isMobile ? 1024 : 2048;
 		key.shadow.mapSize.width = shadowRes;
 		key.shadow.mapSize.height = shadowRes;
 		key.shadow.camera.near = 12;
@@ -109204,7 +111825,7 @@ var IceArenaEngine = class {
 		sea.position.y = -1.65;
 		this.scene.add(sea);
 		const plateauGeo = new CylinderGeometry(72, 75.4, 2.3, 64);
-		this.iceTopMat = this.isMobile ? new MeshStandardMaterial({
+		this.iceTopMat = this.isSoftwareGl ? new MeshStandardMaterial({
 			map: this.textures.realmFloors.glacier,
 			bumpMap: this.textures.floorBump,
 			bumpScale: .36,
@@ -109214,12 +111835,13 @@ var IceArenaEngine = class {
 		}) : new MeshPhysicalMaterial({
 			map: this.textures.realmFloors.glacier,
 			bumpMap: this.textures.floorBump,
-			bumpScale: .36,
+			bumpScale: .42,
 			color: 0xf0f8ff,
 			roughness: .28,
-			metalness: .1,
+			metalness: .12,
 			clearcoat: .52,
-			clearcoatRoughness: .18
+			clearcoatRoughness: .16,
+			envMapIntensity: .95
 		});
 		this.cliffSideMat = new MeshStandardMaterial({
 			color: 3900100,
@@ -109571,27 +112193,29 @@ var IceArenaEngine = class {
 		this.hemiLight.color.copy(this.baseHemiSkyColor);
 		this.hemiLight.groundColor.setHex(cfg.hemiGroundHex);
 		if (this.sunCoreMat && this.sunHaloMat) {
-			const sunCoreHex = realm === "volcano" ? 0xfdba74 : realm === "graveyard" ? 0xe9d5ff : realm === "storm_temple" ? 0xbae6fd : realm === "candy_land" ? 0xffedd5 : realm === "desert" ? 0xfffbeb : 0xfffbeb;
-			const sunHaloHex = realm === "volcano" ? 0xf97316 : realm === "graveyard" ? 0xc084fc : realm === "storm_temple" ? 3718648 : realm === "candy_land" ? 0xfbcfe8 : realm === "desert" ? 0xfbbf24 : 0xfde68a;
+			const sunCoreHex = realm === "volcano" || realm === "world_war" ? 0xfdba74 : realm === "graveyard" ? 0xe9d5ff : realm === "storm_temple" ? 0xbae6fd : realm === "candy_land" ? 0xffedd5 : realm === "desert" ? 0xfffbeb : 0xfffbeb;
+			const sunHaloHex = realm === "volcano" || realm === "world_war" ? 0xf97316 : realm === "graveyard" ? 0xc084fc : realm === "storm_temple" ? 3718648 : realm === "candy_land" ? 0xfbcfe8 : realm === "desert" ? 0xfbbf24 : 0xfde68a;
 			this.sunCoreMat.color.setHex(sunCoreHex);
 			this.sunHaloMat.color.setHex(sunHaloHex);
-			this.realmSunMaxOpacity = realm === "graveyard" ? .045 : realm === "storm_temple" ? .055 : realm === "desert" ? .115 : realm === "volcano" ? .075 : .088;
+			this.realmSunMaxOpacity = realm === "graveyard" ? .045 : realm === "storm_temple" || realm === "world_war" ? .058 : realm === "desert" ? .115 : realm === "volcano" ? .075 : .088;
 			for (const bm of this.sunBeamMats) bm.color.setHex(sunHaloHex);
 		}
 		if (this.isMobile && !this.isSoftwareGl) this.renderer.shadowMap.needsUpdate = true;
 		this.iceTopMat.map = this.textures.realmFloors[realm];
-		this.iceTopMat.color.setHex(realm === "volcano" ? 0xf0eae6 : realm === "crystal_forest" ? 0xf0ffd6 : realm === "citadel" ? 0xedf4fc : realm === "candy_land" ? 0xfff0f7 : realm === "graveyard" ? 0xe2e8f8 : realm === "desert" ? 0xfff7dc : realm === "storm_temple" ? 0xe0f2fe : 0xf0f8ff);
-		this.iceTopMat.roughness = realm === "glacier" ? .28 : realm === "crystal_forest" || realm === "desert" ? .78 : realm === "graveyard" ? .74 : realm === "candy_land" || realm === "storm_temple" ? .34 : realm === "volcano" ? .62 : .38;
-		if (this.iceTopMat instanceof MeshPhysicalMaterial) this.iceTopMat.clearcoat = realm === "glacier" ? .48 : realm === "candy_land" || realm === "storm_temple" ? .44 : realm === "citadel" ? .32 : realm === "crystal_forest" || realm === "desert" ? .06 : .14;
+		this.iceTopMat.color.setHex(realm === "volcano" ? 0xf0eae6 : realm === "crystal_forest" ? 0xf0ffd6 : realm === "citadel" ? 0xedf4fc : realm === "candy_land" ? 0xfff0f7 : realm === "graveyard" ? 0xe2e8f8 : realm === "desert" ? 0xfff7dc : realm === "storm_temple" ? 0xe0f2fe : realm === "world_war" ? 0xebe4d6 : 0xf0f8ff);
+		this.baseFloorRoughness = realm === "glacier" ? .28 : realm === "crystal_forest" || realm === "desert" ? .78 : realm === "graveyard" || realm === "world_war" ? .72 : realm === "candy_land" || realm === "storm_temple" ? .34 : realm === "volcano" ? .62 : .38;
+		this.iceTopMat.roughness = this.baseFloorRoughness;
+		this.baseFloorClearcoat = realm === "glacier" ? .48 : realm === "candy_land" || realm === "storm_temple" ? .44 : realm === "citadel" ? .32 : realm === "crystal_forest" || realm === "desert" ? .06 : realm === "world_war" ? .16 : .14;
+		if (this.iceTopMat instanceof MeshPhysicalMaterial) this.iceTopMat.clearcoat = this.baseFloorClearcoat;
 		this.iceTopMat.needsUpdate = true;
 		this.cliffSideMat.color.setHex(cfg.cliffHex);
-		this.rimCliffMat.color.setHex(realm === "volcano" ? 5722958 : realm === "crystal_forest" ? 5078031 : realm === "candy_land" ? 0xfbcfe8 : realm === "graveyard" ? 3359061 : realm === "desert" ? 0xf59e0b : realm === "storm_temple" ? 1976635 : 0xbfdcf0);
+		this.rimCliffMat.color.setHex(realm === "volcano" ? 5722958 : realm === "crystal_forest" ? 5078031 : realm === "candy_land" ? 0xfbcfe8 : realm === "graveyard" ? 3359061 : realm === "desert" ? 0xf59e0b : realm === "storm_temple" ? 1976635 : realm === "world_war" ? 5722958 : 0xbfdcf0);
 		this.spireMat.color.setHex(cfg.cliffHex);
-		if (this.mountainMat) this.mountainMat.color.setHex(realm === "volcano" ? 4528643 : realm === "crystal_forest" ? 1332013 : realm === "citadel" ? 3359061 : realm === "candy_land" ? 0x9d174d : realm === "graveyard" ? 1973067 : realm === "desert" ? 9584654 : realm === "storm_temple" ? 988970 : 1981023);
-		if (this.causewayMat) this.causewayMat.color.setHex(realm === "volcano" ? 4472892 : realm === "crystal_forest" ? 8736014 : realm === "citadel" ? 9741240 : realm === "candy_land" ? 0xf472b6 : realm === "graveyard" ? 3359061 : realm === "desert" ? 0xd97706 : realm === "storm_temple" ? 1981023 : 6063528);
+		if (this.mountainMat) this.mountainMat.color.setHex(realm === "volcano" ? 4528643 : realm === "crystal_forest" ? 1332013 : realm === "citadel" ? 3359061 : realm === "candy_land" ? 0x9d174d : realm === "graveyard" ? 1973067 : realm === "desert" ? 9584654 : realm === "storm_temple" ? 988970 : realm === "world_war" ? 2894630 : 1981023);
+		if (this.causewayMat) this.causewayMat.color.setHex(realm === "volcano" ? 4472892 : realm === "crystal_forest" ? 8736014 : realm === "citadel" ? 9741240 : realm === "candy_land" ? 0xf472b6 : realm === "graveyard" ? 3359061 : realm === "desert" ? 0xd97706 : realm === "storm_temple" ? 1981023 : realm === "world_war" ? 5393213 : 6063528);
 		this.seaMat.color.setHex(cfg.seaHex);
-		this.seaMat.emissive.setHex(realm === "volcano" ? 0xea580c : realm === "graveyard" ? 3868516 : realm === "storm_temple" ? 223649 : 0);
-		this.seaMat.emissiveIntensity = realm === "volcano" ? .85 : realm === "storm_temple" ? .42 : realm === "graveyard" ? .35 : 0;
+		this.seaMat.emissive.setHex(realm === "volcano" ? 0xea580c : realm === "graveyard" ? 3868516 : realm === "storm_temple" ? 223649 : realm === "world_war" ? 4528643 : 0);
+		this.seaMat.emissiveIntensity = realm === "volcano" ? .85 : realm === "storm_temple" ? .42 : realm === "graveyard" ? .35 : realm === "world_war" ? .25 : 0;
 		if (this.snowMat) this.snowMat.color.setHex(cfg.ambientParticleHex);
 		while (this.landmarkGroup.children.length > 0) this.landmarkGroup.remove(this.landmarkGroup.children[0]);
 		this.landmarkLanterns = [];
@@ -109691,6 +112315,11 @@ var IceArenaEngine = class {
 			440020,
 			0xfacc15,
 			1976635
+		] : realm === "world_war" ? [
+			5722958,
+			5070139,
+			7893356,
+			4142893
 		] : [
 			9741240,
 			0xcbd5e1,
@@ -109724,7 +112353,7 @@ var IceArenaEngine = class {
 		this.bloomEnabled = settings.bloom && !this.isMobile;
 		if (this.bloomPass) this.bloomPass.strength = this.bloomEnabled ? .28 : 0;
 		if (!this.isSoftwareGl) {
-			const dprCap = this.isMobile ? settings.quality === "high" ? 1.25 : settings.quality === "medium" ? 1.05 : .9 : settings.quality === "high" ? 1.85 : settings.quality === "medium" ? 1.5 : 1.1;
+			const dprCap = this.isMobile ? settings.quality === "high" ? 1.85 : settings.quality === "medium" ? 1.35 : 1 : settings.quality === "high" ? 2 : settings.quality === "medium" ? 1.55 : 1.15;
 			this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
 			const useShadows = settings.quality !== "fast";
 			this.renderer.shadowMap.enabled = useShadows;
@@ -109960,6 +112589,108 @@ var IceArenaEngine = class {
 			phase: Math.random() * Math.PI * 2
 		});
 		this.scene.add(this.weatherMesh);
+		const puddleCount = this.isMobile ? 16 : 28;
+		const pudGeo = new CircleGeometry(1, 16).rotateX(-Math.PI / 2);
+		this.puddleMat = new MeshPhysicalMaterial({
+			color: 3718648,
+			roughness: .04,
+			metalness: .36,
+			clearcoat: 1,
+			clearcoatRoughness: .03,
+			envMapIntensity: 2,
+			transparent: true,
+			opacity: 0,
+			depthWrite: false,
+			polygonOffset: true,
+			polygonOffsetFactor: -1,
+			polygonOffsetUnits: -1
+		});
+		this.puddleMesh = new InstancedMesh(pudGeo, this.puddleMat, puddleCount);
+		this.puddleMesh.frustumCulled = false;
+		this.puddleMesh.visible = false;
+		for (let i = 0; i < puddleCount; i++) {
+			const ang = i * 2.39996323 + .4;
+			const dist = 10 + i * 23.7 % 56;
+			this.puddles.push({
+				x: Math.cos(ang) * dist,
+				z: Math.sin(ang) * dist,
+				rx: 2.2 + i % 4 * .95,
+				rz: 1.8 + (i + 2) % 4 * .85,
+				angle: i * 1.17 % Math.PI
+			});
+			_mat4.makeScale(0, 0, 0);
+			this.puddleMesh.setMatrixAt(i, _mat4);
+		}
+		this.puddleMesh.instanceMatrix.needsUpdate = true;
+		this.scene.add(this.puddleMesh);
+		const splashCount = this.isMobile ? 24 : 48;
+		const splashGeo = new RingGeometry(.55, .88, 12).rotateX(-Math.PI / 2);
+		const splashMat = new MeshBasicMaterial({
+			color: 0xe0f2fe,
+			transparent: true,
+			opacity: .58,
+			depthWrite: false,
+			side: 2
+		});
+		this.rainSplashMesh = new InstancedMesh(splashGeo, splashMat, splashCount);
+		this.rainSplashMesh.frustumCulled = false;
+		this.rainSplashMesh.instanceMatrix.setUsage(DynamicDrawUsage);
+		for (let i = 0; i < splashCount; i++) {
+			this.rainSplashes.push({
+				active: false,
+				x: 0,
+				z: 0,
+				life: 0,
+				maxLife: .35,
+				maxSize: .85
+			});
+			_mat4.makeScale(0, 0, 0);
+			this.rainSplashMesh.setMatrixAt(i, _mat4);
+		}
+		this.rainSplashMesh.instanceMatrix.needsUpdate = true;
+		this.scene.add(this.rainSplashMesh);
+		const craterCount = this.isMobile ? 20 : 36;
+		const craterGeo = new CircleGeometry(1, 14).rotateX(-Math.PI / 2);
+		const craterMat = new MeshStandardMaterial({
+			color: 1446930,
+			roughness: .95,
+			metalness: .05,
+			transparent: true,
+			opacity: .76,
+			depthWrite: false,
+			polygonOffset: true,
+			polygonOffsetFactor: -2,
+			polygonOffsetUnits: -2
+		});
+		this.craterMesh = new InstancedMesh(craterGeo, craterMat, craterCount);
+		this.craterMesh.frustumCulled = false;
+		this.craterMesh.instanceMatrix.setUsage(DynamicDrawUsage);
+		for (let i = 0; i < craterCount; i++) {
+			this.craters.push({
+				active: false,
+				x: 0,
+				z: 0,
+				angle: 0,
+				size: 2.6,
+				life: 0,
+				maxLife: 32
+			});
+			_mat4.makeScale(0, 0, 0);
+			this.craterMesh.setMatrixAt(i, _mat4);
+		}
+		this.craterMesh.instanceMatrix.needsUpdate = true;
+		this.scene.add(this.craterMesh);
+	}
+	spawnBlastCrater(x, z, radius) {
+		let slot = this.craters.find((c) => !c.active);
+		if (!slot) slot = this.craters.reduce((oldest, cur) => cur.life < oldest.life ? cur : oldest, this.craters[0]);
+		slot.active = true;
+		slot.x = x;
+		slot.z = z;
+		slot.angle = Math.random() * Math.PI * 2;
+		slot.size = Math.max(2.1, radius * .68);
+		slot.maxLife = 36;
+		slot.life = 36;
 	}
 	spawnShockwave(x, z, colorHex, maxScale = 4.6, duration = .42) {
 		const sw = this.shockwaves.find((s) => !s.active) ?? this.shockwaves[0];
@@ -110005,7 +112736,7 @@ var IceArenaEngine = class {
 		this.applyRealm(realm);
 		this.rebuildPreviewWorld(realm, this.previewStyle, this.previewLoadout);
 	}
-	startOfflineMatch(playerName, style, difficulty, realm, loadout, teamSize = 2) {
+	startOfflineMatch(playerName, style, difficulty, realm, loadout, teamSize = 4) {
 		this.clearDynamicEntities();
 		this.mode = "offline";
 		this.paused = false;
@@ -110136,6 +112867,15 @@ var IceArenaEngine = class {
 			this.scene.remove(this.turretRig.root);
 			this.turretRig = null;
 		}
+		for (const sv of this.strikeVisuals.values()) this.scene.remove(sv.group);
+		this.strikeVisuals.clear();
+		if (this.fighterJetMesh) this.fighterJetMesh.visible = false;
+		for (let i = 0; i < this.craters.length; i++) {
+			this.craters[i].active = false;
+			_mat4.makeScale(0, 0, 0);
+			this.craterMesh.setMatrixAt(i, _mat4);
+		}
+		this.craterMesh.instanceMatrix.needsUpdate = true;
 		for (let i = 0; i < this.bloodDecals.length; i++) {
 			this.bloodDecals[i].active = false;
 			_mat4.makeScale(0, 0, 0);
@@ -110436,6 +113176,51 @@ var IceArenaEngine = class {
 					const phrase = ev.phraseFa || "جادوی کهن! ✨";
 					this.spawnSpeechCloud(phrase, "#38bdf8", 2.6, ev.actorId, ev.x, 3.35, ev.z);
 					this.pushSpeakerFeed(ev.actorId, phrase, "#38bdf8");
+				} else if (style === "cyrus") {
+					this.spawnBurst(ev.x, 1.5, ev.z, 24, 0xfbbf24, 13, 1.1, 7.5);
+					this.spawnShockwave(ev.x, ev.z, 0xf59e0b, 5.6, .44);
+					soundEngine.playExplosion();
+					const phrase = ev.phraseFa || "به نام ایران! 👑";
+					this.spawnSpeechCloud(phrase, "#fbbf24", 2.6, ev.actorId, ev.x, 3.35, ev.z);
+					this.pushSpeakerFeed(ev.actorId, phrase, "#fbbf24");
+				} else if (style === "bahram") {
+					this.spawnBurst(ev.x, 1.45, ev.z, 18, 1357990, 12, .95, 6);
+					this.spawnShockwave(ev.x, ev.z, 3003583, 4.4, .36);
+					soundEngine.playPistolShot();
+					const phrase = ev.phraseFa || "فرار نداره! 🎯";
+					this.spawnSpeechCloud(phrase, "#2dd4bf", 2.6, ev.actorId, ev.x, 3.35, ev.z);
+					this.pushSpeakerFeed(ev.actorId, phrase, "#2dd4bf");
+				} else if (style === "soghra") {
+					this.spawnBurst(ev.x, 1.4, ev.z, 22, 0xfb7185, 13, 1.1, 7);
+					this.spawnShockwave(ev.x, ev.z, 0xf43f5e, 5.2, .42);
+					soundEngine.playButcherSpecial();
+					const phrase = ev.phraseFa || "حسابتو می‌رسم! 🔥";
+					this.spawnSpeechCloud(phrase, "#fb7185", 2.6, ev.actorId, ev.x, 3.35, ev.z);
+					this.pushSpeakerFeed(ev.actorId, phrase, "#fb7185");
+				} else if (style === "simorgh") {
+					this.spawnBurst(ev.x, 1.65, ev.z, 30, 0xfde047, 15, 1.25, 8.5);
+					this.spawnShockwave(ev.x, ev.z, 0xfbbf24, 6.6, .5);
+					this.spawnShockwave(ev.x, ev.z, 0xf97316, 4.8, .4);
+					soundEngine.playThunderStrike();
+					const phrase = ev.phraseFa || "پَرِ جاودانگی! 🔥✨";
+					this.spawnSpeechCloud(phrase, "#fde047", 2.8, ev.actorId, ev.x, 3.45, ev.z);
+					this.pushSpeakerFeed(ev.actorId, phrase, "#fde047");
+				} else if (style === "zahhak") {
+					this.spawnBurst(ev.x, 1.55, ev.z, 28, 0xe11d48, 14, 1.25, 8);
+					this.spawnBurst(ev.x, 1.55, ev.z, 14, 9647082, 12, 1.1, 7);
+					this.spawnShockwave(ev.x, ev.z, 0xf43f5e, 6.2, .48);
+					soundEngine.playExplosion();
+					const phrase = ev.phraseFa || "مارها گرسنه‌اند! 🐍";
+					this.spawnSpeechCloud(phrase, "#fb7185", 2.8, ev.actorId, ev.x, 3.45, ev.z);
+					this.pushSpeakerFeed(ev.actorId, phrase, "#fb7185");
+				} else if (style === "arash") {
+					this.spawnBurst(ev.x, 1.55, ev.z, 26, 3718648, 15, 1.15, 7.5);
+					this.spawnShockwave(ev.x, ev.z, 3718648, 6, .46);
+					this.spawnShockwave(ev.x, ev.z, 0xfde047, 4.2, .36);
+					soundEngine.playThunderStrike();
+					const phrase = ev.phraseFa || "تا مرز آسمان! 🏹✨";
+					this.spawnSpeechCloud(phrase, "#7dd3fc", 2.8, ev.actorId, ev.x, 3.45, ev.z);
+					this.pushSpeakerFeed(ev.actorId, phrase, "#7dd3fc");
 				}
 				if (style === "viking" || style === "crown" || style === "beanie" || style === "ushanka" || style === "commander" || style === "butcher") {
 					const fallback = style === "crown" ? "عقاب‌علی! 🦅" : style === "beanie" ? "برو کنار بزار باد بیاد! 🌪️" : style === "ushanka" ? "داش ما خودمون اینکاره‌ایم! 🕊️" : style === "commander" ? "حمله تاکتیکال! 🔪" : style === "butcher" ? "گوشتت با منه! 🥩" : "جونِ مِنی! 🧱";
@@ -110532,6 +113317,21 @@ var IceArenaEngine = class {
 						this.spawnSpeechCloud("بووووم! تله! 💥", "#f97316", 1.9, ev.targetId, ev.x, 3.2, ev.z);
 					}
 				}
+			} else if (ev.type === "air_raid_wave") {
+				soundEngine.playAirRaidSiren();
+				soundEngine.playJetFlyover();
+				this.shakeIntensity = Math.max(this.shakeIntensity, .32);
+				this.pushSpeakerFeed(void 0, ev.comicWord || (ev.waveNumber === 2 ? "✈️ هشدار موج دوم بمباران! از دایره‌های قرمز فاصله بگیرید!" : "✈️ هشدار موج اول بمباران! از دایره‌های قرمز فاصله بگیرید!"), "#f97316", 4.2);
+			} else if (ev.type === "bomb_impact") {
+				const isAirstrike = ev.bombKind === "airstrike";
+				const rad = ev.radius ?? (isAirstrike ? 5 : 4.1);
+				this.spawnBurst(ev.x, 1, ev.z, isAirstrike ? 26 : 18, 0xf97316, isAirstrike ? 16 : 13, 1.4, 11);
+				this.spawnBurst(ev.x, 1.4, ev.z, isAirstrike ? 14 : 10, 0xfde047, 11, 1.1, 8);
+				this.spawnBurst(ev.x, 1.8, ev.z, isAirstrike ? 12 : 8, 2696484, 6.5, 1.55, 2.8);
+				this.spawnShockwave(ev.x, ev.z, isAirstrike ? 0xf97316 : 0xef4444, rad * 1.35, .46);
+				this.spawnBlastCrater(ev.x, ev.z, rad);
+				soundEngine.playMortarExplosion(isAirstrike);
+				this.shakeIntensity = Math.min(1.5, Math.max(this.shakeIntensity, isAirstrike ? .62 : .42));
 			} else if (ev.type === "smash") {
 				const col = ev.team === "blue" ? 3718648 : 0xf43f5e;
 				this.spawnBurst(ev.x, .85, ev.z, 20, col, 13, 1.15, 5.5);
@@ -110730,8 +113530,8 @@ var IceArenaEngine = class {
 				this.autoAttackAccum += dt;
 				const heroPreset = getHeroPreset(me.style, me.customHero);
 				const sw = getSpecialWeaponPreset(me.specialWeaponId);
-				const isRanged = Boolean(me.mountedTurretId) || heroPreset.weapon === "pistol" || heroPreset.weapon === "rifle" || heroPreset.weapon === "staff" || sw?.id === "dragon_flamethrower" || sw?.id === "frost_minigun" || sw?.id === "hell_shotgun" || sw?.id === "laser_sniper" || sw?.id === "plasma_rpg";
-				const effectiveRange = me.mountedTurretId ? 98 : sw?.id === "laser_sniper" || heroPreset.weapon === "rifle" ? 15.8 : sw?.id === "hell_shotgun" ? 8.8 : isRanged ? 11.6 : 3.15 + (sw?.rangeBonus ?? 0);
+				const isRanged = Boolean(me.mountedTurretId) || heroPreset.weapon === "pistol" || heroPreset.weapon === "rifle" || heroPreset.weapon === "staff" || sw?.id === "dragon_flamethrower" || sw?.id === "frost_minigun" || sw?.id === "hell_shotgun" || sw?.id === "laser_sniper" || sw?.id === "plasma_rpg" || sw?.id === "railgun_x" || sw?.id === "tesla_cannon";
+				const effectiveRange = me.mountedTurretId ? 98 : sw?.id === "laser_sniper" || sw?.id === "railgun_x" || heroPreset.weapon === "rifle" ? 15.8 : sw?.id === "hell_shotgun" ? 8.8 : isRanged ? 11.6 : 3.15 + (sw?.rangeBonus ?? 0);
 				let bestX = 0;
 				let bestZ = 0;
 				let bestPriority = -1e9;
@@ -110859,9 +113659,13 @@ var IceArenaEngine = class {
 			vp.facing += df * Math.min(1, dt * 18);
 			rig.root.position.set(vp.x, 0, vp.z);
 			const speed = Math.hypot(f.vx, f.vz);
-			const stride = Math.sin(this.elapsed * 13 + vp.x * .5) * Math.min(1, speed / 9);
-			rig.leftFoot.position.z = stride * .26;
-			rig.rightFoot.position.z = -stride * .26;
+			const stridePhase = this.elapsed * 13 + vp.x * .5;
+			const strideNorm = Math.min(1, speed / 9);
+			const stride = Math.sin(stridePhase) * strideNorm;
+			rig.leftFoot.position.z = stride * .28;
+			rig.leftFoot.position.y = .1 + Math.max(0, Math.cos(stridePhase)) * .12 * strideNorm;
+			rig.rightFoot.position.z = -stride * .28;
+			rig.rightFoot.position.y = .1 + Math.max(0, -Math.cos(stridePhase)) * .12 * strideNorm;
 			if (speed > 2.4 && this.skateTrailAccum >= .055 && (this.currentRealm === "glacier" || this.currentRealm === "citadel")) {
 				const moveAng = Math.atan2(f.vx, f.vz);
 				const perpX = Math.cos(moveAng) * .22;
@@ -110870,16 +113674,26 @@ var IceArenaEngine = class {
 				this.spawnSkateScratch(vp.x - perpX, vp.z - perpZ, moveAng);
 			}
 			if ((f.hp < f.maxHp * .55 || f.hitFlashTimer > 0) && speed > 1.8 && this.bloodTrailAccum >= .14) this.spawnBloodStain(vp.x, vp.z, f.hp < f.maxHp * .3 ? .95 : .65, 11);
-			rig.scarfTail.rotation.x = .15 + Math.min(.6, speed * .05) + Math.sin(this.elapsed * 14) * .14;
-			rig.scarfTail.rotation.y = Math.cos(this.elapsed * 10 + vp.z) * .22;
+			const wState = snap.weather;
+			const windPush = wState && wState.kind !== "clear" ? (wState.kind === "wind" || wState.kind === "sandstorm" ? .42 : .2) * wState.intensity : .05;
+			const targetClothLift = .18 + Math.min(.65, speed * .052) + windPush + Math.sin(this.elapsed * 13 + vp.x) * (.1 + speed * .01);
+			const targetClothSway = Math.cos(this.elapsed * 9.5 + vp.z) * (.18 + windPush * .7) - df * .45;
+			rig.scarfTail.rotation.x = MathUtils.damp(rig.scarfTail.rotation.x, targetClothLift, 11, dt);
+			rig.scarfTail.rotation.y = MathUtils.damp(rig.scarfTail.rotation.y, targetClothSway, 10, dt);
+			if (rig.capeHem) {
+				const hemWaveX = Math.sin(this.elapsed * 15 - 1.1 + vp.x) * (.16 + speed * .014) + windPush * .55;
+				const hemWaveY = Math.cos(this.elapsed * 11 - .9 + vp.z) * (.22 + windPush * .8);
+				rig.capeHem.rotation.x = MathUtils.damp(rig.capeHem.rotation.x, hemWaveX, 9, dt);
+				rig.capeHem.rotation.y = MathUtils.damp(rig.capeHem.rotation.y, hemWaveY, 9, dt);
+			}
 			const swooshMat = rig.swooshArc.material;
 			const slamMat = rig.slamArc.material;
 			const scaleLevel = 1 + Math.min(.28, (f.level - 1) * .045);
 			let extraHopY = Math.abs(stride) * .11;
-			let leanX = Math.min(.18, speed * .014);
+			let leanX = Math.min(.2, speed * .015);
 			let lungeZ = 0;
 			const heroWeapon = getHeroPreset(f.style, f.customHero).weapon;
-			const isRangedWeapon = heroWeapon === "pistol" || heroWeapon === "rifle" || heroWeapon === "staff" || f.specialWeaponId === "dragon_flamethrower" || f.specialWeaponId === "frost_minigun" || f.specialWeaponId === "hell_shotgun" || f.specialWeaponId === "laser_sniper" || f.specialWeaponId === "plasma_rpg" || Boolean(f.mountedTurretId);
+			const isRangedWeapon = heroWeapon === "pistol" || heroWeapon === "rifle" || heroWeapon === "staff" || f.specialWeaponId === "dragon_flamethrower" || f.specialWeaponId === "frost_minigun" || f.specialWeaponId === "hell_shotgun" || f.specialWeaponId === "laser_sniper" || f.specialWeaponId === "plasma_rpg" || f.specialWeaponId === "railgun_x" || f.specialWeaponId === "tesla_cannon" || Boolean(f.mountedTurretId);
 			if (f.smashTimer > 0 && f.style === "beanie") {
 				const pWind = 1 - f.smashTimer / .55;
 				rig.windVortex.visible = true;
@@ -111437,6 +114251,94 @@ var IceArenaEngine = class {
 				this.turretRig.beaconRing.material.opacity = .45 + Math.sin(this.elapsed * 6) * .25;
 			}
 		} else if (this.turretRig) this.turretRig.root.visible = false;
+		const aliveStrikeIds = /* @__PURE__ */ new Set();
+		for (const strike of snap.strikes ?? []) {
+			aliveStrikeIds.add(strike.id);
+			let sv = this.strikeVisuals.get(strike.id);
+			if (!sv) {
+				const group = new Group();
+				const ringColor = strike.kind === "airstrike" ? 0xf97316 : 0xef4444;
+				const outerRing = new Mesh(new RingGeometry(strike.radius - .34, strike.radius, 36).rotateX(-Math.PI / 2), new MeshBasicMaterial({
+					color: ringColor,
+					transparent: true,
+					opacity: .9,
+					side: 2,
+					depthWrite: false
+				}));
+				outerRing.position.y = .08;
+				const shrinkingRing = new Mesh(new RingGeometry(strike.radius - .28, strike.radius, 36).rotateX(-Math.PI / 2), new MeshBasicMaterial({
+					color: 0xfef08a,
+					transparent: true,
+					opacity: .95,
+					side: 2,
+					depthWrite: false
+				}));
+				shrinkingRing.position.y = .11;
+				const fillDisc = new Mesh(new CircleGeometry(strike.radius, 32).rotateX(-Math.PI / 2), new MeshBasicMaterial({
+					color: ringColor,
+					transparent: true,
+					opacity: .24,
+					side: 2,
+					depthWrite: false
+				}));
+				fillDisc.position.y = .06;
+				const crosshair = new Group();
+				const crossMat = new MeshBasicMaterial({
+					color: 0xfef08a,
+					transparent: true,
+					opacity: .9,
+					depthWrite: false
+				});
+				const barA = new Mesh(new PlaneGeometry(strike.radius * .65, .24).rotateX(-Math.PI / 2), crossMat);
+				const barB = new Mesh(new PlaneGeometry(.24, strike.radius * .65).rotateX(-Math.PI / 2), crossMat);
+				crosshair.position.y = .12;
+				crosshair.add(barA, barB);
+				group.add(fillDisc, outerRing, shrinkingRing, crosshair);
+				this.scene.add(group);
+				sv = {
+					group,
+					outerRing,
+					shrinkingRing,
+					fillDisc,
+					crosshair
+				};
+				this.strikeVisuals.set(strike.id, sv);
+			}
+			sv.group.position.set(strike.x, 0, strike.z);
+			const frac = Math.max(.05, Math.min(1, strike.delay / Math.max(.1, strike.maxDelay)));
+			sv.shrinkingRing.scale.setScalar(frac);
+			sv.fillDisc.scale.setScalar(.3 + (1 - frac) * .7);
+			const blinkFreq = frac < .35 ? 28 : 14;
+			const flash = .52 + .48 * Math.sin(this.elapsed * blinkFreq);
+			sv.outerRing.material.opacity = .42 + flash * .56;
+			sv.shrinkingRing.material.opacity = .6 + flash * .4;
+			sv.fillDisc.material.opacity = .14 + (1 - frac) * .22 + flash * .12;
+			sv.crosshair.rotation.y = this.elapsed * (frac < .35 ? 5.5 : 2.2);
+		}
+		for (const [id, sv] of this.strikeVisuals.entries()) if (!aliveStrikeIds.has(id)) {
+			this.scene.remove(sv.group);
+			this.strikeVisuals.delete(id);
+		}
+		const raid = snap.airRaidWave;
+		if (raid && raid.active) {
+			if (!this.fighterJetMesh) {
+				this.fighterJetMesh = createFighterJetModel();
+				this.scene.add(this.fighterJetMesh);
+			}
+			this.fighterJetMesh.visible = true;
+			this.fighterJetMesh.position.set(raid.jetX, raid.jetY, raid.jetZ);
+			this.fighterJetMesh.rotation.set(.06, raid.jetAngle, Math.sin(this.elapsed * 3.5) * .14);
+			const abL = this.fighterJetMesh.getObjectByName("afterburnerL");
+			const abR = this.fighterJetMesh.getObjectByName("afterburnerR");
+			const flicker = .85 + Math.sin(this.elapsed * 42) * .3;
+			if (abL) abL.scale.set(1, 1, flicker);
+			if (abR) abR.scale.set(1, 1, flicker);
+			if (Math.random() < .75) {
+				const backX = raid.jetX - Math.sin(raid.jetAngle) * 7.2;
+				const backZ = raid.jetZ - Math.cos(raid.jetAngle) * 7.2;
+				this.spawnBurst(backX, raid.jetY - .1, backZ, 1, 0xe2e8f0, 2.4, 1.35, .2);
+			}
+		} else if (this.fighterJetMesh) this.fighterJetMesh.visible = false;
 		const aliveHookIds = /* @__PURE__ */ new Set();
 		for (const hook of snap.hooks ?? []) {
 			aliveHookIds.add(hook.id);
@@ -111476,6 +114378,18 @@ var IceArenaEngine = class {
 					vortex_hook: {
 						color: 0xddd6fe,
 						emissive: 6514417
+					},
+					gravity_hook: {
+						color: 0xc7d2fe,
+						emissive: 5195493
+					},
+					solar_hook: {
+						color: 0xfef08a,
+						emissive: 0xf59e0b
+					},
+					phantom_hook: {
+						color: 0x99f6e4,
+						emissive: 1357990
 					}
 				}[hk] ?? {
 					color: 0xe2e8f0,
@@ -111539,6 +114453,17 @@ var IceArenaEngine = class {
 				spinPart.rotation.y += dt * 16;
 				spinPart.rotation.x += dt * 12;
 				if (Math.random() < .6) this.spawnBurst(hook.x, 1.15, hook.z, 1, 8490232, 4.6, .6, 2.6);
+			} else if (hk === "gravity_hook" && spinPart) {
+				spinPart.rotation.y += dt * 20;
+				spinPart.rotation.z += dt * 14;
+				if (Math.random() < .6) this.spawnBurst(hook.x, 1.15, hook.z, 1, 6514417, 4.8, .62, 2.8);
+			} else if (hk === "solar_hook" && spinPart) {
+				spinPart.rotation.z += dt * 18;
+				spinPart.scale.setScalar(.95 + Math.sin(this.elapsed * 30) * .22);
+				if (Math.random() < .65) this.spawnBurst(hook.x, 1.15, hook.z, 1, 0xfacc15, 5, .62, 2.8);
+			} else if (hk === "phantom_hook" && spinPart) {
+				spinPart.rotation.y += dt * 15;
+				if (Math.random() < .6) this.spawnBurst(hook.x, 1.15, hook.z, 1, 3003583, 4.6, .55, 2.6);
 			}
 			hv.chain.position.set((ox + hook.x) * .5, 1.12, (oz + hook.z) * .5);
 			hv.chain.rotation.y = ang;
@@ -111893,6 +114818,94 @@ var IceArenaEngine = class {
 			this.keyLight.color.copy(this.baseKeyColor);
 			this.hemiLight.color.copy(this.baseHemiSkyColor);
 		}
+		const rainWetTarget = isStormyRain ? Math.min(1, .35 + (w?.intensity ?? .65) * .65) : 0;
+		this.surfaceWetness = MathUtils.damp(this.surfaceWetness, rainWetTarget, rainWetTarget > this.surfaceWetness ? .55 : .18, dt);
+		if (this.iceTopMat instanceof MeshPhysicalMaterial) {
+			this.iceTopMat.roughness = MathUtils.lerp(this.baseFloorRoughness, Math.min(this.baseFloorRoughness, .11), this.surfaceWetness);
+			this.iceTopMat.clearcoat = MathUtils.lerp(this.baseFloorClearcoat, .96, this.surfaceWetness);
+			this.iceTopMat.clearcoatRoughness = MathUtils.lerp(.18, .04, this.surfaceWetness);
+			this.iceTopMat.envMapIntensity = MathUtils.lerp(.95, 1.85, this.surfaceWetness);
+		}
+		if (this.puddleMesh) {
+			if (this.surfaceWetness > .03) {
+				this.puddleMesh.visible = true;
+				this.puddleMat.opacity = Math.min(.56, this.surfaceWetness * .62);
+				this.puddleMat.color.setHex(wKind === "acid_rain" ? 8702998 : 8246268);
+				for (let i = 0; i < this.puddles.length; i++) {
+					const p = this.puddles[i];
+					const grow = .25 + this.surfaceWetness * .75;
+					_vec3.set(p.x, .022, p.z);
+					_euler.set(0, p.angle, 0);
+					_quat.setFromEuler(_euler);
+					_scaleVec.set(p.rx * grow, 1, p.rz * grow);
+					_mat4.compose(_vec3, _quat, _scaleVec);
+					this.puddleMesh.setMatrixAt(i, _mat4);
+				}
+				this.puddleMesh.instanceMatrix.needsUpdate = true;
+			} else if (this.puddleMesh.visible) this.puddleMesh.visible = false;
+		}
+		if (isStormyRain && this.rainSplashMesh) {
+			this.rainSplashAccum += dt;
+			const spawnRate = this.isMobile ? .045 : .022;
+			while (this.rainSplashAccum >= spawnRate) {
+				this.rainSplashAccum -= spawnRate;
+				const slot = this.rainSplashes.find((s) => !s.active);
+				if (slot) {
+					slot.active = true;
+					slot.x = this.camTarget.x + (Math.random() - .5) * 46;
+					slot.z = this.camTarget.z + (Math.random() - .5) * 46;
+					slot.maxLife = .28 + Math.random() * .16;
+					slot.life = slot.maxLife;
+					slot.maxSize = .55 + Math.random() * .55;
+				}
+			}
+		}
+		if (this.rainSplashMesh) {
+			let splashDirty = false;
+			for (let i = 0; i < this.rainSplashes.length; i++) {
+				const rs = this.rainSplashes[i];
+				if (!rs.active) continue;
+				splashDirty = true;
+				rs.life -= dt;
+				if (rs.life <= 0) {
+					rs.active = false;
+					_mat4.makeScale(0, 0, 0);
+					this.rainSplashMesh.setMatrixAt(i, _mat4);
+					continue;
+				}
+				const p = 1 - rs.life / rs.maxLife;
+				const sz = (.18 + p * rs.maxSize) * (1 - p * .25);
+				_vec3.set(rs.x, .045, rs.z);
+				_quat.identity();
+				_scaleVec.set(sz, 1, sz);
+				_mat4.compose(_vec3, _quat, _scaleVec);
+				this.rainSplashMesh.setMatrixAt(i, _mat4);
+			}
+			if (splashDirty) this.rainSplashMesh.instanceMatrix.needsUpdate = true;
+		}
+		if (this.craterMesh) {
+			let craterDirty = false;
+			for (let i = 0; i < this.craters.length; i++) {
+				const cr = this.craters[i];
+				if (!cr.active) continue;
+				craterDirty = true;
+				cr.life -= dt;
+				if (cr.life <= 0) {
+					cr.active = false;
+					_mat4.makeScale(0, 0, 0);
+					this.craterMesh.setMatrixAt(i, _mat4);
+					continue;
+				}
+				const fade = Math.min(1, cr.life / 4);
+				_vec3.set(cr.x, .028, cr.z);
+				_euler.set(0, cr.angle, 0);
+				_quat.setFromEuler(_euler);
+				_scaleVec.set(cr.size * fade, 1, cr.size * fade);
+				_mat4.compose(_vec3, _quat, _scaleVec);
+				this.craterMesh.setMatrixAt(i, _mat4);
+			}
+			if (craterDirty) this.craterMesh.instanceMatrix.needsUpdate = true;
+		}
 		for (let i = 0; i < this.auroraMeshes.length; i++) {
 			this.auroraMeshes[i].rotation.y = this.elapsed * (.04 + i * .015) * (i % 2 === 0 ? 1 : -1);
 			this.auroraMeshes[i].position.y = 42 + i * 12 + Math.sin(this.elapsed * .8 + i) * 3.5;
@@ -111908,10 +114921,11 @@ var IceArenaEngine = class {
 			l.rotation.y = this.elapsed * 1.6 + i;
 			l.position.y = 6.55 + Math.sin(this.elapsed * 2.4 + i) * .28;
 		}
+		const bannerWind = wKind === "wind" || wKind === "sandstorm" ? 2.4 : isStormyRain ? 1.6 : 1;
 		for (let i = 0; i < this.campBanners.length; i++) {
 			const b = this.campBanners[i];
-			b.rotation.y = Math.sin(this.elapsed * 4.2 + i * 1.5) * .22;
-			b.rotation.z = Math.cos(this.elapsed * 3.4 + i) * .08;
+			b.rotation.y = Math.sin(this.elapsed * (4.2 * bannerWind) + i * 1.5) * (.22 * bannerWind);
+			b.rotation.z = Math.cos(this.elapsed * (3.4 * bannerWind) + i) * (.09 * bannerWind);
 		}
 	}
 	updateCamera(dt) {
@@ -112320,7 +115334,7 @@ function loadPrefs() {
 		if (raw) {
 			const parsed = JSON.parse(raw);
 			const validStyle = parsed.style === "custom" || HERO_PRESETS.some((h) => h.style === parsed.style) ? parsed.style : "beanie";
-			const ts = Math.max(2, Math.min(5, Math.floor(parsed.teamSize ?? 2)));
+			const ts = Math.max(2, Math.min(5, Math.floor(parsed.teamSize ?? 4)));
 			return {
 				name: parsed.name || getHeroPreset(validStyle).titleFa,
 				style: validStyle,
@@ -112335,7 +115349,7 @@ function loadPrefs() {
 		style: "beanie",
 		difficulty: "normal",
 		realm: "glacier",
-		teamSize: 2
+		teamSize: 4
 	};
 }
 function buildLoadout(acc) {
@@ -113194,8 +116208,38 @@ var ErrorBoundary = class extends import_react.Component {
 	}
 };
 // src/main.tsx
+var isNativeAndroid = Boolean(window.NativeApp?.isNativeAndroid?.());
+window.addEventListener("contextmenu", (e) => {
+	const tag = e.target?.tagName;
+	if (tag !== "INPUT" && tag !== "TEXTAREA") e.preventDefault();
+});
+window.addEventListener("dragstart", (e) => {
+	e.preventDefault();
+});
+window.addEventListener("selectstart", (e) => {
+	const tag = e.target?.tagName;
+	if (tag !== "INPUT" && tag !== "TEXTAREA") e.preventDefault();
+});
+window.addEventListener("gesturestart", (e) => {
+	e.preventDefault();
+});
+if (isNativeAndroid) window.NativeApp?.setImmersiveFullscreen?.();
+else if (window.matchMedia?.("(pointer: coarse)").matches) {
+	const requestMobileImmersive = () => {
+		try {
+			if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().then(() => {
+				screen.orientation?.lock?.("landscape").catch(() => {});
+			}).catch(() => {});
+		} catch {}
+		window.removeEventListener("pointerdown", requestMobileImmersive);
+	};
+	window.addEventListener("pointerdown", requestMobileImmersive, {
+		passive: true,
+		once: true
+	});
+}
 import_client.createRoot(document.getElementById("root")).render(/* @__PURE__ */ import_jsx_runtime.jsx(ErrorBoundary, { children: /* @__PURE__ */ import_jsx_runtime.jsx(App, {}) }));
-if ("serviceWorker" in navigator) window.addEventListener("load", () => {
+if (!isNativeAndroid && "serviceWorker" in navigator) window.addEventListener("load", () => {
 	navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
 });
 /**

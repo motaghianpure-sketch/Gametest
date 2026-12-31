@@ -76,6 +76,12 @@ function getSpecialShortLabel(style: HeroStyle, customSpecial?: Exclude<HeroStyl
   if (eff === 'gholam') return 'مذاب';
   if (eff === 'parisa') return 'سایه';
   if (eff === 'pir_jadoo') return 'آذرخش';
+  if (eff === 'cyrus') return 'طوفان';
+  if (eff === 'bahram') return 'شکار';
+  if (eff === 'soghra') return 'گردباد';
+  if (eff === 'simorgh') return 'سیمرغ';
+  if (eff === 'zahhak') return 'مارها';
+  if (eff === 'arash') return 'تیرنور';
   return 'کبوتر';
 }
 
@@ -106,6 +112,10 @@ export function GameHud({
     me?.mountedTurretId && snapshot.turret?.active && snapshot.turret.mountedById === me.id
       ? snapshot.turret
       : null;
+
+  const isNativeAndroid = Boolean(
+    (window as unknown as { NativeApp?: { isNativeAndroid?: () => boolean } }).NativeApp?.isNativeAndroid?.()
+  );
 
   const handleToggleLandscapeFullscreen = () => {
     try {
@@ -266,7 +276,9 @@ export function GameHud({
                       ? 'radial-gradient(ellipse at center, rgba(0,0,0,0) 64%, rgba(234,179,8,0.14) 92%, rgba(253,224,71,0.24) 100%)'
                       : snapshot.realm === 'storm_temple'
                         ? 'radial-gradient(ellipse at center, rgba(0,0,0,0) 60%, rgba(56,189,248,0.16) 90%, rgba(14,116,144,0.3) 100%)'
-                        : 'radial-gradient(ellipse at center, rgba(0,0,0,0) 62%, rgba(125,211,252,0.16) 91%, rgba(186,230,253,0.3) 100%)',
+                        : snapshot.realm === 'world_war'
+                          ? 'radial-gradient(ellipse at center, rgba(0,0,0,0) 58%, rgba(239,68,68,0.15) 90%, rgba(120,53,15,0.32) 100%)'
+                          : 'radial-gradient(ellipse at center, rgba(0,0,0,0) 62%, rgba(125,211,252,0.16) 91%, rgba(186,230,253,0.3) 100%)',
         }}
       />
 
@@ -452,15 +464,17 @@ export function GameHud({
             >
               {sfxMuted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
             </button>
-            <button
-              type="button"
-              onClick={handleToggleLandscapeFullscreen}
-              aria-label="تمام‌صفحه و حالت افقی"
-              title="حالت تمام‌صفحه / افقی"
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-950/65 border border-sky-200/20 text-sky-200 hover:bg-sky-900/80 transition cursor-pointer"
-            >
-              <Maximize2 className="h-3.5 w-3.5" />
-            </button>
+            {!isNativeAndroid && (
+              <button
+                type="button"
+                onClick={handleToggleLandscapeFullscreen}
+                aria-label="تمام‌صفحه و حالت افقی"
+                title="حالت تمام‌صفحه / افقی"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-950/65 border border-sky-200/20 text-sky-200 hover:bg-sky-900/80 transition cursor-pointer"
+              >
+                <Maximize2 className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
 
           {me && myPreset && (
@@ -550,123 +564,136 @@ export function GameHud({
           )}
         </div>
 
-        {/* Top-Center: Sleek Compact Scoreboard, Kill Goal & Dynamic Weather Indicator */}
-        <div className="flex flex-col items-center gap-1">
-          <div className="flex items-center gap-2.5 sm:gap-3 rounded-full bg-slate-950/72 border border-sky-200/20 px-3.5 sm:px-4 py-1.5 tabular-nums-fa">
-            <div className="flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-teal-400" />
-              <div className="flex flex-col items-start leading-none">
-                <span className="text-sm sm:text-base font-black text-white">
-                  {formatPersianNumber(snapshot.teamSudo.blue)}
+        {/* TOP-CENTER INTENTIONALLY OPEN (ZERO NOTCH / SELFIE PUNCH-HOLE OBSTRUCTION!) */}
+
+        {/* Top-Left in RTL: Scoreboard + Weather Indicator neatly placed on the open left flank beside Mini-Radar */}
+        <div className="flex items-start gap-2 shrink-0">
+          <div className="flex flex-col items-end gap-1">
+            <div className="flex items-center gap-2 sm:gap-2.5 rounded-full bg-slate-950/78 border border-sky-200/25 px-3 sm:px-3.5 py-1.5 tabular-nums-fa shadow-md">
+              <div className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full bg-teal-400" />
+                <div className="flex flex-col items-start leading-none">
+                  <span className="text-xs sm:text-sm font-black text-white">
+                    {formatPersianNumber(snapshot.teamSudo.blue)}
+                  </span>
+                  <span className="flex items-center gap-0.5 text-[9px] font-bold text-teal-300">
+                    <Skull className="h-2.5 w-2.5" />
+                    {formatPersianNumber(snapshot.teamKills?.blue ?? 0)}/{formatPersianNumber(snapshot.killGoal ?? 20)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-col items-center border-x border-white/15 px-2 sm:px-2.5 leading-tight">
+                <span className="text-xs sm:text-sm font-black text-amber-300">
+                  {formatTimer(snapshot.timeRemaining)}
                 </span>
-                <span className="flex items-center gap-0.5 text-[9px] font-bold text-teal-300">
-                  <Skull className="h-2.5 w-2.5" />
-                  {formatPersianNumber(snapshot.teamKills?.blue ?? 0)}/{formatPersianNumber(snapshot.killGoal ?? 20)}
+                <span className="hidden sm:inline text-[9px] font-bold text-sky-200/65">
+                  هدف {formatPersianNumber(WIN_SUDO_GOAL)} سودو
                 </span>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <div className="flex flex-col items-end leading-none">
+                  <span className="text-xs sm:text-sm font-black text-white">
+                    {formatPersianNumber(snapshot.teamSudo.red)}
+                  </span>
+                  <span className="flex items-center gap-0.5 text-[9px] font-bold text-rose-300">
+                    {formatPersianNumber(snapshot.teamKills?.red ?? 0)}/{formatPersianNumber(snapshot.killGoal ?? 20)}
+                    <Skull className="h-2.5 w-2.5" />
+                  </span>
+                </div>
+                <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
               </div>
             </div>
 
-            <div className="flex flex-col items-center border-x border-white/15 px-2.5 sm:px-3 leading-tight">
-              <span className="text-xs sm:text-sm font-black text-amber-300">
-                {formatTimer(snapshot.timeRemaining)}
-              </span>
-              <span className="hidden sm:inline text-[9px] font-bold text-sky-200/65">
-                هدف {formatPersianNumber(WIN_SUDO_GOAL)} سودو
-              </span>
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              <div className="flex flex-col items-end leading-none">
-                <span className="text-sm sm:text-base font-black text-white">
-                  {formatPersianNumber(snapshot.teamSudo.red)}
-                </span>
-                <span className="flex items-center gap-0.5 text-[9px] font-bold text-rose-300">
-                  {formatPersianNumber(snapshot.teamKills?.red ?? 0)}/{formatPersianNumber(snapshot.killGoal ?? 20)}
-                  <Skull className="h-2.5 w-2.5" />
-                </span>
-              </div>
-              <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
-            </div>
-          </div>
-
-          {/* Active Temporary Weather Status Pill */}
-          {snapshot.weather && snapshot.weather.kind !== 'clear' && (() => {
-            const w = snapshot.weather;
-            const inNeutralSafe = me
-              ? (snapshot.safeZones ?? []).some((sz) => {
-                  const dx = me.x - sz.x;
-                  const dz = me.z - sz.z;
-                  return dx * dx + dz * dz <= sz.radius * sz.radius;
-                })
-              : false;
-            const meta =
-              w.kind === 'acid_rain'
-                ? {
-                    label: inNeutralSafe
-                      ? 'باران اسیدی · زمین بی‌طرف (امن)'
-                      : 'باران اسیدی · برو به زمین بی‌طرف!',
-                    cls: inNeutralSafe
-                      ? 'bg-emerald-950/75 border-emerald-400/50 text-emerald-200'
-                      : 'bg-lime-950/80 border-lime-400/60 text-lime-200',
-                    icon: inNeutralSafe ? ShieldCheck : CloudRain,
-                  }
-                : w.kind === 'ash_rain'
+            {/* Active Temporary Weather Status Pill */}
+            {snapshot.weather && snapshot.weather.kind !== 'clear' && (() => {
+              const w = snapshot.weather;
+              const inNeutralSafe = me
+                ? (snapshot.safeZones ?? []).some((sz) => {
+                    const dx = me.x - sz.x;
+                    const dz = me.z - sz.z;
+                    return dx * dx + dz * dz <= sz.radius * sz.radius;
+                  })
+                : false;
+              const meta =
+                w.kind === 'acid_rain'
                   ? {
                       label: inNeutralSafe
-                        ? 'باران خاکستر · زمین بی‌طرف (امن)'
-                        : 'باران خاکستر · برو به زمین بی‌طرف!',
+                        ? 'باران اسیدی · زمین بی‌طرف (امن)'
+                        : 'باران اسیدی · برو به زمین بی‌طرف!',
                       cls: inNeutralSafe
                         ? 'bg-emerald-950/75 border-emerald-400/50 text-emerald-200'
-                        : 'bg-orange-950/80 border-orange-400/60 text-orange-200',
-                      icon: inNeutralSafe ? ShieldCheck : Flame,
+                        : 'bg-lime-950/80 border-lime-400/60 text-lime-200',
+                      icon: inNeutralSafe ? ShieldCheck : CloudRain,
                     }
-                  : w.kind === 'rain'
+                  : w.kind === 'ash_rain'
                     ? {
-                        label: 'باران شفابخش (+جان)',
-                        cls: 'bg-sky-950/75 border-sky-400/50 text-sky-200',
-                        icon: CloudRain,
+                        label: inNeutralSafe
+                          ? 'باران خاکستر · زمین بی‌طرف (امن)'
+                          : 'باران خاکستر · برو به زمین بی‌طرف!',
+                        cls: inNeutralSafe
+                          ? 'bg-emerald-950/75 border-emerald-400/50 text-emerald-200'
+                          : 'bg-orange-950/80 border-orange-400/60 text-orange-200',
+                        icon: inNeutralSafe ? ShieldCheck : Flame,
                       }
-                    : w.kind === 'sandstorm'
+                    : w.kind === 'rain'
                       ? {
-                          label: 'طوفان گرد و غبار',
-                          cls: 'bg-amber-950/80 border-amber-400/55 text-amber-200',
-                          icon: Wind,
+                          label: 'باران شفابخش (+جان)',
+                          cls: 'bg-sky-950/75 border-sky-400/50 text-sky-200',
+                          icon: CloudRain,
                         }
-                      : w.kind === 'thunderstorm'
+                      : w.kind === 'sandstorm'
                         ? {
-                            label: inNeutralSafe
-                              ? 'طوفان آذرخش · زمین بی‌طرف (امن)'
-                              : 'طوفان آذرخش (+انرژی · صاعقه)',
-                            cls: inNeutralSafe
-                              ? 'bg-emerald-950/85 border-emerald-400/50 text-emerald-200'
-                              : 'bg-sky-950/88 border-cyan-300/65 text-cyan-100',
-                            icon: inNeutralSafe ? ShieldCheck : Zap,
-                          }
-                        : {
-                            label: 'هوای بادی شدید',
-                            cls: 'bg-cyan-950/82 border-cyan-300/45 text-cyan-200',
+                            label: 'طوفان گرد و غبار',
+                            cls: 'bg-amber-950/80 border-amber-400/55 text-amber-200',
                             icon: Wind,
-                          };
-            const WIcon = meta.icon;
-            return (
-              <div
-                className={`flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-black shadow-sm tabular-nums-fa ${meta.cls}`}
-              >
-                <WIcon className="h-3 w-3 shrink-0" />
-                <span>{meta.label}</span>
-                <span className="opacity-80">({formatPersianNumber(Math.ceil(w.timeLeft))}ث)</span>
+                          }
+                        : w.kind === 'thunderstorm'
+                          ? {
+                              label: inNeutralSafe
+                                ? 'طوفان آذرخش · زمین بی‌طرف (امن)'
+                                : 'طوفان آذرخش (+انرژی · صاعقه)',
+                              cls: inNeutralSafe
+                                ? 'bg-emerald-950/85 border-emerald-400/50 text-emerald-200'
+                                : 'bg-sky-950/88 border-cyan-300/65 text-cyan-100',
+                              icon: inNeutralSafe ? ShieldCheck : Zap,
+                            }
+                          : {
+                              label: 'هوای بادی شدید',
+                              cls: 'bg-cyan-950/82 border-cyan-300/45 text-cyan-200',
+                              icon: Wind,
+                            };
+              const WIcon = meta.icon;
+              return (
+                <div
+                  className={`flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-black shadow-sm tabular-nums-fa ${meta.cls}`}
+                >
+                  <WIcon className="h-3 w-3 shrink-0" />
+                  <span>{meta.label}</span>
+                  <span className="opacity-80">({formatPersianNumber(Math.ceil(w.timeLeft))}ث)</span>
+                </div>
+              );
+            })()}
+            {/* World War Bombardment / Airstrike Urgent Warning (Notch-safe left column) */}
+            {(snapshot.airRaidWave?.active || (snapshot.strikes?.length ?? 0) > 0) && (
+              <div className="flex items-center gap-1.5 rounded-full border border-red-400/80 bg-red-950/90 px-2.5 py-0.5 text-[10px] font-black text-red-100 shadow-md animate-pulse">
+                <Flame className="h-3 w-3 text-amber-300 shrink-0" />
+                <span>
+                  {snapshot.airRaidWave?.active
+                    ? `بمباران موج ${snapshot.airRaidWave.wave === 2 ? 'دوم' : 'اول'} · از دایره‌های قرمز دور شوید!`
+                    : 'هشدار خمپاره · از دایره قرمز فاصله بگیرید!'}
+                </span>
               </div>
-            );
-          })()}
-        </div>
+            )}
+          </div>
 
-        {/* Top-Left in RTL: Always-Visible Biome-Styled Circular Mini-Radar (Mobile + Desktop!) */}
-        {settings.showMinimap && (
-          <div className="shrink-0">
-            {(() => {
-              const bgFill =
-                snapshot.realm === 'volcano'
-                  ? 'rgba(42, 17, 15, 0.88)'
+          {settings.showMinimap && (
+            <div className="shrink-0">
+              {(() => {
+                const bgFill =
+                  snapshot.realm === 'volcano'
+                    ? 'rgba(42, 17, 15, 0.88)'
                   : snapshot.realm === 'crystal_forest'
                     ? 'rgba(20, 48, 28, 0.88)'
                     : snapshot.realm === 'citadel'
@@ -679,7 +706,9 @@ export function GameHud({
                             ? 'rgba(92, 52, 14, 0.88)'
                             : snapshot.realm === 'storm_temple'
                               ? 'rgba(13, 27, 48, 0.92)'
-                              : 'rgba(10, 32, 54, 0.86)';
+                              : snapshot.realm === 'world_war'
+                                ? 'rgba(46, 39, 31, 0.92)'
+                                : 'rgba(10, 32, 54, 0.86)';
               const rimStroke =
                 snapshot.realm === 'volcano'
                   ? 'rgba(249, 115, 22, 0.55)'
@@ -695,7 +724,9 @@ export function GameHud({
                             ? 'rgba(250, 204, 21, 0.58)'
                             : snapshot.realm === 'storm_temple'
                               ? 'rgba(34, 211, 238, 0.72)'
-                              : 'rgba(125, 211, 252, 0.45)';
+                              : snapshot.realm === 'world_war'
+                                ? 'rgba(239, 68, 68, 0.7)'
+                                : 'rgba(125, 211, 252, 0.45)';
               const laneStroke =
                 snapshot.realm === 'volcano'
                   ? 'rgba(251, 146, 60, 0.25)'
@@ -709,7 +740,9 @@ export function GameHud({
                           ? 'rgba(253, 224, 71, 0.28)'
                           : snapshot.realm === 'storm_temple'
                             ? 'rgba(56, 189, 248, 0.36)'
-                            : 'rgba(186, 230, 253, 0.22)';
+                            : snapshot.realm === 'world_war'
+                              ? 'rgba(214, 211, 209, 0.26)'
+                              : 'rgba(186, 230, 253, 0.22)';
               return (
                 <div className="hud-minimap-box relative h-[78px] w-[78px] sm:h-[104px] sm:w-[104px] rounded-full bg-slate-950/82 border border-sky-200/30 p-1 shadow-[0_4px_16px_rgba(0,0,0,0.55)]">
                   <svg viewBox="-50 -50 100 100" className="h-full w-full">
@@ -717,7 +750,7 @@ export function GameHud({
                   {/* Causeway cross lanes */}
                   <line x1="-38" y1="0" x2="38" y2="0" stroke={laneStroke} strokeWidth="3.5" />
                   <line x1="0" y1="-38" x2="0" y2="38" stroke={laneStroke} strokeWidth="2.5" />
-                  {/* Environmental Hazards (Lava River, Swamp, Grave Traps, Caramel, Quicksand, Lightning Coils) */}
+                  {/* Environmental Hazards (Lava River, Swamp, Grave Traps, Caramel, Quicksand, Lightning Coils, Mortar Mines) */}
                   {(snapshot.traps ?? []).map((t) => {
                     const fill =
                       t.kind === 'lava_river'
@@ -732,7 +765,9 @@ export function GameHud({
                                 ? 'rgba(217, 119, 6, 0.58)'
                                 : t.kind === 'lightning_coil'
                                   ? 'rgba(34, 211, 238, 0.72)'
-                                  : 'rgba(239, 68, 68, 0.45)';
+                                  : t.kind === 'mortar_mine'
+                                    ? 'rgba(248, 113, 113, 0.78)'
+                                    : 'rgba(239, 68, 68, 0.45)';
                     return (
                       <circle
                         key={t.id}
@@ -741,6 +776,30 @@ export function GameHud({
                         r={Math.max(1.5, (t.radius / ARENA_RADIUS) * 43)}
                         fill={fill}
                       />
+                    );
+                  })}
+                  {/* Active Incoming Mortar & Fighter Jet Bombing Target Zones */}
+                  {(snapshot.strikes ?? []).map((st) => {
+                    const ratio = Math.max(0.15, st.delay / Math.max(0.1, st.maxDelay));
+                    return (
+                      <g key={st.id}>
+                        <circle
+                          cx={(st.x / ARENA_RADIUS) * 43}
+                          cy={(st.z / ARENA_RADIUS) * 43}
+                          r={Math.max(2.6, (st.radius / ARENA_RADIUS) * 43)}
+                          fill={st.kind === 'airstrike' ? 'rgba(249, 115, 22, 0.35)' : 'rgba(239, 68, 68, 0.35)'}
+                          stroke={st.kind === 'airstrike' ? '#fb923c' : '#ef4444'}
+                          strokeWidth="1.2"
+                        />
+                        <circle
+                          cx={(st.x / ARENA_RADIUS) * 43}
+                          cy={(st.z / ARENA_RADIUS) * 43}
+                          r={Math.max(1.2, (st.radius / ARENA_RADIUS) * 43 * ratio)}
+                          fill="none"
+                          stroke="#fef08a"
+                          strokeWidth="1"
+                        />
+                      </g>
                     );
                   })}
                   {/* Neutral Safe Grounds (Neutralize Damaging Acid/Ash Rains & Thunderstorms) */}
@@ -902,6 +961,7 @@ export function GameHud({
             })()}
           </div>
         )}
+        </div>
       </div>
 
       {/* TOP-LEFT COMPACT SPEAKER PORTRAIT + CLOUD DIALOGUE FEED (Visible, translucent, never blocks gameplay focus) */}
@@ -909,7 +969,7 @@ export function GameHud({
         <div
           dir="ltr"
           className={`pointer-events-none fixed left-2.5 z-30 flex flex-col items-start gap-1.5 max-w-[205px] sm:max-w-[248px] ${
-            settings.showMinimap ? 'top-[94px] sm:top-[122px]' : 'top-3 sm:top-4'
+            settings.showMinimap ? 'top-[98px] sm:top-[126px]' : 'top-[76px] sm:top-[84px]'
           }`}
         >
           {speakerFeed.slice(-2).map((msg) => {

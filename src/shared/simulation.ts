@@ -24,8 +24,10 @@ import {
   getTotalLevelHp,
 } from './types.ts';
 import type {
+  AirRaidWaveState,
   AnimalKind,
   AnimalState,
+  BombardmentStrikeState,
   Difficulty,
   FighterInput,
   FighterState,
@@ -65,6 +67,12 @@ const ALL_HERO_STYLES: HeroStyle[] = [
   'gholam',
   'parisa',
   'pir_jadoo',
+  'cyrus',
+  'bahram',
+  'soghra',
+  'simorgh',
+  'zahhak',
+  'arash',
 ];
 
 const BASE_HP = BASE_PLAYER_HP;
@@ -119,6 +127,8 @@ export class GameSimulation {
   public safeZones: SafeZoneState[] = [];
   public projectiles: ProjectileState[] = [];
   public turret: TurretState | null = null;
+  public strikes: BombardmentStrikeState[] = [];
+  public airRaidWave: AirRaidWaveState | null = null;
 
   private pendingEvents: GameEvent[] = [];
   private nextEventId = 1;
@@ -126,6 +136,24 @@ export class GameSimulation {
   private nextHookId = 1;
   private nextProjId = 1;
   private nextTurretId = 1;
+  private nextStrikeId = 1;
+  private airRaidWaveTriggered: [boolean, boolean] = [false, false];
+  private jetBombQueue: Array<{
+    fireAtProgress: number;
+    x: number;
+    z: number;
+    waveNumber: 1 | 2;
+  }> = [];
+  private mortarQueue: Array<{
+    delayBeforeLaunch: number;
+    x: number;
+    z: number;
+    waveNumber: 1 | 2;
+  }> = [];
+  private jetStartX = -96;
+  private jetStartZ = -24;
+  private jetEndX = 96;
+  private jetEndZ = 24;
   private inputs = new Map<string, FighterInput>();
   private bleedState = new Map<string, { ownerId: string; accum: number }>();
   private burnState = new Map<string, { ownerId: string; accum: number }>();
@@ -165,7 +193,7 @@ export class GameSimulation {
     difficulty: Difficulty = 'normal',
     realm: RealmId = 'glacier',
     loadout?: PlayerLoadout,
-    teamSize = 2
+    teamSize = 4
   ): string {
     this.difficulty = difficulty;
     const preset = getHeroPreset(playerStyle, loadout?.customHero);
@@ -186,7 +214,7 @@ export class GameSimulation {
   public initMatch(
     humanPlayers: LobbyPlayer[],
     realm: RealmId = 'glacier',
-    teamSize = 2
+    teamSize = 4
   ): void {
     this.tick = 0;
     this.realm = realm;
@@ -203,6 +231,11 @@ export class GameSimulation {
     this.hooks = [];
     this.animals = [];
     this.traps = [];
+    this.strikes = [];
+    this.airRaidWave = null;
+    this.airRaidWaveTriggered = [false, false];
+    this.jetBombQueue = [];
+    this.mortarQueue = [];
     this.safeZones = [
       { id: 'safe_n', x: 0, z: -30, radius: 9.5 },
       { id: 'safe_s', x: 0, z: 30, radius: 9.5 },
@@ -227,7 +260,7 @@ export class GameSimulation {
     this.centerTickAccum = 0;
     this.rngSeed = (Date.now() & 0xfffffff) || 4242;
 
-    const initClearDur = 14 + Math.floor(this.rand() * 8);
+    const initClearDur = realm === 'world_war' ? 10 : 12 + Math.floor(this.rand() * 7);
     this.weather = {
       kind: 'clear',
       timeLeft: initClearDur,
@@ -239,7 +272,7 @@ export class GameSimulation {
 
     const safeTeamSize = Math.max(
       1,
-      Math.min(MAX_PLAYERS_PER_TEAM, Math.floor(teamSize || 2))
+      Math.min(MAX_PLAYERS_PER_TEAM, Math.floor(teamSize || 4))
     );
     this.killGoal = safeTeamSize * KILLS_PER_PLAYER_TO_WIN;
     const bluePlayers = humanPlayers.filter((p) => p.team === 'blue').slice(0, safeTeamSize);
@@ -657,6 +690,26 @@ export class GameSimulation {
         { kind: 'storm_golem', x: 0, z: -34 },
         { kind: 'storm_golem', x: 0, z: 34 },
       ];
+    } else if (this.realm === 'world_war') {
+      // World War Frontline: Crowded squad of Armored Frontline Soldiers patrolling trenches!
+      spots = [
+        { kind: 'war_soldier', x: -26, z: -22 },
+        { kind: 'war_soldier', x: 26, z: 22 },
+        { kind: 'war_soldier', x: -26, z: 22 },
+        { kind: 'war_soldier', x: 26, z: -22 },
+        { kind: 'war_soldier', x: -18, z: 38 },
+        { kind: 'war_soldier', x: 18, z: -38 },
+        { kind: 'war_soldier', x: -36, z: 10 },
+        { kind: 'war_soldier', x: 36, z: -10 },
+        { kind: 'war_soldier', x: 0, z: -34 },
+        { kind: 'war_soldier', x: 0, z: 34 },
+        { kind: 'war_soldier', x: -14, z: -12 },
+        { kind: 'war_soldier', x: 14, z: 12 },
+        { kind: 'war_soldier', x: -14, z: 12 },
+        { kind: 'war_soldier', x: 14, z: -12 },
+        { kind: 'war_soldier', x: -42, z: -24 },
+        { kind: 'war_soldier', x: 42, z: 24 },
+      ];
     } else {
       // Winter Realms (Glacier & Citadel): Polar Bears, Bully Penguins, Snowmen & Yetis!
       spots = [
@@ -671,6 +724,18 @@ export class GameSimulation {
         { kind: 'yeti', x: 0, z: -34 },
         { kind: 'yeti', x: 0, z: 34 },
       ];
+    }
+
+    // Add 4 extra high-action flank guards on non-world_war realms so every battlefield feels lively & crowded!
+    if (this.realm !== 'world_war') {
+      const extraKind = spots[0].kind;
+      const altKind = spots[Math.min(spots.length - 1, 6)].kind;
+      spots.push(
+        { kind: extraKind, x: -15, z: -14 },
+        { kind: extraKind, x: 15, z: 14 },
+        { kind: altKind, x: -42, z: -26 },
+        { kind: altKind, x: 42, z: 26 }
+      );
     }
 
     spots.forEach((spot, idx) => {
@@ -788,6 +853,14 @@ export class GameSimulation {
           attackPower: 39,
           sudoReward: 92,
           radius: 1.65,
+        };
+      case 'war_soldier':
+        return {
+          nameFa: 'سرباز خط مقدم',
+          maxHp: 355,
+          attackPower: 33,
+          sudoReward: 78,
+          radius: 1.28,
         };
       case 'yeti':
         return {
@@ -957,6 +1030,16 @@ export class GameSimulation {
         { kind: 'rabbit', x: -34, z: 24 },
         { kind: 'rabbit', x: 34, z: -24 },
       ];
+    } else if (this.realm === 'world_war') {
+      // World War Battlefield: Battlefield scout foxes & scurrying hares near trenches
+      spots = [
+        { kind: 'fox', x: -30, z: -22 },
+        { kind: 'fox', x: 30, z: 22 },
+        { kind: 'fox', x: -26, z: 26 },
+        { kind: 'fox', x: 26, z: -26 },
+        { kind: 'rabbit', x: -42, z: 12 },
+        { kind: 'rabbit', x: 42, z: -12 },
+      ];
     } else {
       // Winter Realms (Glacier & Citadel): Polar Bears, Arctic Foxes, Snow Rabbits & Reindeer!
       spots = [
@@ -1110,6 +1193,21 @@ export class GameSimulation {
         [22, 32],
       ];
       coilCoords.forEach(([x, z]) => pushTrap('lightning_coil', x, z, 2.75));
+    } else if (this.realm === 'world_war') {
+      // Tactical Frontline Mortar Beacons — stepping near locks a 2.0-second mortar strike!
+      const mortarMineCoords: Array<[number, number]> = [
+        [-16, -12],
+        [16, 12],
+        [-16, 12],
+        [16, -12],
+        [0, -22],
+        [0, 22],
+        [-30, -6],
+        [30, 6],
+        [-22, -32],
+        [22, 32],
+      ];
+      mortarMineCoords.forEach(([x, z]) => pushTrap('mortar_mine', x, z, 3.2));
     }
   }
 
@@ -1247,6 +1345,9 @@ export class GameSimulation {
     // Dynamic Temporary Weather System (Acid Rain, Ash Rain, Healing Rain, Wind, Sandstorm)
     this.updateWeather(clampedDt);
 
+    // World War 2-Wave Fighter Jet Carpet Bombing & Mortar Barrages!
+    this.updateBombardment(clampedDt);
+
     // Check win conditions: Early Victory at 10 kills per team player, or Sudo goal, or 6:00 timer!
     if (this.teamKills.blue >= this.killGoal || this.teamSudo.blue >= WIN_SUDO_GOAL) {
       this.winner = 'blue';
@@ -1268,9 +1369,13 @@ export class GameSimulation {
     if (this.realm === 'volcano') return 'ash_rain';
     if (this.realm === 'desert') return 'sandstorm';
     if (this.realm === 'storm_temple') return 'thunderstorm';
+    if (this.realm === 'world_war') {
+      const r = this.rand();
+      return r < 0.55 ? 'rain' : r < 0.85 ? 'thunderstorm' : 'ash_rain';
+    }
     if (this.realm === 'crystal_forest') return this.rand() < 0.78 ? 'rain' : 'wind';
     // Glacier, Citadel, Candy Land alternate wind gusts & occasional healing rain
-    return this.rand() < 0.62 ? 'wind' : 'rain';
+    return this.rand() < 0.52 ? 'rain' : 'wind';
   }
 
   private updateWeather(dt: number): void {
@@ -2048,6 +2153,52 @@ export class GameSimulation {
             actorId: f.id,
             team: f.team,
           });
+        } else if (sw?.id === 'railgun_x') {
+          const spd = 62;
+          this.projectiles.push({
+            id: `proj_${this.nextProjId++}`,
+            ownerId: f.id,
+            kind: 'sniper_beam',
+            team: f.team,
+            x: f.x + fx * 1.45,
+            z: f.z + fz * 1.45,
+            vx: fx * spd,
+            vz: fz * spd,
+            damage: Math.round(f.attackPower * sw.damageMultiplier),
+            life: 0.6,
+            facing: f.facing,
+            piercing: true,
+          });
+          this.emitEvent({
+            type: 'thunder_strike',
+            x: f.x + fx * 1.35,
+            z: f.z + fz * 1.35,
+            actorId: f.id,
+            team: f.team,
+          });
+        } else if (sw?.id === 'tesla_cannon') {
+          const spd = 34;
+          this.projectiles.push({
+            id: `proj_${this.nextProjId++}`,
+            ownerId: f.id,
+            kind: 'arcane_bolt',
+            team: f.team,
+            x: f.x + fx * 1.35,
+            z: f.z + fz * 1.35,
+            vx: fx * spd,
+            vz: fz * spd,
+            damage: Math.round(f.attackPower * sw.damageMultiplier),
+            life: 0.64,
+            splashRadius: 3.4,
+            facing: f.facing,
+          });
+          this.emitEvent({
+            type: 'thunder_strike',
+            x: f.x + fx * 1.35,
+            z: f.z + fz * 1.35,
+            actorId: f.id,
+            team: f.team,
+          });
         } else if (!sw && weapon === 'rifle') {
           // Equalized normal rifle shot: same 1.0x damage as every other hero, single-target hit!
           const spd = 44;
@@ -2424,6 +2575,173 @@ export class GameSimulation {
           facing: ang,
         });
       }
+    } else if (effectiveStyle === 'cyrus') {
+      // Cyrus the Great: Golden Achaemenid Triple Wave + Royal Stamina Surge!
+      f.swingTimer = 0.4;
+      f.swingCombo = 2;
+      f.stamina = Math.min(f.maxStamina, f.stamina + 25);
+      const spd = 33;
+      for (const off of [-0.25, 0, 0.25]) {
+        const ang = f.facing + off;
+        const bx = Math.sin(ang);
+        const bz = Math.cos(ang);
+        this.projectiles.push({
+          id: `proj_${this.nextProjId++}`,
+          ownerId: f.id,
+          kind: 'plasma_wave',
+          team: f.team,
+          x: f.x + bx * 1.4,
+          z: f.z + bz * 1.4,
+          vx: bx * spd,
+          vz: bz * spd,
+          damage: Math.round(f.attackPower * 1.55),
+          life: 0.55,
+          facing: ang,
+        });
+      }
+    } else if (effectiveStyle === 'bahram') {
+      // Bahram Gur: Royal Triple Precision Volley + Hunter Haste!
+      f.swingTimer = 0.34;
+      f.hasteTimer = Math.max(f.hasteTimer, 2.2);
+      const spd = 54;
+      for (const off of [-0.14, 0, 0.14]) {
+        const ang = f.facing + off;
+        const bx = Math.sin(ang);
+        const bz = Math.cos(ang);
+        this.projectiles.push({
+          id: `proj_${this.nextProjId++}`,
+          ownerId: f.id,
+          kind: 'sniper_beam',
+          team: f.team,
+          x: f.x + bx * 1.4,
+          z: f.z + bz * 1.4,
+          vx: bx * spd,
+          vz: bz * spd,
+          damage: Math.round(f.attackPower * 1.35),
+          life: 0.62,
+          facing: ang,
+          piercing: false,
+        });
+      }
+    } else if (effectiveStyle === 'soghra') {
+      // Soghra: Twin Fiery Cleavers Whirlwind!
+      f.smashTimer = 0.5;
+      const spd = 30;
+      for (const off of [-0.22, 0.22]) {
+        const ang = f.facing + off;
+        const bx = Math.sin(ang);
+        const bz = Math.cos(ang);
+        this.projectiles.push({
+          id: `proj_${this.nextProjId++}`,
+          ownerId: f.id,
+          kind: 'cleaver_proj',
+          team: f.team,
+          x: f.x + bx * 1.35,
+          z: f.z + bz * 1.35,
+          vx: bx * spd,
+          vz: bz * spd,
+          damage: Math.round(f.attackPower * 1.7),
+          life: 0.68,
+          splashRadius: 3.8,
+          facing: ang,
+        });
+      }
+    } else if (effectiveStyle === 'simorgh') {
+      // LEGENDARY Simorgh: 6-Way Solar Phoenix Nova + Self-Renewal!
+      f.smashTimer = 0.56;
+      f.hp = Math.min(f.maxHp, f.hp + Math.round(f.maxHp * 0.12));
+      const spd = 33;
+      for (let i = 0; i < 6; i++) {
+        const ang = f.facing + (i / 6) * Math.PI * 2;
+        const bx = Math.sin(ang);
+        const bz = Math.cos(ang);
+        this.projectiles.push({
+          id: `proj_${this.nextProjId++}`,
+          ownerId: f.id,
+          kind: 'flame_bolt',
+          team: f.team,
+          x: f.x + bx * 1.4,
+          z: f.z + bz * 1.4,
+          vx: bx * spd,
+          vz: bz * spd,
+          damage: Math.round(f.attackPower * 1.65),
+          life: 0.62,
+          splashRadius: 3.4,
+          facing: ang,
+        });
+      }
+    } else if (effectiveStyle === 'zahhak') {
+      // LEGENDARY Zahhak: Giant Obsidian Core + Twin Flanking Shadow Serpents!
+      f.swingTimer = 0.44;
+      f.swingCombo = 2;
+      this.projectiles.push({
+        id: `proj_${this.nextProjId++}`,
+        ownerId: f.id,
+        kind: 'magma_ball',
+        team: f.team,
+        x: f.x + fx * 1.5,
+        z: f.z + fz * 1.5,
+        vx: fx * 26,
+        vz: fz * 26,
+        damage: Math.round(f.attackPower * 1.85),
+        life: 0.78,
+        splashRadius: 5.0,
+        facing: f.facing,
+      });
+      for (const off of [-0.32, 0.32]) {
+        const ang = f.facing + off;
+        const bx = Math.sin(ang);
+        const bz = Math.cos(ang);
+        this.projectiles.push({
+          id: `proj_${this.nextProjId++}`,
+          ownerId: f.id,
+          kind: 'arcane_bolt',
+          team: f.team,
+          x: f.x + bx * 1.35,
+          z: f.z + bz * 1.35,
+          vx: bx * 34,
+          vz: bz * 34,
+          damage: Math.round(f.attackPower * 1.25),
+          life: 0.64,
+          facing: ang,
+        });
+      }
+    } else if (effectiveStyle === 'arash') {
+      // LEGENDARY Arash the Archer: Piercing Celestial Border-Forging Arrow + Flanking Starlight Bolts!
+      f.swingTimer = 0.36;
+      const spd = 62;
+      this.projectiles.push({
+        id: `proj_${this.nextProjId++}`,
+        ownerId: f.id,
+        kind: 'sniper_beam',
+        team: f.team,
+        x: f.x + fx * 1.45,
+        z: f.z + fz * 1.45,
+        vx: fx * spd,
+        vz: fz * spd,
+        damage: Math.round(f.attackPower * 2.05),
+        life: 0.78,
+        facing: f.facing,
+        piercing: true,
+      });
+      for (const off of [-0.18, 0.18]) {
+        const ang = f.facing + off;
+        const bx = Math.sin(ang);
+        const bz = Math.cos(ang);
+        this.projectiles.push({
+          id: `proj_${this.nextProjId++}`,
+          ownerId: f.id,
+          kind: 'arcane_bolt',
+          team: f.team,
+          x: f.x + bx * 1.3,
+          z: f.z + bz * 1.3,
+          vx: bx * 44,
+          vz: bz * 44,
+          damage: Math.round(f.attackPower * 1.15),
+          life: 0.56,
+          facing: ang,
+        });
+      }
     } else {
       f.smashTimer = 0.62;
       this.performAttack(f, true);
@@ -2506,19 +2824,27 @@ export class GameSimulation {
           target.stunTimer = Math.max(target.stunTimer, 0.55);
         }
       }
-      // Special Sword on-hit perks
-      if (sw?.id === 'inferno_blade') {
-        target.burnTimer = Math.max(target.burnTimer, 2.2);
+      // Special Sword & Heavy on-hit perks
+      if (sw?.id === 'inferno_blade' || sw?.id === 'solar_halberd') {
+        target.burnTimer = Math.max(target.burnTimer, 2.5);
         this.burnState.set(target.id, { ownerId: attacker.id, accum: 0 });
       } else if (sw?.id === 'frostbite_claymore') {
         target.slowTimer = Math.max(target.slowTimer ?? 0, 2.0);
-      } else if (sw?.id === 'shadow_scimitar') {
-        target.bleedTimer = Math.max(target.bleedTimer, 2.4);
+      } else if (sw?.id === 'void_greatsword') {
+        target.slowTimer = Math.max(target.slowTimer ?? 0, 2.2);
+        if (target.berserkTimer <= 0) {
+          target.vx -= nx * 6.5;
+          target.vz -= nz * 6.5;
+        }
+      } else if (sw?.id === 'shadow_scimitar' || sw?.id === 'cyber_chainsaw') {
+        target.bleedTimer = Math.max(target.bleedTimer, 2.6);
         this.bleedState.set(target.id, { ownerId: attacker.id, accum: 0 });
       }
       landedAny = true;
       if (sw?.id === 'vampire_scythe') {
         totalLifesteal += Math.max(6, Math.round(dealtDamage * 0.14));
+      } else if (sw?.id === 'cyber_chainsaw') {
+        totalLifesteal += Math.max(5, Math.round(dealtDamage * 0.1));
       }
 
       const word = isSmash
@@ -2992,7 +3318,7 @@ export class GameSimulation {
   private handleNpcDefeated(killer: FighterState, npc: NpcState): void {
     npc.alive = false;
     npc.windupTimer = 0;
-    npc.respawnTimer = npc.kind === 'yeti' ? 28 : npc.kind === 'snowman' ? 20 : 15;
+    npc.respawnTimer = npc.kind === 'yeti' ? 18 : npc.kind === 'snowman' ? 13 : 9.5;
     killer.npcKills++;
 
     // Exact 50/50 split between killer and teammate!
@@ -3005,7 +3331,7 @@ export class GameSimulation {
   private handleFighterDefeated(killer: FighterState, victim: FighterState): void {
     victim.alive = false;
     victim.hp = 0;
-    victim.respawnTimer = 4.5;
+    victim.respawnTimer = 3.2;
     victim.stunTimer = 0;
     killer.kills++;
     this.teamKills[killer.team]++;
@@ -3020,17 +3346,17 @@ export class GameSimulation {
       targetId: victim.id,
     });
 
-    // Scatter remaining stolen Sudo as gleaming collectible coins on the ice!
-    const coinCount = 3;
-    const perCoin = Math.max(8, Math.floor((stolen * 0.55 + 18) / coinCount));
+    // Scatter remaining stolen Sudo as gleaming collectible coins on the battlefield!
+    const coinCount = 5;
+    const perCoin = Math.max(8, Math.floor((stolen * 0.55 + 24) / coinCount));
     for (let i = 0; i < coinCount; i++) {
       const a = (Math.PI * 2 * i) / coinCount + this.rand() * 0.6;
       this.drops.push({
         id: `drop_${this.nextDropId++}`,
         x: victim.x,
         z: victim.z,
-        vx: Math.cos(a) * (7 + this.rand() * 4),
-        vz: Math.sin(a) * (7 + this.rand() * 4),
+        vx: Math.cos(a) * (8.5 + this.rand() * 4.5),
+        vz: Math.sin(a) * (8.5 + this.rand() * 4.5),
         amount: perCoin,
         age: 0,
         fromTeam: victim.team,
@@ -3332,6 +3658,34 @@ export class GameSimulation {
                   other.stunTimer = Math.max(other.stunTimer, 0.7);
                 }
               }
+            } else if (h.hookKind === 'gravity_hook') {
+              comic = 'سیاه‌چاله! 🌌';
+              const crushDmg = Math.round(owner.attackPower * 0.55);
+              for (const other of this.fighters) {
+                if (other.id === target.id || !other.alive || other.team === h.team || other.invulnTimer > 0) continue;
+                if (distSq(target.x, target.z, other.x, other.z) <= 6.4 * 6.4) {
+                  const pdx = target.x - other.x;
+                  const pdz = target.z - other.z;
+                  const pd = Math.max(0.1, Math.hypot(pdx, pdz));
+                  other.vx += (pdx / pd) * 22;
+                  other.vz += (pdz / pd) * 22;
+                  other.hp -= this.applyArmorDefense(other, crushDmg, owner);
+                  other.stunTimer = Math.max(other.stunTimer, 1.0);
+                  if (other.hp <= 0) this.handleFighterDefeated(owner, other);
+                }
+              }
+            } else if (h.hookKind === 'solar_hook') {
+              comic = 'نیزه خورشید! ☀️';
+              target.burnTimer = Math.max(target.burnTimer, 4.0);
+              this.burnState.set(target.id, { ownerId: owner.id, accum: 0 });
+              const healAmt = Math.round(owner.maxHp * 0.12);
+              owner.hp = Math.min(owner.maxHp, owner.hp + healAmt);
+            } else if (h.hookKind === 'phantom_hook') {
+              comic = 'شکار شبح! 👻';
+              target.bleedTimer = Math.max(target.bleedTimer, 4.5);
+              target.crippledTimer = Math.max(target.crippledTimer, 3.5);
+              this.bleedState.set(target.id, { ownerId: owner.id, accum: 0 });
+              owner.hasteTimer = Math.max(owner.hasteTimer, 2.2);
             }
 
             this.emitEvent({
@@ -4346,6 +4700,22 @@ export class GameSimulation {
       }
 
       if (triggered) {
+        if (trap.kind === 'mortar_mine') {
+          // Frontline Mortar Trip-Beacon: locks on and calls an incoming mortar shell with a 2.0s shrinking danger ring!
+          trap.armed = false;
+          trap.cooldown = 12;
+          this.strikes.push({
+            id: `strike_${this.nextStrikeId++}`,
+            kind: 'mortar',
+            x: trap.x,
+            z: trap.z,
+            radius: 4.3,
+            delay: 2.0,
+            maxDelay: 2.0,
+            waveNumber: this.airRaidWaveTriggered[1] ? 2 : 1,
+          });
+          continue;
+        }
         const isGrave = trap.kind === 'grave';
         const isCoil = trap.kind === 'lightning_coil';
         trap.armed = false;
@@ -4381,7 +4751,7 @@ export class GameSimulation {
             if (f.hp <= 0) {
               f.alive = false;
               f.hp = 0;
-              f.respawnTimer = 4.2;
+              f.respawnTimer = 3.2;
               this.emitEvent({
                 type: 'player_killed',
                 x: f.x,
@@ -4392,6 +4762,216 @@ export class GameSimulation {
           }
         }
       }
+    }
+  }
+
+  private launchWorldWarWave(waveNumber: 1 | 2): void {
+    // Pick a dramatic diagonal fighter-jet flight corridor across the arena
+    const angle = waveNumber === 1 ? 0.32 : Math.PI - 0.38;
+    const span = 104;
+    this.jetStartX = -Math.cos(angle) * span;
+    this.jetStartZ = -Math.sin(angle) * span;
+    this.jetEndX = Math.cos(angle) * span;
+    this.jetEndZ = Math.sin(angle) * span;
+    const jetFacing = Math.atan2(this.jetEndX - this.jetStartX, this.jetEndZ - this.jetStartZ);
+
+    this.airRaidWave = {
+      wave: waveNumber,
+      active: true,
+      jetX: this.jetStartX,
+      jetZ: this.jetStartZ,
+      jetAngle: jetFacing,
+      jetY: 22,
+      progress: 0,
+    };
+
+    // Emit dramatic air-raid siren announcement!
+    this.emitEvent({
+      type: 'air_raid_wave',
+      x: 0,
+      z: 0,
+      waveNumber,
+      comicWord:
+        waveNumber === 1
+          ? 'موج اول بمباران جنگنده و خمپاره! ✈️💣'
+          : 'موج دوم بمباران سنگین جنگنده‌ها! ✈️🔥',
+    });
+
+    // 1. Schedule 6 carpet-bombing airstrike points along the fighter jet's path (each shows a 2.0s shrinking ring!)
+    this.jetBombQueue = [];
+    const carpetCount = 6;
+    for (let i = 0; i < carpetCount; i++) {
+      const p = 0.24 + (i / (carpetCount - 1)) * 0.52;
+      const lateral = (this.rand() - 0.5) * 14;
+      const perpX = -Math.sin(angle);
+      const perpZ = Math.cos(angle);
+      const bx = this.jetStartX + (this.jetEndX - this.jetStartX) * p + perpX * lateral;
+      const bz = this.jetStartZ + (this.jetEndZ - this.jetStartZ) * p + perpZ * lateral;
+      this.jetBombQueue.push({
+        fireAtProgress: p - 0.04,
+        x: clamp(bx, -54, 54),
+        z: clamp(bz, -54, 54),
+        waveNumber,
+      });
+    }
+
+    // 2. Schedule 9 staggered Mortar strikes targeting active combat zones & frontline lanes (each warns for 2.0s!)
+    const livingFighters = this.fighters.filter((f) => f.alive);
+    const mortarCount = 9;
+    for (let i = 0; i < mortarCount; i++) {
+      let mx = (this.rand() - 0.5) * 76;
+      let mz = (this.rand() - 0.5) * 76;
+      if (livingFighters.length > 0 && i < 6) {
+        const focus = livingFighters[i % livingFighters.length];
+        mx = focus.x + (this.rand() - 0.5) * 14;
+        mz = focus.z + (this.rand() - 0.5) * 14;
+      }
+      const dist = Math.hypot(mx, mz);
+      if (dist > ARENA_RADIUS - 10) {
+        const sc = (ARENA_RADIUS - 10) / dist;
+        mx *= sc;
+        mz *= sc;
+      }
+      this.mortarQueue.push({
+        delayBeforeLaunch: 0.4 + i * 0.65,
+        x: mx,
+        z: mz,
+        waveNumber,
+      });
+    }
+  }
+
+  private updateBombardment(dt: number): void {
+    // Trigger exactly 2 Waves on the World War Battlefield!
+    if (this.realm === 'world_war') {
+      const elapsed = MATCH_DURATION_SEC - this.timeRemaining;
+      if (!this.airRaidWaveTriggered[0] && elapsed >= 28) {
+        this.airRaidWaveTriggered[0] = true;
+        this.launchWorldWarWave(1);
+      } else if (!this.airRaidWaveTriggered[1] && elapsed >= 120) {
+        this.airRaidWaveTriggered[1] = true;
+        this.launchWorldWarWave(2);
+      }
+    }
+
+    // Advance fighter jet flyover & release carpet-bomb 2.0s warning circles
+    if (this.airRaidWave && this.airRaidWave.active) {
+      this.airRaidWave.progress += dt * 0.145; // ~6.9s dramatic flyover across the battlefield
+      const p = this.airRaidWave.progress;
+      this.airRaidWave.jetX = this.jetStartX + (this.jetEndX - this.jetStartX) * p;
+      this.airRaidWave.jetZ = this.jetStartZ + (this.jetEndZ - this.jetStartZ) * p;
+      // Swoop down slightly near the middle of the pass
+      this.airRaidWave.jetY = 23 - Math.sin(Math.min(1, p) * Math.PI) * 5.5;
+
+      for (let i = this.jetBombQueue.length - 1; i >= 0; i--) {
+        const b = this.jetBombQueue[i];
+        if (p >= b.fireAtProgress) {
+          this.strikes.push({
+            id: `strike_${this.nextStrikeId++}`,
+            kind: 'airstrike',
+            x: b.x,
+            z: b.z,
+            radius: 5.0,
+            delay: 2.0,
+            maxDelay: 2.0,
+            waveNumber: b.waveNumber,
+          });
+          this.jetBombQueue.splice(i, 1);
+        }
+      }
+
+      if (p >= 1.08) {
+        this.airRaidWave.active = false;
+        this.airRaidWave = null;
+      }
+    }
+
+    // Release staggered Mortar strike 2.0s warning circles
+    for (let i = this.mortarQueue.length - 1; i >= 0; i--) {
+      const m = this.mortarQueue[i];
+      m.delayBeforeLaunch -= dt;
+      if (m.delayBeforeLaunch <= 0) {
+        this.strikes.push({
+          id: `strike_${this.nextStrikeId++}`,
+          kind: 'mortar',
+          x: m.x,
+          z: m.z,
+          radius: 4.1,
+          delay: 2.0,
+          maxDelay: 2.0,
+          waveNumber: m.waveNumber,
+        });
+        this.mortarQueue.splice(i, 1);
+      }
+    }
+
+    // Count down active 2.0-second shrinking danger rings -> detonate on impact!
+    for (let i = this.strikes.length - 1; i >= 0; i--) {
+      const s = this.strikes[i];
+      s.delay -= dt;
+      if (s.delay > 0) continue;
+
+      const isAirstrike = s.kind === 'airstrike';
+      const baseDmg = isAirstrike ? 148 : 118;
+      const knockForce = isAirstrike ? 24 : 18;
+
+      // Damage & knockback fighters inside impact radius
+      for (const f of this.fighters) {
+        if (!f.alive || f.invulnTimer > 0 || f.flyTimer > 0) continue;
+        const dx = f.x - s.x;
+        const dz = f.z - s.z;
+        const d = Math.hypot(dx, dz);
+        if (d <= s.radius) {
+          const falloff = 1 - (d / s.radius) * 0.35;
+          const dealt = this.applyArmorDefense(f, Math.round(baseDmg * falloff));
+          f.hp -= dealt;
+          f.hitFlashTimer = 0.34;
+          f.stunTimer = Math.max(f.stunTimer, isAirstrike ? 0.65 : 0.45);
+          const nx = d > 0.05 ? dx / d : 1;
+          const nz = d > 0.05 ? dz / d : 0;
+          f.vx += nx * knockForce * falloff;
+          f.vz += nz * knockForce * falloff;
+          if (f.hp <= 0) {
+            f.alive = false;
+            f.hp = 0;
+            f.respawnTimer = 3.2;
+            this.emitEvent({
+              type: 'player_killed',
+              x: f.x,
+              z: f.z,
+              targetId: f.id,
+            });
+          }
+        }
+      }
+
+      // Also blast NPCs caught in the bombardment!
+      for (const npc of this.npcs) {
+        if (!npc.alive) continue;
+        const dx = npc.x - s.x;
+        const dz = npc.z - s.z;
+        const d = Math.hypot(dx, dz);
+        if (d <= s.radius + npc.radius * 0.5) {
+          npc.hp -= Math.round(baseDmg * 1.15);
+          npc.hitFlashTimer = 0.25;
+          if (npc.hp <= 0) {
+            npc.alive = false;
+            npc.respawnTimer = 9.5;
+          }
+        }
+      }
+
+      this.emitEvent({
+        type: 'bomb_impact',
+        x: s.x,
+        z: s.z,
+        bombKind: s.kind,
+        waveNumber: s.waveNumber,
+        radius: s.radius,
+        comicWord: isAirstrike ? 'بمباران! 💥' : 'خمپاره! 💣',
+      });
+
+      this.strikes.splice(i, 1);
     }
   }
 
@@ -4733,9 +5313,11 @@ export class GameSimulation {
       bot.specialWeaponId === 'frost_minigun' ||
       bot.specialWeaponId === 'hell_shotgun' ||
       bot.specialWeaponId === 'laser_sniper' ||
-      bot.specialWeaponId === 'plasma_rpg';
+      bot.specialWeaponId === 'plasma_rpg' ||
+      bot.specialWeaponId === 'railgun_x' ||
+      bot.specialWeaponId === 'tesla_cannon';
     const effectiveRange =
-      bot.specialWeaponId === 'laser_sniper' || botWeapon === 'rifle'
+      bot.specialWeaponId === 'laser_sniper' || bot.specialWeaponId === 'railgun_x' || botWeapon === 'rifle'
         ? 15.2
         : bot.specialWeaponId === 'hell_shotgun'
           ? 8.5
@@ -4822,6 +5404,8 @@ export class GameSimulation {
       safeZones: this.safeZones.map((sz) => ({ ...sz })),
       projectiles: this.projectiles.map((p) => ({ ...p })),
       turret: this.turret ? { ...this.turret } : null,
+      strikes: this.strikes.map((s) => ({ ...s })),
+      airRaidWave: this.airRaidWave ? { ...this.airRaidWave } : null,
       events,
     };
   }

@@ -289,8 +289,8 @@ export function ShopModal({
             { id: 'pets', label: 'حیوان (۱۰)', icon: PawPrint },
             { id: 'skins', label: '۱۰ اسکین', icon: Palette },
             { id: 'armor', label: '۱۰ زره', icon: Shield },
-            { id: 'weapons', label: '۱۱ سلاح', icon: Swords },
-            { id: 'hooks', label: '۸ قلاب', icon: Anchor },
+            { id: 'weapons', label: '۱۶ سلاح', icon: Swords },
+            { id: 'hooks', label: '۱۱ قلاب', icon: Anchor },
             { id: 'upgrades', label: 'ارتقاها', icon: TrendingUp },
             { id: 'custom', label: 'شخصی‌سازی', icon: UserCog },
           ] as const).map((t) => {

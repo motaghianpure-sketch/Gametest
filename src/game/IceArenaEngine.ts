@@ -3,6 +3,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GameSimulation } from '../shared/simulation.ts';
 import {
@@ -39,6 +40,7 @@ import {
   createBulletModel,
   createCompanionPetModel,
   createDaggerModel,
+  createFighterJetModel,
   createFireballModel,
   createFlyingCleaverModel,
   createHeroVoxelModel,
@@ -245,6 +247,32 @@ export class IceArenaEngine {
   private projectileMeshes = new Map<string, THREE.Group>();
   private hookVisuals = new Map<string, { head: THREE.Group; chain: THREE.Mesh }>();
   private turretRig: TurretRig | null = null;
+  private strikeVisuals = new Map<
+    string,
+    {
+      group: THREE.Group;
+      outerRing: THREE.Mesh;
+      shrinkingRing: THREE.Mesh;
+      fillDisc: THREE.Mesh;
+      crosshair: THREE.Group;
+    }
+  >();
+  private fighterJetMesh: THREE.Group | null = null;
+  private nativeReadyNotified = false;
+
+  // Advanced PBR Dynamic Wetness, Reflective Puddles, Rain Splashes & Scorched Blast Craters!
+  private baseFloorRoughness = 0.28;
+  private baseFloorClearcoat = 0.48;
+  private surfaceWetness = 0;
+  private puddleMesh!: THREE.InstancedMesh;
+  private puddleMat!: THREE.MeshPhysicalMaterial;
+  private puddles: Array<{ x: number; z: number; rx: number; rz: number; angle: number }> = [];
+  private rainSplashMesh!: THREE.InstancedMesh;
+  private rainSplashes: Array<{ active: boolean; x: number; z: number; life: number; maxLife: number; maxSize: number }> = [];
+  private rainSplashAccum = 0;
+  private craterMesh!: THREE.InstancedMesh;
+  private craters: Array<{ active: boolean; x: number; z: number; angle: number; size: number; life: number; maxLife: number }> = [];
+
   private aimArrow!: THREE.Group;
   private voxelClouds: THREE.Group[] = [];
   private centerRingMat!: THREE.MeshBasicMaterial;
@@ -347,20 +375,20 @@ export class IceArenaEngine {
     }
 
     this.renderer = new THREE.WebGLRenderer({
-      antialias: !this.isSoftwareGl && !this.isMobile,
-      powerPreference: this.isMobile ? 'default' : 'high-performance',
+      antialias: !this.isSoftwareGl,
+      powerPreference: 'high-performance',
       stencil: false,
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.32;
+    this.renderer.toneMappingExposure = 1.34;
     this.renderer.setPixelRatio(
       this.isSoftwareGl
         ? 1
-        : Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.15 : 1.75)
+        : Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.85 : 2.0)
     );
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
-    this.renderer.shadowMap.type = this.isMobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     if (this.isMobile && !this.isSoftwareGl) {
       // Half-rate shadow map updates on mobile cut GPU fill/vertex work nearly in half with imperceptible visual diff!
       this.renderer.shadowMap.autoUpdate = false;
@@ -388,19 +416,48 @@ export class IceArenaEngine {
     this.camera.position.set(0, 28, 26);
     this.camera.lookAt(0, 0, 0);
 
-    // Desktop selective bloom; skip expensive multi-pass post-processing on mobile to keep 60 FPS smooth!
+    // Desktop selective bloom + subtle cinematic contrast/vignette post-pass (skipped on mobile & software GL for 60 FPS!)
     if (!this.isSoftwareGl && !this.isMobile) {
       const composer = new EffectComposer(this.renderer);
       composer.addPass(new RenderPass(this.scene, this.camera));
       const bloom = new UnrealBloomPass(new THREE.Vector2(initW, initH), 0.28, 0.36, 0.90);
       composer.addPass(bloom);
+      const cinematicPass = new ShaderPass({
+        uniforms: {
+          tDiffuse: { value: null },
+          uVignette: { value: 0.26 },
+          uContrast: { value: 1.05 },
+        },
+        vertexShader: `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform sampler2D tDiffuse;
+          uniform float uVignette;
+          uniform float uContrast;
+          varying vec2 vUv;
+          void main() {
+            vec4 tex = texture2D(tDiffuse, vUv);
+            vec3 col = (tex.rgb - 0.5) * uContrast + 0.5;
+            vec2 d = vUv - 0.5;
+            float vig = smoothstep(0.92, 0.28, dot(d, d) * 1.45);
+            col *= mix(1.0 - uVignette, 1.0, vig);
+            gl_FragColor = vec4(max(col, 0.0), tex.a);
+          }
+        `,
+      });
+      composer.addPass(cinematicPass);
       composer.addPass(new OutputPass());
       this.composer = composer;
       this.bloomPass = bloom;
     }
 
     const maxAniso = this.isMobile
-      ? Math.min(4, this.renderer.capabilities.getMaxAnisotropy())
+      ? Math.min(8, this.renderer.capabilities.getMaxAnisotropy())
       : this.renderer.capabilities.getMaxAnisotropy();
     this.textures = createVoxelTexturePack(maxAniso);
 
@@ -439,7 +496,7 @@ export class IceArenaEngine {
     const key = new THREE.DirectionalLight(0xfff7e6, 2.55);
     key.position.set(30, 50, 24);
     key.castShadow = !this.isSoftwareGl;
-    const shadowRes = this.isMobile ? 768 : 2048;
+    const shadowRes = this.isMobile ? 1024 : 2048;
     key.shadow.mapSize.width = shadowRes;
     key.shadow.mapSize.height = shadowRes;
     key.shadow.camera.near = 12;
@@ -527,9 +584,9 @@ export class IceArenaEngine {
     sea.position.y = -1.65;
     this.scene.add(sea);
 
-    // 3. Main Playable Glacier / Realm Plateau (Crisp 64-Bit Bump-Mapped Relief; mobile uses fast StandardMaterial!)
+    // 3. Main Playable Glacier / Realm Plateau (PBR MeshPhysicalMaterial with Dynamic Rain Wetness & Clearcoat!)
     const plateauGeo = new THREE.CylinderGeometry(ARENA_RADIUS, ARENA_RADIUS + 3.4, 2.3, 64);
-    this.iceTopMat = this.isMobile
+    this.iceTopMat = this.isSoftwareGl
       ? new THREE.MeshStandardMaterial({
           map: this.textures.realmFloors.glacier,
           bumpMap: this.textures.floorBump,
@@ -541,12 +598,13 @@ export class IceArenaEngine {
       : new THREE.MeshPhysicalMaterial({
           map: this.textures.realmFloors.glacier,
           bumpMap: this.textures.floorBump,
-          bumpScale: 0.36,
+          bumpScale: 0.42,
           color: 0xf0f8ff,
           roughness: 0.28,
-          metalness: 0.1,
+          metalness: 0.12,
           clearcoat: 0.52,
-          clearcoatRoughness: 0.18,
+          clearcoatRoughness: 0.16,
+          envMapIntensity: 0.95,
         });
     this.cliffSideMat = new THREE.MeshStandardMaterial({
       color: 0x3b82c4,
@@ -963,7 +1021,7 @@ export class IceArenaEngine {
 
     if (this.sunCoreMat && this.sunHaloMat) {
       const sunCoreHex =
-        realm === 'volcano'
+        realm === 'volcano' || realm === 'world_war'
           ? 0xfdba74
           : realm === 'graveyard'
             ? 0xe9d5ff
@@ -975,7 +1033,7 @@ export class IceArenaEngine {
                   ? 0xfffbeb
                   : 0xfffbeb;
       const sunHaloHex =
-        realm === 'volcano'
+        realm === 'volcano' || realm === 'world_war'
           ? 0xf97316
           : realm === 'graveyard'
             ? 0xc084fc
@@ -991,8 +1049,8 @@ export class IceArenaEngine {
       this.realmSunMaxOpacity =
         realm === 'graveyard'
           ? 0.045
-          : realm === 'storm_temple'
-            ? 0.055
+          : realm === 'storm_temple' || realm === 'world_war'
+            ? 0.058
             : realm === 'desert'
               ? 0.115
               : realm === 'volcano'
@@ -1006,7 +1064,7 @@ export class IceArenaEngine {
       this.renderer.shadowMap.needsUpdate = true;
     }
 
-    // Floor & Surrounding Basin (high-contrast 64-bit HD floor textures across all 8 realms!)
+    // Floor & Surrounding Basin (high-contrast 64-bit HD PBR floor textures across all 9 realms!)
     this.iceTopMat.map = this.textures.realmFloors[realm];
     this.iceTopMat.color.setHex(
       realm === 'volcano'
@@ -1023,31 +1081,37 @@ export class IceArenaEngine {
                   ? 0xfff7dc
                   : realm === 'storm_temple'
                     ? 0xe0f2fe
-                    : 0xf0f8ff
+                    : realm === 'world_war'
+                      ? 0xebe4d6
+                      : 0xf0f8ff
     );
-    this.iceTopMat.roughness =
+    this.baseFloorRoughness =
       realm === 'glacier'
         ? 0.28
         : realm === 'crystal_forest' || realm === 'desert'
           ? 0.78
-          : realm === 'graveyard'
-            ? 0.74
+          : realm === 'graveyard' || realm === 'world_war'
+            ? 0.72
             : realm === 'candy_land' || realm === 'storm_temple'
               ? 0.34
               : realm === 'volcano'
                 ? 0.62
                 : 0.38;
-    if (this.iceTopMat instanceof THREE.MeshPhysicalMaterial) {
-      this.iceTopMat.clearcoat =
-        realm === 'glacier'
-          ? 0.48
-          : realm === 'candy_land' || realm === 'storm_temple'
-            ? 0.44
-            : realm === 'citadel'
-              ? 0.32
-              : realm === 'crystal_forest' || realm === 'desert'
-                ? 0.06
+    this.iceTopMat.roughness = this.baseFloorRoughness;
+    this.baseFloorClearcoat =
+      realm === 'glacier'
+        ? 0.48
+        : realm === 'candy_land' || realm === 'storm_temple'
+          ? 0.44
+          : realm === 'citadel'
+            ? 0.32
+            : realm === 'crystal_forest' || realm === 'desert'
+              ? 0.06
+              : realm === 'world_war'
+                ? 0.16
                 : 0.14;
+    if (this.iceTopMat instanceof THREE.MeshPhysicalMaterial) {
+      this.iceTopMat.clearcoat = this.baseFloorClearcoat;
     }
     this.iceTopMat.needsUpdate = true;
 
@@ -1065,7 +1129,9 @@ export class IceArenaEngine {
                 ? 0xf59e0b
                 : realm === 'storm_temple'
                   ? 0x1e293b
-                  : 0xbfdcf0
+                  : realm === 'world_war'
+                    ? 0x57534e
+                    : 0xbfdcf0
     );
     this.spireMat.color.setHex(cfg.cliffHex);
     if (this.mountainMat) {
@@ -1084,7 +1150,9 @@ export class IceArenaEngine {
                     ? 0x92400e
                     : realm === 'storm_temple'
                       ? 0x0f172a
-                      : 0x1e3a5f
+                      : realm === 'world_war'
+                        ? 0x2c2b26
+                        : 0x1e3a5f
       );
     }
     if (this.causewayMat) {
@@ -1103,7 +1171,9 @@ export class IceArenaEngine {
                     ? 0xd97706
                     : realm === 'storm_temple'
                       ? 0x1e3a5f
-                      : 0x5c85a8
+                      : realm === 'world_war'
+                        ? 0x524b3d
+                        : 0x5c85a8
       );
     }
 
@@ -1115,10 +1185,20 @@ export class IceArenaEngine {
           ? 0x3b0764
           : realm === 'storm_temple'
             ? 0x0369a1
-            : 0x000000
+            : realm === 'world_war'
+              ? 0x451a03
+              : 0x000000
     );
     this.seaMat.emissiveIntensity =
-      realm === 'volcano' ? 0.85 : realm === 'storm_temple' ? 0.42 : realm === 'graveyard' ? 0.35 : 0;
+      realm === 'volcano'
+        ? 0.85
+        : realm === 'storm_temple'
+          ? 0.42
+          : realm === 'graveyard'
+            ? 0.35
+            : realm === 'world_war'
+              ? 0.25
+              : 0;
 
     if (this.snowMat) {
       this.snowMat.color.setHex(cfg.ambientParticleHex);
@@ -1229,7 +1309,9 @@ export class IceArenaEngine {
                   ? [0xd97706, 0xf59e0b, 0xb45309, 0xfde68a]
                   : realm === 'storm_temple'
                     ? [0x38bdf8, 0x06b6d4, 0xfacc15, 0x1e293b]
-                    : [0x94a3b8, 0xcbd5e1, 0xfbbf24, 0x64748b];
+                    : realm === 'world_war'
+                      ? [0x57534e, 0x4d5d3b, 0x78716c, 0x3f372d]
+                      : [0x94a3b8, 0xcbd5e1, 0xfbbf24, 0x64748b];
     const tmpCol = new THREE.Color();
 
     for (let i = 0; i < count; i++) {
@@ -1267,15 +1349,15 @@ export class IceArenaEngine {
     if (!this.isSoftwareGl) {
       const dprCap = this.isMobile
         ? settings.quality === 'high'
-          ? 1.25
-          : settings.quality === 'medium'
-            ? 1.05
-            : 0.9
-        : settings.quality === 'high'
           ? 1.85
           : settings.quality === 'medium'
-            ? 1.5
-            : 1.1;
+            ? 1.35
+            : 1.0
+        : settings.quality === 'high'
+          ? 2.0
+          : settings.quality === 'medium'
+            ? 1.55
+            : 1.15;
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
       const useShadows = settings.quality !== 'fast';
       this.renderer.shadowMap.enabled = useShadows;
@@ -1511,6 +1593,102 @@ export class IceArenaEngine {
       });
     }
     this.scene.add(this.weatherMesh);
+
+    // 5. GPU-Instanced Reflective Rain Puddles (smoothly grow during rain & reflect environment!)
+    const puddleCount = this.isMobile ? 16 : 28;
+    const pudGeo = new THREE.CircleGeometry(1, 16).rotateX(-Math.PI / 2);
+    this.puddleMat = new THREE.MeshPhysicalMaterial({
+      color: 0x38bdf8,
+      roughness: 0.04,
+      metalness: 0.36,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.03,
+      envMapIntensity: 2.0,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+    this.puddleMesh = new THREE.InstancedMesh(pudGeo, this.puddleMat, puddleCount);
+    this.puddleMesh.frustumCulled = false;
+    this.puddleMesh.visible = false;
+    for (let i = 0; i < puddleCount; i++) {
+      const ang = i * 2.39996323 + 0.4;
+      const dist = 10 + ((i * 23.7) % (ARENA_RADIUS - 16));
+      this.puddles.push({
+        x: Math.cos(ang) * dist,
+        z: Math.sin(ang) * dist,
+        rx: 2.2 + (i % 4) * 0.95,
+        rz: 1.8 + ((i + 2) % 4) * 0.85,
+        angle: (i * 1.17) % Math.PI,
+      });
+      _mat4.makeScale(0, 0, 0);
+      this.puddleMesh.setMatrixAt(i, _mat4);
+    }
+    this.puddleMesh.instanceMatrix.needsUpdate = true;
+    this.scene.add(this.puddleMesh);
+
+    // 6. GPU-Instanced Rain Splash Ripple Rings on Ground & Puddles
+    const splashCount = this.isMobile ? 24 : 48;
+    const splashGeo = new THREE.RingGeometry(0.55, 0.88, 12).rotateX(-Math.PI / 2);
+    const splashMat = new THREE.MeshBasicMaterial({
+      color: 0xe0f2fe,
+      transparent: true,
+      opacity: 0.58,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    this.rainSplashMesh = new THREE.InstancedMesh(splashGeo, splashMat, splashCount);
+    this.rainSplashMesh.frustumCulled = false;
+    this.rainSplashMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    for (let i = 0; i < splashCount; i++) {
+      this.rainSplashes.push({ active: false, x: 0, z: 0, life: 0, maxLife: 0.35, maxSize: 0.85 });
+      _mat4.makeScale(0, 0, 0);
+      this.rainSplashMesh.setMatrixAt(i, _mat4);
+    }
+    this.rainSplashMesh.instanceMatrix.needsUpdate = true;
+    this.scene.add(this.rainSplashMesh);
+
+    // 7. GPU-Instanced Scorched Bomb/Mortar Craters for World War Battlefield
+    const craterCount = this.isMobile ? 20 : 36;
+    const craterGeo = new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2);
+    const craterMat = new THREE.MeshStandardMaterial({
+      color: 0x161412,
+      roughness: 0.95,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 0.76,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    });
+    this.craterMesh = new THREE.InstancedMesh(craterGeo, craterMat, craterCount);
+    this.craterMesh.frustumCulled = false;
+    this.craterMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    for (let i = 0; i < craterCount; i++) {
+      this.craters.push({ active: false, x: 0, z: 0, angle: 0, size: 2.6, life: 0, maxLife: 32 });
+      _mat4.makeScale(0, 0, 0);
+      this.craterMesh.setMatrixAt(i, _mat4);
+    }
+    this.craterMesh.instanceMatrix.needsUpdate = true;
+    this.scene.add(this.craterMesh);
+  }
+
+  private spawnBlastCrater(x: number, z: number, radius: number): void {
+    let slot = this.craters.find((c) => !c.active);
+    if (!slot) {
+      slot = this.craters.reduce((oldest, cur) => (cur.life < oldest.life ? cur : oldest), this.craters[0]);
+    }
+    slot.active = true;
+    slot.x = x;
+    slot.z = z;
+    slot.angle = Math.random() * Math.PI * 2;
+    slot.size = Math.max(2.1, radius * 0.68);
+    slot.maxLife = 36;
+    slot.life = 36;
   }
 
   private spawnShockwave(x: number, z: number, colorHex: number, maxScale = 4.6, duration = 0.42): void {
@@ -1579,7 +1757,7 @@ export class IceArenaEngine {
     difficulty: Difficulty,
     realm: RealmId,
     loadout?: PlayerLoadout,
-    teamSize = 2
+    teamSize = 4
   ): void {
     this.clearDynamicEntities();
     this.mode = 'offline';
@@ -1751,7 +1929,23 @@ export class IceArenaEngine {
       this.turretRig = null;
     }
 
-    // Clear blood splatters between matches
+    for (const sv of this.strikeVisuals.values()) {
+      this.scene.remove(sv.group);
+    }
+    this.strikeVisuals.clear();
+
+    if (this.fighterJetMesh) {
+      this.fighterJetMesh.visible = false;
+    }
+
+    // Clear blast craters & blood splatters between matches
+    for (let i = 0; i < this.craters.length; i++) {
+      this.craters[i].active = false;
+      _mat4.makeScale(0, 0, 0);
+      this.craterMesh.setMatrixAt(i, _mat4);
+    }
+    this.craterMesh.instanceMatrix.needsUpdate = true;
+
     for (let i = 0; i < this.bloodDecals.length; i++) {
       this.bloodDecals[i].active = false;
       _mat4.makeScale(0, 0, 0);
@@ -2160,6 +2354,51 @@ export class IceArenaEngine {
           const phrase = ev.phraseFa || 'جادوی کهن! ✨';
           this.spawnSpeechCloud(phrase, '#38bdf8', 2.6, ev.actorId, ev.x, 3.35, ev.z);
           this.pushSpeakerFeed(ev.actorId, phrase, '#38bdf8');
+        } else if (style === 'cyrus') {
+          this.spawnBurst(ev.x, 1.5, ev.z, 24, 0xfbbf24, 13, 1.1, 7.5);
+          this.spawnShockwave(ev.x, ev.z, 0xf59e0b, 5.6, 0.44);
+          soundEngine.playExplosion();
+          const phrase = ev.phraseFa || 'به نام ایران! 👑';
+          this.spawnSpeechCloud(phrase, '#fbbf24', 2.6, ev.actorId, ev.x, 3.35, ev.z);
+          this.pushSpeakerFeed(ev.actorId, phrase, '#fbbf24');
+        } else if (style === 'bahram') {
+          this.spawnBurst(ev.x, 1.45, ev.z, 18, 0x14b8a6, 12, 0.95, 6);
+          this.spawnShockwave(ev.x, ev.z, 0x2dd4bf, 4.4, 0.36);
+          soundEngine.playPistolShot();
+          const phrase = ev.phraseFa || 'فرار نداره! 🎯';
+          this.spawnSpeechCloud(phrase, '#2dd4bf', 2.6, ev.actorId, ev.x, 3.35, ev.z);
+          this.pushSpeakerFeed(ev.actorId, phrase, '#2dd4bf');
+        } else if (style === 'soghra') {
+          this.spawnBurst(ev.x, 1.4, ev.z, 22, 0xfb7185, 13, 1.1, 7);
+          this.spawnShockwave(ev.x, ev.z, 0xf43f5e, 5.2, 0.42);
+          soundEngine.playButcherSpecial();
+          const phrase = ev.phraseFa || 'حسابتو می‌رسم! 🔥';
+          this.spawnSpeechCloud(phrase, '#fb7185', 2.6, ev.actorId, ev.x, 3.35, ev.z);
+          this.pushSpeakerFeed(ev.actorId, phrase, '#fb7185');
+        } else if (style === 'simorgh') {
+          this.spawnBurst(ev.x, 1.65, ev.z, 30, 0xfde047, 15, 1.25, 8.5);
+          this.spawnShockwave(ev.x, ev.z, 0xfbbf24, 6.6, 0.5);
+          this.spawnShockwave(ev.x, ev.z, 0xf97316, 4.8, 0.4);
+          soundEngine.playThunderStrike();
+          const phrase = ev.phraseFa || 'پَرِ جاودانگی! 🔥✨';
+          this.spawnSpeechCloud(phrase, '#fde047', 2.8, ev.actorId, ev.x, 3.45, ev.z);
+          this.pushSpeakerFeed(ev.actorId, phrase, '#fde047');
+        } else if (style === 'zahhak') {
+          this.spawnBurst(ev.x, 1.55, ev.z, 28, 0xe11d48, 14, 1.25, 8);
+          this.spawnBurst(ev.x, 1.55, ev.z, 14, 0x9333ea, 12, 1.1, 7);
+          this.spawnShockwave(ev.x, ev.z, 0xf43f5e, 6.2, 0.48);
+          soundEngine.playExplosion();
+          const phrase = ev.phraseFa || 'مارها گرسنه‌اند! 🐍';
+          this.spawnSpeechCloud(phrase, '#fb7185', 2.8, ev.actorId, ev.x, 3.45, ev.z);
+          this.pushSpeakerFeed(ev.actorId, phrase, '#fb7185');
+        } else if (style === 'arash') {
+          this.spawnBurst(ev.x, 1.55, ev.z, 26, 0x38bdf8, 15, 1.15, 7.5);
+          this.spawnShockwave(ev.x, ev.z, 0x38bdf8, 6.0, 0.46);
+          this.spawnShockwave(ev.x, ev.z, 0xfde047, 4.2, 0.36);
+          soundEngine.playThunderStrike();
+          const phrase = ev.phraseFa || 'تا مرز آسمان! 🏹✨';
+          this.spawnSpeechCloud(phrase, '#7dd3fc', 2.8, ev.actorId, ev.x, 3.45, ev.z);
+          this.pushSpeakerFeed(ev.actorId, phrase, '#7dd3fc');
         }
         // Push classic hero special phrases to top-left speaker cloud too!
         if (
@@ -2289,6 +2528,31 @@ export class IceArenaEngine {
             this.spawnSpeechCloud('بووووم! تله! 💥', '#f97316', 1.9, ev.targetId, ev.x, 3.2, ev.z);
           }
         }
+      } else if (ev.type === 'air_raid_wave') {
+        soundEngine.playAirRaidSiren();
+        soundEngine.playJetFlyover();
+        this.shakeIntensity = Math.max(this.shakeIntensity, 0.32);
+        this.pushSpeakerFeed(
+          undefined,
+          ev.comicWord ||
+            (ev.waveNumber === 2
+              ? '✈️ هشدار موج دوم بمباران! از دایره‌های قرمز فاصله بگیرید!'
+              : '✈️ هشدار موج اول بمباران! از دایره‌های قرمز فاصله بگیرید!'),
+          '#f97316',
+          4.2
+        );
+      } else if (ev.type === 'bomb_impact') {
+        const isAirstrike = ev.bombKind === 'airstrike';
+        const rad = ev.radius ?? (isAirstrike ? 5.0 : 4.1);
+        // Fiery mortar/bomb explosion + dark smoke plume + shockwave + persistent crater + subtle ground tremor!
+        this.spawnBurst(ev.x, 1.0, ev.z, isAirstrike ? 26 : 18, 0xf97316, isAirstrike ? 16 : 13, 1.4, 11);
+        this.spawnBurst(ev.x, 1.4, ev.z, isAirstrike ? 14 : 10, 0xfde047, 11, 1.1, 8);
+        this.spawnBurst(ev.x, 1.8, ev.z, isAirstrike ? 12 : 8, 0x292524, 6.5, 1.55, 2.8);
+        this.spawnShockwave(ev.x, ev.z, isAirstrike ? 0xf97316 : 0xef4444, rad * 1.35, 0.46);
+        this.spawnBlastCrater(ev.x, ev.z, rad);
+        soundEngine.playMortarExplosion(isAirstrike);
+        // Subtle realistic ground tremor on every mortar/airstrike impact!
+        this.shakeIntensity = Math.min(1.5, Math.max(this.shakeIntensity, isAirstrike ? 0.62 : 0.42));
       } else if (ev.type === 'smash') {
         const col = ev.team === 'blue' ? 0x38bdf8 : 0xf43f5e;
         this.spawnBurst(ev.x, 0.85, ev.z, 20, col, 13, 1.15, 5.5);
@@ -2579,10 +2843,12 @@ export class IceArenaEngine {
           sw?.id === 'frost_minigun' ||
           sw?.id === 'hell_shotgun' ||
           sw?.id === 'laser_sniper' ||
-          sw?.id === 'plasma_rpg';
+          sw?.id === 'plasma_rpg' ||
+          sw?.id === 'railgun_x' ||
+          sw?.id === 'tesla_cannon';
         const effectiveRange = me.mountedTurretId
           ? 98
-          : sw?.id === 'laser_sniper' || heroPreset.weapon === 'rifle'
+          : sw?.id === 'laser_sniper' || sw?.id === 'railgun_x' || heroPreset.weapon === 'rifle'
             ? 15.8
             : sw?.id === 'hell_shotgun'
               ? 8.8
@@ -2760,9 +3026,14 @@ export class IceArenaEngine {
       rig.root.position.set(vp.x, 0, vp.z);
 
       const speed = Math.hypot(f.vx, f.vz);
-      const stride = Math.sin(this.elapsed * 13 + vp.x * 0.5) * Math.min(1, speed / 9);
-      rig.leftFoot.position.z = stride * 0.26;
-      rig.rightFoot.position.z = -stride * 0.26;
+      const stridePhase = this.elapsed * 13 + vp.x * 0.5;
+      const strideNorm = Math.min(1, speed / 9);
+      const stride = Math.sin(stridePhase) * strideNorm;
+      // IK-style grounded foot cycle: lift forward-swinging foot cleanly off ground, plant rear foot
+      rig.leftFoot.position.z = stride * 0.28;
+      rig.leftFoot.position.y = 0.1 + Math.max(0, Math.cos(stridePhase)) * 0.12 * strideNorm;
+      rig.rightFoot.position.z = -stride * 0.28;
+      rig.rightFoot.position.y = 0.1 + Math.max(0, -Math.cos(stridePhase)) * 0.12 * strideNorm;
 
       // Carve crisp pixelated skate-scratch marks onto the dark ice while moving!
       if (
@@ -2782,16 +3053,29 @@ export class IceArenaEngine {
         this.spawnBloodStain(vp.x, vp.z, f.hp < f.maxHp * 0.3 ? 0.95 : 0.65, 11);
       }
 
-      // Dynamic fluttering scarf behind the hero
-      rig.scarfTail.rotation.x = 0.15 + Math.min(0.6, speed * 0.05) + Math.sin(this.elapsed * 14) * 0.14;
-      rig.scarfTail.rotation.y = Math.cos(this.elapsed * 10 + vp.z) * 0.22;
+      // Multi-Segment Dynamic Cloth & Fabric Physics (upper cape + trailing lower hem reacting to velocity & weather wind!)
+      const wState = snap.weather;
+      const windPush =
+        wState && wState.kind !== 'clear'
+          ? (wState.kind === 'wind' || wState.kind === 'sandstorm' ? 0.42 : 0.2) * wState.intensity
+          : 0.05;
+      const targetClothLift = 0.18 + Math.min(0.65, speed * 0.052) + windPush + Math.sin(this.elapsed * 13 + vp.x) * (0.1 + speed * 0.01);
+      const targetClothSway = Math.cos(this.elapsed * 9.5 + vp.z) * (0.18 + windPush * 0.7) - df * 0.45;
+      rig.scarfTail.rotation.x = THREE.MathUtils.damp(rig.scarfTail.rotation.x, targetClothLift, 11, dt);
+      rig.scarfTail.rotation.y = THREE.MathUtils.damp(rig.scarfTail.rotation.y, targetClothSway, 10, dt);
+      if (rig.capeHem) {
+        const hemWaveX = Math.sin(this.elapsed * 15 - 1.1 + vp.x) * (0.16 + speed * 0.014) + windPush * 0.55;
+        const hemWaveY = Math.cos(this.elapsed * 11 - 0.9 + vp.z) * (0.22 + windPush * 0.8);
+        rig.capeHem.rotation.x = THREE.MathUtils.damp(rig.capeHem.rotation.x, hemWaveX, 9, dt);
+        rig.capeHem.rotation.y = THREE.MathUtils.damp(rig.capeHem.rotation.y, hemWaveY, 9, dt);
+      }
 
       const swooshMat = rig.swooshArc.material as THREE.MeshBasicMaterial;
       const slamMat = rig.slamArc.material as THREE.MeshBasicMaterial;
       const scaleLevel = 1 + Math.min(0.28, (f.level - 1) * 0.045);
 
       let extraHopY = Math.abs(stride) * 0.11;
-      let leanX = Math.min(0.18, speed * 0.014);
+      let leanX = Math.min(0.2, speed * 0.015);
       let lungeZ = 0;
 
       // --- UPGRADED HERO-SPECIFIC WEAPON & MAGIC SPECIAL ANIMATIONS ---
@@ -2805,6 +3089,8 @@ export class IceArenaEngine {
         f.specialWeaponId === 'hell_shotgun' ||
         f.specialWeaponId === 'laser_sniper' ||
         f.specialWeaponId === 'plasma_rpg' ||
+        f.specialWeaponId === 'railgun_x' ||
+        f.specialWeaponId === 'tesla_cannon' ||
         Boolean(f.mountedTurretId);
 
       // Peter's Swirling Whirlwind Gale Vortex visibility & spin!
@@ -3551,6 +3837,114 @@ export class IceArenaEngine {
       this.turretRig.root.visible = false;
     }
 
+    // Sync World War 2-Second Shrinking Flashing Danger Circles (Mortar & Fighter Jet Bombing Targets!)
+    const aliveStrikeIds = new Set<string>();
+    for (const strike of snap.strikes ?? []) {
+      aliveStrikeIds.add(strike.id);
+      let sv = this.strikeVisuals.get(strike.id);
+      if (!sv) {
+        const group = new THREE.Group();
+        const isAir = strike.kind === 'airstrike';
+        const ringColor = isAir ? 0xf97316 : 0xef4444;
+        const outerRing = new THREE.Mesh(
+          new THREE.RingGeometry(strike.radius - 0.34, strike.radius, 36).rotateX(-Math.PI / 2),
+          new THREE.MeshBasicMaterial({
+            color: ringColor,
+            transparent: true,
+            opacity: 0.9,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+          })
+        );
+        outerRing.position.y = 0.08;
+
+        const shrinkingRing = new THREE.Mesh(
+          new THREE.RingGeometry(strike.radius - 0.28, strike.radius, 36).rotateX(-Math.PI / 2),
+          new THREE.MeshBasicMaterial({
+            color: 0xfef08a,
+            transparent: true,
+            opacity: 0.95,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+          })
+        );
+        shrinkingRing.position.y = 0.11;
+
+        const fillDisc = new THREE.Mesh(
+          new THREE.CircleGeometry(strike.radius, 32).rotateX(-Math.PI / 2),
+          new THREE.MeshBasicMaterial({
+            color: ringColor,
+            transparent: true,
+            opacity: 0.24,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+          })
+        );
+        fillDisc.position.y = 0.06;
+
+        const crosshair = new THREE.Group();
+        const crossMat = new THREE.MeshBasicMaterial({
+          color: 0xfef08a,
+          transparent: true,
+          opacity: 0.9,
+          depthWrite: false,
+        });
+        const barA = new THREE.Mesh(new THREE.PlaneGeometry(strike.radius * 0.65, 0.24).rotateX(-Math.PI / 2), crossMat);
+        const barB = new THREE.Mesh(new THREE.PlaneGeometry(0.24, strike.radius * 0.65).rotateX(-Math.PI / 2), crossMat);
+        crosshair.position.y = 0.12;
+        crosshair.add(barA, barB);
+
+        group.add(fillDisc, outerRing, shrinkingRing, crosshair);
+        this.scene.add(group);
+        sv = { group, outerRing, shrinkingRing, fillDisc, crosshair };
+        this.strikeVisuals.set(strike.id, sv);
+      }
+
+      sv.group.position.set(strike.x, 0, strike.z);
+      const frac = Math.max(0.05, Math.min(1, strike.delay / Math.max(0.1, strike.maxDelay)));
+      // Shrinking ring collapses smoothly from 1.0 -> 0.05 over the 2.0-second warning!
+      sv.shrinkingRing.scale.setScalar(frac);
+      sv.fillDisc.scale.setScalar(0.3 + (1 - frac) * 0.7);
+      // Flashing danger pulse accelerates dramatically as impact approaches!
+      const blinkFreq = frac < 0.35 ? 28 : 14;
+      const flash = 0.52 + 0.48 * Math.sin(this.elapsed * blinkFreq);
+      (sv.outerRing.material as THREE.MeshBasicMaterial).opacity = 0.42 + flash * 0.56;
+      (sv.shrinkingRing.material as THREE.MeshBasicMaterial).opacity = 0.6 + flash * 0.4;
+      (sv.fillDisc.material as THREE.MeshBasicMaterial).opacity = 0.14 + (1 - frac) * 0.22 + flash * 0.12;
+      sv.crosshair.rotation.y = this.elapsed * (frac < 0.35 ? 5.5 : 2.2);
+    }
+    for (const [id, sv] of this.strikeVisuals.entries()) {
+      if (!aliveStrikeIds.has(id)) {
+        this.scene.remove(sv.group);
+        this.strikeVisuals.delete(id);
+      }
+    }
+
+    // Sync World War Low-Flying 3D Fighter Jet during Waves 1 & 2!
+    const raid = snap.airRaidWave;
+    if (raid && raid.active) {
+      if (!this.fighterJetMesh) {
+        this.fighterJetMesh = createFighterJetModel();
+        this.scene.add(this.fighterJetMesh);
+      }
+      this.fighterJetMesh.visible = true;
+      this.fighterJetMesh.position.set(raid.jetX, raid.jetY, raid.jetZ);
+      this.fighterJetMesh.rotation.set(0.06, raid.jetAngle, Math.sin(this.elapsed * 3.5) * 0.14);
+      const abL = this.fighterJetMesh.getObjectByName('afterburnerL');
+      const abR = this.fighterJetMesh.getObjectByName('afterburnerR');
+      const flicker = 0.85 + Math.sin(this.elapsed * 42) * 0.3;
+      if (abL) abL.scale.set(1, 1, flicker);
+      if (abR) abR.scale.set(1, 1, flicker);
+      // Jet contrail exhaust smoke
+      if (Math.random() < 0.75) {
+        const backX = raid.jetX - Math.sin(raid.jetAngle) * 7.2;
+        const backZ = raid.jetZ - Math.cos(raid.jetAngle) * 7.2;
+        this.spawnBurst(backX, raid.jetY - 0.1, backZ, 1, 0xe2e8f0, 2.4, 1.35, 0.2);
+      }
+    } else if (this.fighterJetMesh) {
+      this.fighterJetMesh.visible = false;
+    }
+
     // Sync Active Grappling Hooks with Per-Upgrade Unique 3D Models, Chains & Flight Animations!
     const aliveHookIds = new Set<string>();
     for (const hook of snap.hooks ?? []) {
@@ -3568,6 +3962,9 @@ export class IceArenaEngine {
           frost_hook: { color: 0xe0f2fe, emissive: 0x06b6d4 },
           venom_hook: { color: 0xd9f99d, emissive: 0x65a30d },
           vortex_hook: { color: 0xddd6fe, emissive: 0x6366f1 },
+          gravity_hook: { color: 0xc7d2fe, emissive: 0x4f46e5 },
+          solar_hook: { color: 0xfef08a, emissive: 0xf59e0b },
+          phantom_hook: { color: 0x99f6e4, emissive: 0x14b8a6 },
         };
         const cc = chainColorMap[hk] ?? {
           color: 0xe2e8f0,
@@ -3631,6 +4028,17 @@ export class IceArenaEngine {
         spinPart.rotation.y += dt * 16;
         spinPart.rotation.x += dt * 12;
         if (Math.random() < 0.6) this.spawnBurst(hook.x, 1.15, hook.z, 1, 0x818cf8, 4.6, 0.6, 2.6);
+      } else if (hk === 'gravity_hook' && spinPart) {
+        spinPart.rotation.y += dt * 20;
+        spinPart.rotation.z += dt * 14;
+        if (Math.random() < 0.6) this.spawnBurst(hook.x, 1.15, hook.z, 1, 0x6366f1, 4.8, 0.62, 2.8);
+      } else if (hk === 'solar_hook' && spinPart) {
+        spinPart.rotation.z += dt * 18;
+        spinPart.scale.setScalar(0.95 + Math.sin(this.elapsed * 30) * 0.22);
+        if (Math.random() < 0.65) this.spawnBurst(hook.x, 1.15, hook.z, 1, 0xfacc15, 5.0, 0.62, 2.8);
+      } else if (hk === 'phantom_hook' && spinPart) {
+        spinPart.rotation.y += dt * 15;
+        if (Math.random() < 0.6) this.spawnBurst(hook.x, 1.15, hook.z, 1, 0x2dd4bf, 4.6, 0.55, 2.6);
       }
 
       hv.chain.position.set((ox + hook.x) * 0.5, 1.12, (oz + hook.z) * 0.5);
@@ -4083,6 +4491,117 @@ export class IceArenaEngine {
       this.hemiLight.color.copy(this.baseHemiSkyColor);
     }
 
+    // 3.7 Dynamic Wet Surfaces, Reflective Puddle Growth, Rain Splashes & Blast Crater Aging!
+    const rainWetTarget = isStormyRain ? Math.min(1, 0.35 + (w?.intensity ?? 0.65) * 0.65) : 0;
+    this.surfaceWetness = THREE.MathUtils.damp(
+      this.surfaceWetness,
+      rainWetTarget,
+      rainWetTarget > this.surfaceWetness ? 0.55 : 0.18,
+      dt
+    );
+    if (this.iceTopMat instanceof THREE.MeshPhysicalMaterial) {
+      this.iceTopMat.roughness = THREE.MathUtils.lerp(
+        this.baseFloorRoughness,
+        Math.min(this.baseFloorRoughness, 0.11),
+        this.surfaceWetness
+      );
+      this.iceTopMat.clearcoat = THREE.MathUtils.lerp(this.baseFloorClearcoat, 0.96, this.surfaceWetness);
+      this.iceTopMat.clearcoatRoughness = THREE.MathUtils.lerp(0.18, 0.04, this.surfaceWetness);
+      this.iceTopMat.envMapIntensity = THREE.MathUtils.lerp(0.95, 1.85, this.surfaceWetness);
+    }
+
+    // Reflective Puddles smoothly expand & shimmer during rain, then evaporate!
+    if (this.puddleMesh) {
+      if (this.surfaceWetness > 0.03) {
+        this.puddleMesh.visible = true;
+        this.puddleMat.opacity = Math.min(0.56, this.surfaceWetness * 0.62);
+        this.puddleMat.color.setHex(wKind === 'acid_rain' ? 0x84cc16 : 0x7dd3fc);
+        for (let i = 0; i < this.puddles.length; i++) {
+          const p = this.puddles[i];
+          const grow = 0.25 + this.surfaceWetness * 0.75;
+          _vec3.set(p.x, 0.022, p.z);
+          _euler.set(0, p.angle, 0);
+          _quat.setFromEuler(_euler);
+          _scaleVec.set(p.rx * grow, 1, p.rz * grow);
+          _mat4.compose(_vec3, _quat, _scaleVec);
+          this.puddleMesh.setMatrixAt(i, _mat4);
+        }
+        this.puddleMesh.instanceMatrix.needsUpdate = true;
+      } else if (this.puddleMesh.visible) {
+        this.puddleMesh.visible = false;
+      }
+    }
+
+    // Rain-Splash Ripple Rings on surfaces & puddles!
+    if (isStormyRain && this.rainSplashMesh) {
+      this.rainSplashAccum += dt;
+      const spawnRate = this.isMobile ? 0.045 : 0.022;
+      while (this.rainSplashAccum >= spawnRate) {
+        this.rainSplashAccum -= spawnRate;
+        const slot = this.rainSplashes.find((s) => !s.active);
+        if (slot) {
+          slot.active = true;
+          slot.x = this.camTarget.x + (Math.random() - 0.5) * 46;
+          slot.z = this.camTarget.z + (Math.random() - 0.5) * 46;
+          slot.maxLife = 0.28 + Math.random() * 0.16;
+          slot.life = slot.maxLife;
+          slot.maxSize = 0.55 + Math.random() * 0.55;
+        }
+      }
+    }
+    if (this.rainSplashMesh) {
+      let splashDirty = false;
+      for (let i = 0; i < this.rainSplashes.length; i++) {
+        const rs = this.rainSplashes[i];
+        if (!rs.active) continue;
+        splashDirty = true;
+        rs.life -= dt;
+        if (rs.life <= 0) {
+          rs.active = false;
+          _mat4.makeScale(0, 0, 0);
+          this.rainSplashMesh.setMatrixAt(i, _mat4);
+          continue;
+        }
+        const p = 1 - rs.life / rs.maxLife;
+        const sz = (0.18 + p * rs.maxSize) * (1 - p * 0.25);
+        _vec3.set(rs.x, 0.045, rs.z);
+        _quat.identity();
+        _scaleVec.set(sz, 1, sz);
+        _mat4.compose(_vec3, _quat, _scaleVec);
+        this.rainSplashMesh.setMatrixAt(i, _mat4);
+      }
+      if (splashDirty) {
+        this.rainSplashMesh.instanceMatrix.needsUpdate = true;
+      }
+    }
+
+    // Scorched Bomb/Mortar Craters slow fade-out
+    if (this.craterMesh) {
+      let craterDirty = false;
+      for (let i = 0; i < this.craters.length; i++) {
+        const cr = this.craters[i];
+        if (!cr.active) continue;
+        craterDirty = true;
+        cr.life -= dt;
+        if (cr.life <= 0) {
+          cr.active = false;
+          _mat4.makeScale(0, 0, 0);
+          this.craterMesh.setMatrixAt(i, _mat4);
+          continue;
+        }
+        const fade = Math.min(1, cr.life / 4.0);
+        _vec3.set(cr.x, 0.028, cr.z);
+        _euler.set(0, cr.angle, 0);
+        _quat.setFromEuler(_euler);
+        _scaleVec.set(cr.size * fade, 1, cr.size * fade);
+        _mat4.compose(_vec3, _quat, _scaleVec);
+        this.craterMesh.setMatrixAt(i, _mat4);
+      }
+      if (craterDirty) {
+        this.craterMesh.instanceMatrix.needsUpdate = true;
+      }
+    }
+
     // 4. Shimmering Aurora ribbons, Hearth flames, & Landmark Lanterns
     for (let i = 0; i < this.auroraMeshes.length; i++) {
       this.auroraMeshes[i].rotation.y = this.elapsed * (0.04 + i * 0.015) * (i % 2 === 0 ? 1 : -1);
@@ -4102,10 +4621,12 @@ export class IceArenaEngine {
       l.position.y = 6.55 + Math.sin(this.elapsed * 2.4 + i) * 0.28;
     }
 
+    // Dynamic Wind-Driven Cloth Billow on Camp Banners!
+    const bannerWind = wKind === 'wind' || wKind === 'sandstorm' ? 2.4 : isStormyRain ? 1.6 : 1.0;
     for (let i = 0; i < this.campBanners.length; i++) {
       const b = this.campBanners[i];
-      b.rotation.y = Math.sin(this.elapsed * 4.2 + i * 1.5) * 0.22;
-      b.rotation.z = Math.cos(this.elapsed * 3.4 + i) * 0.08;
+      b.rotation.y = Math.sin(this.elapsed * (4.2 * bannerWind) + i * 1.5) * (0.22 * bannerWind);
+      b.rotation.z = Math.cos(this.elapsed * (3.4 * bannerWind) + i) * (0.09 * bannerWind);
     }
   }
 
@@ -4481,6 +5002,21 @@ export class IceArenaEngine {
       this.composer.render();
     } else {
       this.renderer.render(this.scene, this.camera);
+    }
+
+    // Dismiss native Android splash screen cleanly once the first 3D WebGL frame is painted!
+    if (!this.nativeReadyNotified) {
+      this.nativeReadyNotified = true;
+      const nativeApp = (
+        window as unknown as { NativeApp?: { onGameReady?: () => void } }
+      ).NativeApp;
+      if (nativeApp && typeof nativeApp.onGameReady === 'function') {
+        try {
+          nativeApp.onGameReady();
+        } catch {
+          // ignore
+        }
+      }
     }
 
     if (this.isSoftwareGl) {
